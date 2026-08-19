@@ -109,9 +109,18 @@ Consecuencias, todas buenas:
 
 Un registro local solo se puede marcar `synced` (y eventualmente podar) cuando el servidor confirmó por respuesta. Ante cualquier duda, el dato local se conserva.
 
-### I6 — Purga total al cerrar sesión
+### I6 — Purga al cerrar sesión, nunca sobre datos sin sincronizar
 
-Son historias clínicas: datos sensibles de salud en el disco de una notebook y una tablet. Al hacer logout, `db.delete()` completo. Además, el prefetch es **acotado** (§ Fase 1), nunca la cartera entera.
+Son historias clínicas: datos sensibles en el disco de una notebook y una tablet. Al hacer logout se borra la base local completa (`db.delete()`), **pero solo si el outbox está vacío**. I5 tiene prioridad sobre I6: ningún camino de código puede destruir un registro que el servidor nunca confirmó.
+
+- **Logout con outbox vacío** → purga completa, sin fricción.
+- **Logout con outbox lleno y con red** → sincronizar primero, después purgar. Mostrar el progreso.
+- **Logout con outbox lleno y sin red** → **bloquear el logout.** *"Tenés 6 cambios sin sincronizar. Necesitás conexión para cerrar sesión sin perderlos."* Ofrecer exportar un respaldo local como escape.
+- **Expiración de sesión / fallo de refresh de token** → **nunca dispara purga.** Es la ruta de fallo más peligrosa del diseño: la sesión se cae sola y se lleva la jornada puesta. La expiración degrada a modo solo-local, no a logout.
+
+Auditar todos los caminos que llaman `db.delete()` y verificar que ninguno pueda ejecutarse con el outbox no vacío, salvo confirmación explícita de la doctora sobre una advertencia que nombre la cantidad exacta de cambios que se pierden.
+
+Además, el prefetch es **acotado** (§ Fase 1), nunca la cartera entera.
 
 ---
 
@@ -229,7 +238,7 @@ La verificación encontró dos páginas que **mutan durante el render**. Ninguna
 #### 2b — Detalles del service worker
 
 - **Excluir `/sw.js` (y el manifest) del matcher del middleware.** Hoy el matcher solo excluye `api`, `_next/static`, `_next/image`, `favicon.ico`. Si el middleware intercepta la request del service worker puede redirigirla y romper el registro. Agregarlos explícitamente.
-- El handler de navegación con fallback al shell **solo aplica a rutas offline-críticas**. `/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth/confirm` **necesitan servidor**: sin red deben mostrar un mensaje claro de "necesitás conexión para esto", no el shell de la app.
+- El handler de navegación con fallback al shell **solo aplica a rutas offline-críticas**. `/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth/confirm` **quedan precacheadas** (no se sacan del precache) **y pasan a estar conscientes del estado de red** — ver addendum v4 bloque G, tarea propia en Fase 1b. ~~deben mostrar un mensaje claro de "necesitás conexión para esto", no el shell de la app~~ — corregido: sacarlas del precache sería peor (cae al error del navegador y pierde la chance de decirle que sus datos están a salvo).
 
 > **Nota sobre `middleware.ts`:** cuando no hay red, el service worker responde la navegación y el middleware nunca corre — no hay nada que "arreglar" ahí para el caso offline. Pero dejá anotado que el `SELECT status FROM profiles` en cada request es un costo de latencia también online; mover ese estado a los claims del JWT o a una cookie es una mejora aparte, **fuera del alcance de este plan**.
 
@@ -330,6 +339,8 @@ Chrome concede el permiso automáticamente si la PWA está instalada. **Esto es 
 - Banner global discreto cuando no hay red: *"Sin conexión — tus cambios se guardan en este dispositivo"*. No debe bloquear nada.
 - En el flujo de logout, **antes** de limpiar la sesión de Supabase: `await db.delete()`. Cubre I6.
 
+> **Addendum v4, bloque F:** implementado en Fase 0 sin la protección de I6 (`db.delete()` corre incondicionalmente, sin chequear el outbox). Hoy es inofensivo porque todavía no existe escritura local — no hay nada `dirty` que perder. **Corregir en Fase 2**, cuando exista el outbox, antes de que exista dato `dirty` real que un logout pueda destruir.
+
 ### Criterios de aceptación (Fase 0)
 
 - [ ] La app se instala como aplicación en Chrome/Windows y Chrome/Android.
@@ -340,11 +351,30 @@ Chrome concede el permiso automáticamente si la PWA está instalada. **Esto es 
 - [ ] Hacer logout borra la base local (verificar en DevTools que la DB desaparece).
 - [ ] **Nada de la funcionalidad online existente cambió de comportamiento.**
 
+### Checklist de verificación manual — HACER ANTES DE FASE 1a
+
+Todo lo de Fase 0 pasó typecheck, lint, `next build`, `serwist build` y `curl`. **Nada se vio nunca en un navegador.** Fase 1 es la fase grande; empezarla sobre cimientos no verificados es construir sobre arena.
+
+Esto lo hace Luis, con sesión de doctora real, contra `npm run preview` o el deploy. 20 minutos:
+
+- [ ] **Instalación** — Chrome/Windows ofrece instalar la app. Instalarla. Abre en ventana propia.
+- [ ] **Service Worker** — DevTools → Application → Service Workers: estado `activated and is running`. Sin errores en consola.
+- [ ] **Precache** — Application → Cache Storage: existe el cache de Serwist con las URLs esperadas. Revisar por arriba que no haya basura (source maps, chunks de servidor) — ver lista en §12.
+- [ ] **Persistencia** — En consola: `await navigator.storage.persisted()` → **debe devolver `true`**. Si devuelve `false`, **pará y reportá**: Chrome lo concede por heurística (PWA instalada, engagement) y si no lo concede, todo el modelo de riesgo del plan cambia. Correr también `await navigator.storage.estimate()` y anotar la cuota real.
+- [ ] **IndexedDB** — Application → IndexedDB: existe `morecedont` con las 5 tablas.
+- [ ] **Offline** — Modo avión (o DevTools → Network → Offline) + recargar: se ve la página `/offline`, no el error del navegador. *(Es el placeholder, no el shell real — eso llega en 1b.)*
+- [ ] **Banner** — Togglear la red: el banner "sin conexión" aparece y desaparece.
+- [ ] **Purga** — Logout: la base `morecedont` desaparece de IndexedDB.
+- [ ] **Android** — Repetir instalación + persistencia + offline en la tablet real. Es el dispositivo del que menos sabemos.
+- [ ] **Sin regresiones** — Recorrer el flujo normal online (crear paciente, wizard completo) y confirmar que nada cambió.
+
+**Si `navigator.storage.persisted()` devuelve `false` en cualquiera de los dos dispositivos, eso es bloqueante para Fase 1a** y hay que resolverlo antes de seguir.
+
 ---
 
-## FASE 1 — Prefetch y lectura offline
+## FASE 1a — Prefetch y Dexie poblado
 
-**Objetivo:** que sin red la doctora pueda ver sus clínicas y buscar sus pacientes. Todavía no se escribe nada.
+**Objetivo:** que Dexie se llene con los datos correctos y acotados. **Ninguna ruta cambia todavía.** La app sigue funcionando 100% como hoy, online.
 
 ### Paso 1 — Server Action de prefetch
 
@@ -394,24 +424,109 @@ Componente visible en el dashboard:
 
 No es un switch de "activar modo offline". Es un semáforo de confianza que ella mira antes de salir.
 
-### Paso 4 — Migrar las lecturas a Dexie
+### Criterios de aceptación (Fase 1a)
 
-> **Absorbe Fase 0 §Paso 2 (decisión 2026-08-19):** este paso ahora también convierte cada ruta offline-crítica de Server Component (fetch con `cookies()`) a `force-static` + client component, al mismo tiempo que la fuente de datos pasa a `useLiveQuery(Dexie)`. Se salta así el puente temporal de una Server Action de lectura llamada por `useEffect`. Dos rutas siguen bloqueadas por side-effects en render y requieren su propio rediseño primero: `patients/[id]/page.tsx` (`cleanupOrphanedDrafts`) y `patients/[id]/history/new/page.tsx` (create-in-render, resuelto en Fase 2 §Paso 4b con IDs de cliente).
-
-- ⚠️ `ClinicSelector`: pasa a `useLiveQuery(() => db.clinics.toArray())`.
-- Lista/búsqueda de pacientes: `useLiveQuery` con filtro sobre `db.patients`.
-- Detalle de paciente e historia: leen de Dexie.
-
-Cumple I2. Con red el resultado es idéntico, porque el prefetch mantiene Dexie fresco.
-
-### Criterios de aceptación (Fase 1)
-
-- [ ] Con red, entrar al dashboard llena Dexie (verificable en DevTools) y el semáforo se pone verde.
-- [ ] **Modo avión:** la lista de pacientes se ve, se puede buscar, y el selector de clínicas se despliega con las clínicas correctas.
-- [ ] **Modo avión:** abrir el detalle de un paciente prefetcheado muestra su historia.
+- [ ] Con red, entrar al dashboard llena Dexie y el semáforo se pone verde.
+- [ ] El prefetch respeta el alcance acotado — verificar en DevTools que **NO** baja la cartera entera.
+- [ ] El prefetch no pisa registros `dirty` ni `syncing` (probar seteando uno a mano).
 - [ ] El semáforo pasa a ámbar si se fuerza `lastPrefetchAt` a hace 13 horas.
-- [ ] El prefetch respeta el alcance definido (verificar que NO baja la cartera entera).
-- [ ] Con red, la experiencia es indistinguible de la actual (sin regresiones ni parpadeos).
+- [ ] **Cero cambios de comportamiento en la app.** Ninguna ruta se tocó. Esta fase es puramente aditiva.
+
+---
+
+## FASE 1b — Conversión de rutas a shell estático + Dexie
+
+**Objetivo:** el objetivo original de Fase 0. Que la app **abra y funcione** sin conexión. Esta es la fase más cara del proyecto (ver §10, nota de honestidad) — la fusión del antiguo Paso 2 de Fase 0 con la migración de lecturas a Dexie, decidida el 2026-08-19 para no construir un puente temporal (Server Action leída por `useEffect`) que se tiraría a la semana. **Primero la fuente de datos, después los consumidores:** cuando se voltea la primera ruta a `useLiveQuery`, Dexie ya tiene que estar poblado por Fase 1a — así no hace falta ningún puente en ningún momento.
+
+Se hace **ruta por ruta**, en este orden, verificando cada una antes de seguir:
+
+| # | Ruta | Por qué en este orden |
+|---|---|---|
+| 0 | `dashboard/page.tsx` | `start_url` del manifest y hogar del semáforo (Fase 1a §Paso 3). Es lo primero que se ve al abrir la PWA — sin esto, 1b no puede cumplir su criterio principal. |
+| 1 | `ClinicSelector` (componente, no ruta) | Sin `params`, sin autorización por recurso. Es el hola-mundo del patrón. |
+| 2 | `patients/page.tsx` (lista) | Autorización simple (solo el doctor de la sesión). Valida el patrón completo. |
+| 3 | `patients/[id]/history/[historyId]/page.tsx` y `/edit` | El corazón clínico. |
+| 4 | `patients/[id]/history/page.tsx` (listado) | Igual patrón que la lista. |
+| 5 | `patients/[id]/edit/page.tsx` | Formulario simple. |
+| 6 | `patients/[id]/page.tsx` | **Bloqueada** hasta sacar `cleanupOrphanedDrafts()` del render (§Fase 0 2a). |
+| 7 | `patients/[id]/history/new/page.tsx` | **Bloqueada** hasta Fase 2 §4b (IDs de cliente). Se puede dejar para el final. |
+
+Para cada ruta: `export const dynamic = 'force-static'` (confirmado: `cacheComponents` está desactivado), sacar todo fetch y `cookies()` del render, mover el contenido a un client component que lee con `useLiveQuery`, y precachear el HTML resultante.
+
+> **Regla para el handler de navegación del SW (addendum v4, bloque H):** una vez que haya shells reales precacheados, el fallback deja de ser único. Debe ser: *ruta offline-crítica → su propio shell precacheado; cualquier otra cosa → `/offline`.* Hoy todo cae a `/offline` porque no hay nada mejor; en 1b eso deja de ser correcto y hay que hacerlo explícito en `src/app/sw.ts`, o las rutas ya convertidas van a seguir mostrando la pantalla de "sin conexión" aunque tengan su shell disponible.
+
+### G — Páginas de auth conscientes del estado de red
+
+`/login` precacheado no es una inconsistencia inofensiva (como quedó anotado en §12) — es una trampa. Es el paso central de la peor cadena de fallo del diseño: la doctora trabaja offline toda la mañana con historias `dirty` en Dexie, el token vence, la app la manda a `/login`, que carga perfecto porque está precacheado — un formulario normal, como cualquier otro día — pero no puede autenticar sin red, y no dice nada sobre que sus datos están a salvo. Si además el logout/expiración disparara `db.delete()` sin el guard de I6 (§Paso 3b), la mañana entera desaparecería en ese mismo momento.
+
+**La solución no es sacar estas rutas del precache.** Sin precache, offline muestra el error del navegador — también confuso, y pierde la oportunidad de decir lo único que importa: que sus datos están a salvo.
+
+**Páginas de auth conscientes del estado de red.** `/login`, `/register`, `/forgot-password`, `/reset-password` se quedan precacheadas, y detectan offline al montar (`useOnline`):
+
+> **Sin conexión**
+> No podés iniciar sesión sin internet.
+> **Tus datos guardados en este dispositivo están intactos** y se van a sincronizar cuando vuelvas a tener señal.
+> *(Si el outbox tiene entradas: "Tenés 6 cambios esperando sincronizar.")*
+
+El formulario se deshabilita, **no se oculta**. Esa última línea — el conteo del outbox en la pantalla de login — es lo que convierte "perdí la mañana" en "está todo bien, sincronizo cuando llegue".
+
+**Criterios de aceptación (G):**
+
+- [ ] Offline, `/login` carga (desde precache) y muestra el aviso de sin conexión con el conteo real del outbox, no un formulario mudo.
+- [ ] El formulario de login está deshabilitado, visible pero no interactivo, mientras no hay red.
+- [ ] Igual comportamiento en `/register`, `/forgot-password`, `/reset-password`.
+- [ ] Con red, estas páginas son indistinguibles de hoy.
+
+### C — Autorización en un mundo offline
+
+Convertir las rutas a shells estáticos **cambia la forma del modelo de autorización**, y hay un agujero que el plan no cubría.
+
+#### C.1 — La autorización por recurso se mueve, y eso está bien
+
+Hoy cada `page.tsx` verifica ownership en el render (`doctor_id === profile.id`). Con shells estáticos eso deja de correr por navegación. La verificación se mueve a `getOfflineBundle()`: el servidor decide **una vez** qué entra al bundle, y el cliente solo puede mostrar lo que está en Dexie.
+
+Bien hecho, esto es **más fuerte** que el modelo actual, no más débil. Pero solo si se cumplen las tres condiciones:
+
+1. `getOfflineBundle()` es la **única** puerta de entrada de datos a Dexie. Ninguna otra Server Action de lectura alimenta la base local.
+2. `getOfflineBundle()` aplica exactamente los mismos chequeos de ownership que hoy están inline en cada página. **Portarlos textualmente, no reinterpretarlos.**
+3. El cliente, ante un `id` que no está en Dexie, muestra "no disponible sin conexión". **Nunca** cae a un fetch alternativo ni renderiza parcialmente.
+
+Escribir estos tres puntos como comentario en el encabezado de `getOfflineBundle()`.
+
+#### C.2 — El agujero: `profiles.status` deja de evaluarse offline
+
+**Esto no estaba en el plan y es el riesgo de seguridad más serio de la feature.**
+
+Hoy `middleware.ts` hace `SELECT status FROM profiles` en cada request y bloquea a los doctores `pending` o `rejected`. Cuando el service worker sirve la navegación desde cache, **el middleware nunca corre**. Consecuencia: un doctor cuya cuenta se suspende o se rechaza conserva acceso completo a todas las historias clínicas cacheadas, en un dispositivo que puede no reconectarse en días. Para un producto médico con pacientes compartidos entre doctores (`doctor_patients`, `transferPatient`), es un agujero real, no teórico.
+
+La ventana de revocación pasa a ser tan larga como la ventana offline. Mitigación en tres partes:
+
+**1. Verificar el estado en cada arranque con red, antes que nada.**
+Antes del prefetch y antes de renderizar contenido: chequear `profiles.status`. Si no está activo → `db.delete()` + logout inmediato.
+
+**2. Chequeo server-side en todas las Server Actions de sync.**
+`getOfflineBundle`, `upsertPatientRemote` y `upsertMedicalHistoryDocument` verifican `status` antes de hacer nada (ver también Fase 3 §Paso 1 y Fase 4 §4.2, que referencian este apartado). Si es `rejected`, devolver un código específico (`ACCOUNT_REVOKED`) que el cliente traduce en purga local + logout.
+
+**3. Acotar la ventana offline (requiere decisión de producto).**
+Guardar `lastStatusCheckAt` en `meta`. Si pasaron más de **7 días** sin verificación exitosa contra el servidor, bloquear la lectura local y exigir reconexión.
+
+> **Trade-off explícito, decidir antes de implementar:** una ventana offline sin límite significa una ventana de revocación sin límite. Un límite duro protege los datos pero puede dejarla sin poder trabajar si estuvo más de 7 días sin conectarse. Dado que vuelve a casa todos los días, 7 días es holgado — pero es una decisión de producto, no de código. **Si se elige no poner límite, dejarlo escrito acá como riesgo aceptado, no como olvido.**
+
+**Criterios de aceptación de C (verificar en Fase 1b y de nuevo en Fase 4):**
+
+- [ ] Marcar el perfil como `rejected` en la base, abrir la app con red → purga local + logout.
+- [ ] Marcar como `rejected` estando offline → al reconectar, el sync devuelve `ACCOUNT_REVOKED` y purga.
+- [ ] Forzar `lastStatusCheckAt` a hace 8 días → la app exige reconexión (si se adoptó el límite).
+
+### Criterios de aceptación (Fase 1b)
+
+- [ ] **Modo avión:** abrir la PWA muestra el shell real de la app (header, Sidebar, TopBar) — no `/offline`, no la pantalla del navegador. *(Este es el criterio que Fase 0 no alcanzó.)*
+- [ ] **Modo avión:** la lista de pacientes se ve y se puede buscar.
+- [ ] **Modo avión:** el selector de clínicas despliega las clínicas correctas.
+- [ ] **Modo avión:** abrir un paciente prefetcheado muestra su historia.
+- [ ] **Modo avión:** navegar a un `patientId` que NO está en Dexie muestra *"No disponible sin conexión"* — nunca un error crudo, nunca datos de otro paciente.
+- [ ] Todas las verificaciones de autorización de §C siguen en pie.
+- [ ] Con red, la experiencia es indistinguible de la actual: sin regresiones, sin parpadeo de contenido vacío antes de que hidrate Dexie.
 
 ---
 
@@ -468,6 +583,24 @@ Cada una, en una transacción de Dexie:
 
 **Sin ninguna rama `if (isOnline)`.** Ese es el punto de I1. Si aparece un `navigator.onLine` en este archivo, la implementación está mal.
 
+### Paso 3b — Logout seguro (I5/I6, addendum v4 bloque F, bloqueante)
+
+`db.delete()` en logout se implementó en Fase 0 §Paso 5 **sin guard** porque en ese momento no existía outbox — no había nada que perder. Ahora sí lo hay. Corregir antes de cerrar Fase 2, no después: es la fase donde nace el primer dato `dirty` real.
+
+Guardar el flujo de logout (`handleLogout` en `TopBar.tsx` u homólogo) para que:
+
+- **Outbox vacío** → purga completa, sin fricción (comportamiento actual, sin cambios).
+- **Outbox lleno y con red** → dispara el sync primero, muestra progreso, purga solo al vaciarse.
+- **Outbox lleno y sin red** → **bloquea el logout** con un mensaje que nombre la cantidad exacta de cambios pendientes, y ofrece exportar un respaldo local como escape.
+- **Expiración de sesión / fallo de refresh de token** → **nunca** dispara `db.delete()`. Degrada a modo solo-local, no a logout. (Cruza con Fase 4 §4.2 — ver también §Fase 1b C.2 para la revocación de `profiles.status`, que es un caso distinto y sí debe purgar.)
+
+**Criterios de aceptación (Paso 3b):**
+
+- [ ] Logout con outbox vacío → purga limpia.
+- [ ] Logout offline con outbox lleno → bloqueado, mensaje con el número exacto de cambios pendientes.
+- [ ] Forzar expiración de token estando offline → **no** se purga nada; la app sigue mostrando los datos locales.
+- [ ] Buscar `db.delete()` en todo el repo: cada llamada tiene el guard o está justificada por escrito.
+
 ### Paso 4b — Rediseñar `/patients/[id]/history/new` (bloqueante)
 
 Hoy esa página crea la historia en el servidor durante el render y redirige al `historyId` que devolvió Postgres. Sin red eso es imposible: no hay servidor, no hay ID, no hay redirect.
@@ -519,7 +652,7 @@ type UpsertResult =
 Requisitos:
 - **Una transacción de Prisma** por documento. Upsert del padre y de cada sub-entidad usando los IDs del cliente. Borrar los `treatmentItems` que ya no están en el documento.
 - **Idempotente:** llamarla dos veces con el mismo documento produce exactamente el mismo estado.
-- **Autorización:** verificar que el `doctorId` de la sesión puede tocar ese paciente. No confiar en el documento.
+- **Autorización:** verificar que el `doctorId` de la sesión puede tocar ese paciente. No confiar en el documento. Verificar también `profiles.status` — ver §Fase 1b C.2 (`ACCOUNT_REVOKED`).
 - **Validar `schemaVersion`.** Si no coincide, devolver `business` con un código específico → la UI pide actualizar la app.
 - Distinguir siempre **error de negocio** (no autorizado, validación, versión) de **error de red/servidor**. El motor los trata distinto y esto es la fuente de bugs más común en esta clase de sistemas.
 
@@ -591,6 +724,8 @@ Escenario real: crea el mismo paciente en la notebook y en la tablet, ambas sin 
 
 ### 4.2 — Sesión y token
 
+> Ver también §Fase 1b C.2 — la revocación de `profiles.status` (`pending`/`rejected`) es un riesgo distinto del vencimiento de token que sigue: acá abajo es sesión expirada de un doctor activo; C.2 es un doctor al que le suspendieron la cuenta y que sigue teniendo acceso local a historias clínicas mientras no reconecte.
+
 - ⚠️ Verificar qué hace el cliente de Supabase cuando falla el refresh del token sin red: **no debe destruir la sesión local ni redirigir al login**. Si lo hace, interceptarlo.
 - **No extender el JWT expiry globalmente.** Debilita la seguridad de toda la app para resolver un caso puntual.
 - Diseño correcto: la app funciona local con token vencido (el gate es local, los datos ya están en el dispositivo). Solo el **sync** exige token válido. Si está vencido: *"Reconectá tu sesión para sincronizar 3 cambios"* — los cambios siguen intactos.
@@ -653,12 +788,15 @@ No dar la feature por terminada sin esto:
 
 | Fase | Estado | Fecha | Notas / desvíos del plan |
 |---|---|---|---|
-| 0 — Cimientos | ✅ Cerrada (Pasos 1, 3, 4, 5; Paso 2 diferido a Fase 1 por decisión) | 2026-08-19 | Ver §12. Turbopack (default en Next 16) no soporta plugins de webpack — `@serwist/next`'s `withSerwistInit` no sirve; se usó en cambio `@serwist/next/config` + `@serwist/cli` (`serwist build`) como paso post-`next build`, agnóstico al bundler. Paso 2 (shells estáticos de las rutas reales) se fusiona con Fase 1 §Paso 4 — decisión tomada con el usuario para no construir un puente de datos temporal. |
-| 1 — Prefetch y lectura | ⬜ Pendiente | | |
+| 0 — Cimientos | ⚠️ **Cimientos completos · objetivo NO alcanzado** | 2026-08-19 | Pasos 1, 3, 4, 5 hechos. **Paso 2 diferido a Fase 1b.** La app todavía **no abre sin conexión**: sin red se ve `/offline`, no el shell real. El objetivo de Fase 0 se traslada a Fase 1b y **no debe darse por cumplido hasta ahí**. Hallazgo: Turbopack (default en Next 16) no ejecuta plugins de webpack → `withSerwistInit` habría fallado en silencio. Ver §12, bloque D. |
+| 1a — Prefetch y Dexie poblado | ⬜ Pendiente | | |
+| 1b — Shell estático + Dexie | ⬜ Pendiente | | |
 | 2 — Escritura local | ⬜ Pendiente | | |
 | 3 — Motor de sync | ⬜ Pendiente | | |
 | 4 — Endurecimiento | ⬜ Pendiente | | |
 | 5 — Adjuntos (stretch) | ⬜ Pendiente | | |
+
+> **Nota de honestidad sobre el estado.** Lo más caro y riesgoso del proyecto (convertir las rutas reales a shells estáticos) sigue sin empezar. Fase 1b absorbe ese trabajo y por eso pasa a ser **la fase más grande y más riesgosa del plan**, no la segunda más chica. Cualquier estimación de "vamos 1 de 5 fases" es engañosa.
 
 ---
 
@@ -676,6 +814,7 @@ No dar la feature por terminada sin esto:
 | Prefetch acotado + purga al logout | Espejo completo de la cartera | Datos sensibles de salud en disco de notebook y tablet. |
 | Agenda y `scheduleNewPatient` fuera de v1 | Alta de paciente offline desde Agenda | El alta offline pasa por el wizard. Menos superficie, mismo resultado clínico. |
 | `/history/new` como client component con ID de cliente | Mantener create-in-render + redirect | Imposible sin red, y elimina la causa raíz de los borradores huérfanos. |
+| `@serwist/cli` post-build → `sw.js` estático | `@serwist/turbopack` + route handler | SW estático por CDN es más robusto que uno detrás de un route handler; el middleware ya está resuelto. Costo aceptado: no hay SW en `next dev` → verificar siempre con `npm run preview`. |
 
 ---
 
@@ -693,6 +832,22 @@ No dar la feature por terminada sin esto:
 
 **Hallazgo bloqueante no anticipado por el plan — Turbopack:**
 Next 16 usa **Turbopack por defecto** en `dev` y `build` (`package.json` no tiene `--webpack`). Turbopack **no soporta plugins de webpack** (confirmado en `node_modules/next/dist/docs/.../08-turbopack.md`). `@serwist/next`'s integración estándar (`withSerwistInit`, usada en el `next.config` de la mayoría de los tutoriales) es exactamente un plugin de webpack (`InjectManifest` de `@serwist/webpack-plugin`) — con Turbopack **no hace nada, sin error**, así que `sw.js` nunca se generaría y esto habría fallado en silencio. Solución aplicada: se usó la integración alternativa de `@serwist/next/config` (`serwist.withNextConfig`) + `@serwist/cli`, que corre como paso de build independiente del bundler (`serwist build`) después de `next build`, leyendo el HTML/assets ya generados. `package.json#scripts.build` ahora es `prisma generate && next build && serwist build serwist.config.mjs`.
+
+**Bloque D — matiz sobre la decisión anterior (addendum v3):** existe un camino oficial para Turbopack que no se evaluó antes: Serwist documenta una guía específica de Turbopack con el paquete `@serwist/turbopack` (`withSerwist()` en `next.config` + un route handler en `app/serwist/[path]/route.ts` que genera el SW con esbuild). No es un workaround — es la vía documentada para este caso. Comparación:
+
+| | CLI post-build (implementado) | `@serwist/turbopack` (documentado) |
+|---|---|---|
+| `sw.js` | Archivo estático en `public/` | Servido por un route handler dinámico |
+| Runtime | Ninguno — lo sirve el CDN | Invocación de servidor por cada fetch del SW |
+| Middleware | Ya resuelto (matcher excluye `sw.js`) | Habría que excluir `/serwist/*` y dejarlo sin auth |
+| `next dev` | **No genera SW** — offline solo testeable con build de producción | Funciona en dev |
+| Mantenimiento | Un paso de build propio, config de globs que puede driftear | Camino oficial, sigue upstream |
+
+**Decisión: se mantiene el CLI** (ver fila nueva en §11). Un `sw.js` estático servido por CDN es más robusto en producción que uno detrás de un route handler, el trabajo ya está hecho y verificado, y la exclusión del middleware ya está resuelta. Registrado como decisión evaluada, no como workaround forzado — si el paso de build da problemas más adelante, `@serwist/turbopack` es la salida conocida.
+
+**Costo aceptado — no hay SW en `next dev`.** Que el service worker no se genere en `next dev` es un impuesto sobre las Fases 1b, 2, 3 y 4, que son enteramente sobre comportamiento offline. Se agregó `"preview": "npm run build && next start"` a `package.json`. **Regla operativa: todo lo offline se verifica contra `npm run preview`, nunca contra `npm run dev`.** Es el error que se va a cometer al menos una vez si no queda escrito acá.
+
+**Chequeo de las 62 URLs precacheadas — hecho 2026-08-19.** Sin source maps ni chunks de servidor (esa parte del riesgo no se materializó). Sí había basura real: `public/logos/files(1).zip` (841 KB, ~16% del presupuesto, sin ninguna referencia en `src/`) y los 5 SVGs de boilerplate de `create-next-app` (`file.svg`, `globe.svg`, `next.svg`, `vercel.svg`, `window.svg`, tampoco referenciados). Se excluyeron vía `globIgnores` en `serwist.config.mjs` — no se tocaron los archivos en sí, por si se usan fuera de `src/`. Precache bajó de 62 URLs / 5.24 MB a **56 URLs / 4.39 MB**. `/login`, `/register`, `/forgot-password`, `/reset-password` quedan precacheados porque `precachePrerendered: true` los agarra automáticamente al ser rutas estáticas. **Corrección (addendum v4, bloque G): esto no es una inconsistencia inofensiva, es una trampa real** — ver §Fase 1b "G — Páginas de auth conscientes del estado de red". Se combina con la contradicción I5/I6 (bloque F, mismo addendum) en la peor cadena de fallo del diseño: token vence offline → cae a `/login`, que carga normal por estar precacheado → no puede autenticar sin red y no avisa nada → si el logout/expiración purgara sin guard, la jornada entera desaparecería en ese momento. La solución no es sacar estas rutas del precache (offline mostraría el error del navegador, peor todavía); es hacerlas conscientes del estado de red. Queda como tarea propia de Fase 1b, no como nota al pie.
 
 **Hecho (Paso 1 — PWA instalable):**
 - `serwist`, `@serwist/next`, `@serwist/cli` (dev), `esbuild` (dev) instalados.
@@ -719,3 +874,11 @@ Esto no es mecánico: toca ~8 rutas, dos de las cuales (`patients/[id]/page.tsx`
 Prefiero preguntarte el enfoque antes de tocar 8 rutas de producción con lógica de autorización en el medio, en vez de decidirlo en silencio.
 
 **Decisión (2026-08-19):** fusionar Paso 2 en Fase 1. La migración a shell estático + client component de las rutas offline-críticas se hace junto con `getOfflineBundle` y `useLiveQuery(Dexie)`, no antes — así se evita construir un puente temporal (Server Action leída por `useEffect`) que Fase 1 tiraría a la semana. Fase 0 queda cerrada con este alcance: Pasos 1, 3, 4, 5 completos; Paso 2 diferido y absorbido por Fase 1 §Paso 4 (que ya se llamaba "Migrar las lecturas a Dexie" — ahora también migra el mecanismo de fetch, no solo la fuente de datos).
+
+**Addendum v4 (bloques F, G, H) — aplicado 2026-08-19, solo documento, sin código.**
+
+- **F (crítico):** I6 contradecía a I5 — `db.delete()` en logout destruía historias `dirty` que el servidor nunca vio. I6 reescrita en §2 con guard (purga solo si el outbox está vacío; bloquear logout offline con outbox lleno; expiración de token nunca purga). Nota agregada en §Fase 0 Paso 5 marcando que la purga actual no tiene el guard todavía — es inofensiva hoy (no existe escritura local) pero **bloqueante para Fase 2**, donde se agregó el nuevo Paso 3b con los criterios de aceptación del fix.
+- **G:** corregido §Fase 0 2b — `/login`/`/register`/`/forgot-password`/`/reset-password` no se sacan del precache (eso sería peor: error crudo del navegador). Se quedan precacheadas y pasan a ser conscientes del estado de red, con aviso explícito de que los datos locales están a salvo y el conteo del outbox. Nueva tarea propia en Fase 1b (`### G`), y corregida la nota de §12 que decía "no rompe nada hoy" — sí rompe: es el paso 3 de la cadena de fallo que describe F.
+- **H:** agregada fila 0 (`dashboard/page.tsx`) a la tabla de rutas de Fase 1b — es el `start_url` del manifest y el hogar del semáforo; sin convertirla, el criterio principal de 1b ("abrir la PWA muestra el shell real") no se puede cumplir. Agregada la regla de fallback diferenciado por ruta para el SW (hoy todo cae a `/offline`; en 1b cada ruta convertida necesita su propio shell como fallback, no el genérico).
+
+No se tocó ningún archivo de código — solo `doc/OFFLINE_FIRST.md`, por instrucción explícita del usuario. Sigue en pie: verificar a mano el checklist del bloque E antes de arrancar Fase 1a.
