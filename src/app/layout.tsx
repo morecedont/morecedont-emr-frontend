@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { Inter, Manrope } from "next/font/google"
 import Script from "next/script"
+import { SerwistProvider } from "@serwist/next/react"
 import "./globals.css"
 
 const inter = Inter({
@@ -42,7 +43,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col font-body text-on-surface bg-background">
-        {children}
+        <SerwistProvider swUrl="/sw.js">{children}</SerwistProvider>
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-7F59XEEHLN"
           strategy="afterInteractive"

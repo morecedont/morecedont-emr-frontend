@@ -1,8 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Sidebar from "./Sidebar"
 import TopBar from "./TopBar"
+import OfflineBanner from "@/components/shared/OfflineBanner"
+import { ensurePersistentStorage } from "@/lib/offline/persist"
 
 interface DashboardShellProps {
   children: React.ReactNode
@@ -18,6 +20,10 @@ export default function DashboardShell({
   isAdmin,
 }: DashboardShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+
+  useEffect(() => {
+    ensurePersistentStorage()
+  }, [])
 
   return (
     <div className="min-h-screen bg-background">
@@ -46,7 +52,10 @@ export default function DashboardShell({
           doctorName={doctorName}
           doctorRole={doctorRole}
         />
-        <main className="pt-16 min-h-screen">{children}</main>
+        <div className="pt-16">
+          <OfflineBanner />
+        </div>
+        <main className="min-h-screen">{children}</main>
       </div>
     </div>
   )

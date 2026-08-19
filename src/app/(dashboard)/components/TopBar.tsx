@@ -4,6 +4,12 @@ import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { useFormStatus } from "react-dom"
 import { signOut } from "@/lib/actions/auth"
+import { db } from "@/lib/offline/db"
+
+async function handleLogout() {
+  await db.delete().catch(() => {})
+  await signOut()
+}
 
 function LogoutSubmitButton() {
   const { pending } = useFormStatus()
@@ -164,7 +170,7 @@ export default function TopBar({
                     {doctorRole ?? "Doctor"}
                   </p>
                 </div>
-                <form action={signOut} className="px-1 pb-1 pt-1">
+                <form action={handleLogout} className="px-1 pb-1 pt-1">
                   <LogoutSubmitButton />
                 </form>
               </div>
