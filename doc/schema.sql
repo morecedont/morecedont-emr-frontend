@@ -13,7 +13,7 @@ CREATE TYPE eruption_status AS ENUM ('erupted', 'semi', 'not_erupted');
 CREATE TYPE tooth_status AS ENUM ('healthy', 'decayed', 'extracted', 'restored', 'crowned', 'implant', 'missing', 'endodontic');
 CREATE TYPE pain_type AS ENUM ('spontaneous', 'provoked');
 CREATE TYPE pain_quality AS ENUM ('acute', 'dull', 'pulsating');
-CREATE TYPE pain_relief AS ENUM ('cold', 'heat', 'analgesics');
+CREATE TYPE pain_relief AS ENUM ('cold', 'heat', 'sweet', 'analgesics');
 CREATE TYPE percussion_result AS ENUM ('positive', 'negative');
 CREATE TYPE mobility_grade AS ENUM ('grade_1', 'grade_2', 'grade_3');
 CREATE TYPE pulp_chamber_status AS ENUM ('normal', 'calcified', 'open');
@@ -290,7 +290,7 @@ CREATE TABLE endodontics (
   pain_type                 pain_type,
   pain_intensity            INTEGER CHECK (pain_intensity BETWEEN 1 AND 10),
   pain_quality              pain_quality,
-  pain_relief               pain_relief,
+  pain_relief               pain_relief[] DEFAULT '{}',
 
   -- 2. Examen clínico
   percussion_vertical       percussion_result,

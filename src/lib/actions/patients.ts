@@ -400,7 +400,7 @@ export type EndodonticData = {
   painType: string | null
   painIntensity: number | null
   painQuality: string | null
-  painRelief: string | null
+  painRelief: string[]
   percussionVertical: string | null
   percussionHorizontal: string | null
   palpationApical: string | null

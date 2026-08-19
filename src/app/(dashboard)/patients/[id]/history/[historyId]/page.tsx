@@ -159,7 +159,7 @@ export default async function HistoryDetailPage({
     pain_type: e.pain_type ?? null,
     pain_intensity: e.pain_intensity ?? null,
     pain_quality: e.pain_quality ?? null,
-    pain_relief: e.pain_relief ?? null,
+    pain_relief: e.pain_relief as string[],
     percussion_vertical: e.percussion_vertical ?? null,
     percussion_horizontal: e.percussion_horizontal ?? null,
     palpation_apical: e.palpation_apical ?? null,
