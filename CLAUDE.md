@@ -2,7 +2,7 @@
 
 ## 1. Descripción del proyecto
 
-**Morecedont** ("Sonrisas Inteligentes") es una plataforma SaaS de **historias clínicas odontológicas** dirigida a doctores y clínicas dentales. Permite gestionar pacientes, levantar historias clínicas estructuradas (antecedentes médicos, examen dental, endodoncia, plan de tratamiento, pagos), compartir pacientes entre doctores y adjuntar archivos clínicos (radiografías, PDFs, DICOM).
+**Morecedont** ("Sonrisas Inteligentes") es una plataforma SaaS de **historias clínicas odontológicas** dirigida a doctores y clínicas dentales. Permite gestionar pacientes, levantar historias clínicas estructuradas (antecedentes médicos, examen dental, endodoncia, plan de tratamiento, pagos), transferir pacientes entre doctores, agendar citas sincronizadas con Google Calendar y adjuntar archivos clínicos (radiografías, PDFs, DICOM).
 
 El producto está en español y la audiencia principal es Latinoamérica (los enums de moneda incluyen `USD`, `VES`, `EUR`).
 
@@ -22,6 +22,8 @@ Este repositorio es el **frontend** (Next.js App Router) — la base de datos vi
 | Iconos | Material Symbols Outlined (Google Fonts CDN) | — |
 | Tipografía | Inter (body), Manrope (headlines) — `next/font/google` | — |
 | Lint | ESLint 9 + `eslint-config-next` | — |
+| Email | Resend (`resend`) | `^6.12.4` |
+| Google Calendar | `googleapis` (OAuth + Calendar API) | `^171.4.0` |
 
 > **Importante:** esta versión de Next.js puede tener cambios incompatibles con lo que tu modelo conoce de entrenamiento. Antes de escribir código, leé la guía relevante en `node_modules/next/dist/docs/`. Atendé los avisos de deprecación.
 
@@ -30,97 +32,111 @@ Este repositorio es el **frontend** (Next.js App Router) — la base de datos vi
 ```
 morecedont-emr-frontend/
 ├── .claude/
+│   ├── mae-proyecto.md             # Config que leen las skills de MAE Labs (cierre, ClickUp, gates)
 │   ├── skills/
-│   │   └── responsive-mobile-first/
-│   │       └── SKILL.md            # Reglas mobile-first; auto-cargada al editar tsx/jsx
+│   │   ├── design-system/          # Tokens, botones, badges, forms, cards + gate de diseño
+│   │   ├── responsive-mobile-first/ # Reglas mobile-first + patrones.md (auto-cargada al editar tsx/jsx)
+│   │   ├── morecedont-ux-writing/  # Voz y copy (tuteo)
+│   │   ├── morecedont-skeleton/    # Convención de loading.tsx
+│   │   └── feature-*/              # Diagnóstico, prompt e implementación de features
 │   ├── hooks/
 │   │   ├── post-write.sh           # Entrypoint del hook PostToolUse (Write|Edit)
-│   │   └── responsive-check.sh     # Valida el skill anterior (BLOQUEA en error)
+│   │   └── responsive-check.sh     # Valida responsive-mobile-first (BLOQUEA en error)
 │   ├── settings.json               # Configura el hook PostToolUse
+│   ├── design-reference/           # design-system.html / .png renderizados
 │   ├── auth_solve.md               # Notas históricas
 │   ├── bugfix_prompts/             # Prompts de fixes pasados
 │   └── implementations_prompts/    # Prompts originales de cada feature
 ├── CLAUDE.md                       # Este archivo
+├── DESIGN.md                       # Design system "Clinical Curator"
 ├── README.md                       # Boilerplate de create-next-app
 ├── doc/
+│   ├── schema.sql                  # DDL canónico (Postgres / Supabase): tablas, enums, RLS, policies, buckets
+│   ├── deploy-handoff.md           # Estado del deploy en Vercel (MAE Labs) y plan staging/prod
+│   ├── performance.md              # Diagnóstico de rendimiento y caché (contexto histórico)
 │   ├── home_content.md             # Copy de la landing
-│   └── schema.sql                  # DDL canónico (Postgres / Supabase)
+│   └── morecedont-design-system.html
 ├── design/                         # Mockups de Stitch
+├── emails/welcome_email.html       # Plantilla del email de bienvenida
+├── scripts/bench/                  # Benchmarks de latencia DB (referencia, no producción ni tests)
 ├── prisma/
 │   ├── schema.prisma               # ÚNICO source-of-truth para tipos del cliente Prisma
 │   └── seed.ts                     # No-op: los usuarios se crean vía Supabase Auth
 ├── prisma.config.ts                # Apunta a prisma/migrations (carpeta no existe)
-├── public/                         # Assets estáticos (incluye hero-section-dental.jpg)
-├── types/
-│   └── supabase.d.ts               # Tipo Profile mínimo (legacy; preferir tipos de Prisma)
+├── public/                         # Assets estáticos (logos, hero-section-dental.jpg)
+├── types/supabase.d.ts             # Tipo Profile mínimo (legacy; preferir tipos de Prisma)
 ├── src/
 │   ├── app/
 │   │   ├── layout.tsx              # Root layout: fuentes Inter + Manrope, Material Symbols
 │   │   ├── page.tsx                # Landing pública en `/`
 │   │   ├── globals.css             # Design system (Tailwind v4 + @theme inline)
-│   │   ├── (home)/components/      # Secciones de la landing (Hero, Problem, etc.)
+│   │   ├── (home)/components/      # Secciones de la landing
 │   │   ├── (auth)/
-│   │   │   ├── login/              # /login + LoginForm
-│   │   │   └── register/
-│   │   │       ├── page.tsx        # /register + RegisterForm
-│   │   │       ├── pending/        # /register/pending (cuenta bajo revisión)
-│   │   │       └── rejected/       # /register/rejected
-│   │   └── (dashboard)/
-│   │       ├── layout.tsx          # Carga el perfil y monta DashboardShell; redirige a /login
-│   │       ├── components/         # DashboardShell, Sidebar, TopBar
-│   │       ├── dashboard/          # /dashboard (home logueado: stats + recientes + timeline)
-│   │       ├── patients/
-│   │       │   ├── page.tsx        # Listado paginado con filtros y búsqueda
-│   │       │   ├── components/     # PatientsTable, PatientsFilters, BottomStatsCards, SharePatientModal, Pagination
-│   │       │   ├── new/            # Wizard de alta (NewPatientWizard + steps/Step1..Step6)
-│   │       │   └── [id]/
-│   │       │       ├── page.tsx    # Vista de paciente (header + historias + alergias + sidebar)
-│   │       │       ├── components/ # Cards (Personal, Clinical, Emergency, AlertsDocuments, ProfileHeader, TreatmentHistoryList)
-│   │       │       ├── edit/       # PatientEditForm
-│   │       │       ├── files/      # /patients/[id]/files (galería agrupada por historia)
-│   │       │       └── history/
-│   │       │           ├── new/    # Crear nueva historia clínica
-│   │       │           └── [historyId]/
-│   │       │               ├── page.tsx        # Detalle de historia (HistoryHeader + HistoryTabs)
-│   │       │               ├── components/
-│   │       │               │   ├── HistoryHeader.tsx
-│   │       │               │   ├── HistoryTabs.tsx
-│   │       │               │   └── tabs/       # MedicalBackground, DentalExam, Endodontics, TreatmentPlan, Attachments
-│   │       │               └── edit/           # EditHistoryWizard (mismo flujo que new pero con datos prellenados)
-│   │       ├── clinics/             # Stub (solo `page.tsx` y `clinics/new`)
-│   │       └── settings/            # Stub
-│   ├── components/
-│   │   └── shared/                 # Componentes compartidos entre rutas (ver §6)
+│   │   │   ├── login/              # /login
+│   │   │   ├── register/           # /register, /register/pending, /register/rejected
+│   │   │   ├── forgot-password/    # Pide el email de recuperación
+│   │   │   ├── reset-password/     # Nueva contraseña (con sesión de recuperación)
+│   │   │   └── auth/confirm/       # Callback del link de recuperación de Supabase
+│   │   ├── (dashboard)/
+│   │   │   ├── layout.tsx          # Carga el perfil y monta DashboardShell; redirige a /login
+│   │   │   ├── components/         # DashboardShell, Sidebar, TopBar
+│   │   │   ├── dashboard/          # /dashboard: stats + recientes + timeline (loading.tsx)
+│   │   │   ├── agenda/             # /agenda: citas + sincronización con Google Calendar
+│   │   │   ├── solicitudes/        # /solicitudes: aprobar/rechazar doctores (solo admin)
+│   │   │   ├── patients/
+│   │   │   │   ├── page.tsx        # Listado paginado con filtros y búsqueda (loading.tsx)
+│   │   │   │   ├── components/     # PatientsTable, PatientsFilters, BottomStatsCards, TransferPatientModal, Pagination
+│   │   │   │   ├── new/            # Wizard de alta (NewPatientWizard + steps/Step1..Step6)
+│   │   │   │   └── [id]/
+│   │   │   │       ├── page.tsx    # Vista de paciente (loading.tsx)
+│   │   │   │       ├── edit/       # PatientEditForm
+│   │   │   │       ├── files/      # Galería de archivos agrupada por historia (loading.tsx)
+│   │   │   │       └── history/
+│   │   │   │           ├── new/
+│   │   │   │           └── [historyId]/   # Detalle (HistoryHeader + HistoryTabs) y edit/ (EditHistoryWizard)
+│   │   │   ├── clinics/            # Stub (oculto en Sidebar)
+│   │   │   └── settings/           # Stub (oculto en Sidebar)
+│   │   └── api/google/
+│   │       ├── auth/route.ts       # Inicia OAuth de Google Calendar
+│   │       └── callback/route.ts   # Callback OAuth: verifica state, cifra y guarda tokens
+│   ├── components/shared/          # Componentes compartidos entre rutas (ver §6)
 │   └── lib/
-│       ├── prisma.ts               # Singleton de PrismaClient (con `query`/`error`/`warn` log en dev)
-│       ├── session.ts              # getSession() y getProfile() (Supabase + Prisma)
+│       ├── prisma.ts               # Singleton de PrismaClient
+│       ├── session.ts              # getSession() y getProfile() (perfil cacheado 5 min, ver §5)
 │       ├── storage.ts              # Wrappers server-only de Supabase Storage (signed URLs, delete)
 │       ├── storage-utils.ts        # Utils puras (path, categoría MIME, formato bytes)
-│       ├── supabase/
-│       │   ├── client.ts           # createBrowserClient (uso en client components)
-│       │   ├── server.ts           # createServerClient con cookies de Next
-│       │   └── middleware.ts       # Helper para el middleware raíz
+│       ├── resend.ts               # sendWelcomeEmail (Resend)
+│       ├── supabase/               # client.ts / server.ts / middleware.ts
+│       ├── google/
+│       │   ├── oauth.ts            # Cliente OAuth, scopes, signState/verifyState
+│       │   ├── crypto.ts           # encryptToken/decryptToken con AUTH_SECRET
+│       │   └── calendar.ts         # Conexión y CRUD de eventos de Google Calendar
+│       ├── data/                   # Lecturas cacheadas con unstable_cache (dashboard, clínicas)
 │       ├── actions/                # Server Actions (mutaciones)
-│       │   ├── auth.ts             # signIn, signUp, signOut
+│       │   ├── auth.ts             # signIn, signUp, signOut, requestPasswordReset, updatePassword
+│       │   ├── admin.ts            # approveDoctor (+ email de bienvenida), rejectDoctor
+│       │   ├── appointments.ts     # CRUD de citas, scheduleNewPatient, syncPendingAppointments
+│       │   ├── google.ts           # disconnectGoogle
 │       │   ├── attachments.ts      # save/get/delete archivos
 │       │   ├── clinics.ts          # search/create/associate clínicas
-│       │   ├── patients.ts         # CRUD paciente, historia, antecedentes, examen, endo, plan…
+│       │   ├── patients.ts         # CRUD paciente, transferencia, historia (draft/confirmar), antecedentes, examen, endo, plan…
 │       │   └── payments.ts         # addPayment
-│       └── constants/
-│           └── endodontics.ts      # FILE_SIZES (limas), CANAL_CODES, CanalEntry type
-├── middleware.ts                   # Middleware raíz: protege todo excepto la landing y rutas auth
+│       └── constants/endodontics.ts # FILE_SIZES (limas), CANAL_CODES, CanalEntry type
+├── middleware.ts                   # Protege todo excepto landing, auth y recuperación de contraseña
 ├── next.config.ts                  # Config vacía (default Next 16)
+├── vercel.json                     # Región pdx1
 ├── eslint.config.mjs               # Flat config con next/core-web-vitals + next/typescript
 ├── postcss.config.mjs              # Solo @tailwindcss/postcss
 ├── tsconfig.json                   # alias `@/*` → `./src/*`
-└── .env                            # DATABASE_URL, DIRECT_URL, NEXT_PUBLIC_SUPABASE_*, SUPABASE_SERVICE_ROLE_KEY
+└── .env                            # Variables de §9 (gitignored, nunca leer ni commitear)
 ```
 
 ### Route groups
 
 - `(home)` — landing pública en `/` (no es un segment, solo organiza los componentes).
-- `(auth)` — `/login`, `/register`, `/register/pending`, `/register/rejected`.
-- `(dashboard)` — área autenticada (`/dashboard`, `/patients`, etc.) con `layout.tsx` que requiere perfil activo.
+- `(auth)` — `/login`, `/register`, `/register/pending`, `/register/rejected`, `/forgot-password`, `/reset-password`, `/auth/confirm`.
+- `(dashboard)` — área autenticada (`/dashboard`, `/agenda`, `/patients`, `/solicitudes`…) con `layout.tsx` que requiere perfil.
+- `api/google/*` — únicos route handlers: el flujo OAuth de Google Calendar.
 
 ## 4. Base de datos
 
@@ -138,29 +154,38 @@ morecedont-emr-frontend/
 
 | Tabla | Rol |
 |---|---|
-| `profiles` | Extiende `auth.users` 1:1. Campos: `full_name`, `email`, `phone`, `role` (`doctor`/`admin`), `status` (`pending`/`active`/`rejected`), `license_number`, `specialty`, `rejection_reason`. **`status` por defecto es `'pending'`.** |
+| `profiles` | Extiende `auth.users` 1:1. Campos: `full_name`, `email`, `phone`, `role` (`doctor`/`admin`), `status` (`pending`/`active`/`rejected`, String con default `'pending'`), `license_number`, `specialty`, `rejection_reason`. |
 | `clinics` | Clínicas creadas por doctores (`created_by` → `profiles.id`). |
 | `doctor_clinics` | M:N doctor↔clínica (PK compuesta). |
-| `patients` | Paciente. `created_by` apunta al doctor que lo creó. Campos demográficos. |
-| `doctor_patients` | M:N doctor↔paciente (PK compuesta). `shared_by`/`shared_at` indican quién compartió el paciente con otro doctor. **Esta tabla es el control de acceso a pacientes.** |
-| `medical_histories` | Historia clínica. FK `patient_id`, `doctor_id`, `clinic_id?`. Una historia agrupa todo el resto. |
+| `patients` | Paciente. `created_by` = quien lo creó; **`current_doctor_id` = doctor dueño actual: es el control de acceso al paciente.** `status` (`patient_status`), `approximate_age`, `referred_by`, `occupation`. |
+| `patient_transfers` | Historial de transferencias de un paciente entre doctores (`from_doctor_id`, `to_doctor_id`, `transferred_at`, `notes`). Transferir = cambiar `patients.current_doctor_id` + insertar aquí, en una transacción (`transferPatient`). |
+| `medical_histories` | Historia clínica. FK `patient_id`, `doctor_id` (creador), `clinic_id?`, `currency`. `status` String: `'draft'` hasta `confirmMedicalHistory`; solo los borradores se pueden descartar. Agrupa todo el resto. |
 | `medical_backgrounds` | 1:1 con `medical_histories`. Decenas de `Boolean?` por sistema (cardio_*, resp_*, endo_*, neuro_*, gastro_*, renal_*, immun_*, blood_*, female_*, family_*). |
-| `dental_exams` | 1:1 con `medical_histories`. Problemas (ATM, gingivitis…), `eruption_status`, diagnóstico, observaciones. |
+| `dental_exams` | 1:1 con `medical_histories`. Problemas (ATM, gingivitis…, texto libre "otro"), `eruption_status`, diagnóstico, observaciones. |
 | `tooth_records` | N por `dental_exams`. `tooth_number` + `vestibular_status` + `lingual_status` (enum `tooth_status`). UNIQUE `(dental_exam_id, tooth_number)`. |
-| `endodontics` | N por `medical_histories`. Una entrada por diente tratado, con dolor, percusión, palpación, mobility, pulpa, instrumentación, obturación, lima inicial/final/longitud. |
+| `endodontics` | N por `medical_histories`. Una entrada por diente tratado (dolor, percusión, palpación, movilidad, pulpa, instrumentación, obturación, cemento sellador, limas). |
 | `endodontic_canals` | N por `endodontics`. Detalle de cada conducto (`canal_code`, `canal_label`, `reference`, `length_mm`). |
 | `endodontic_sessions` | N por `endodontics`. Sesiones (`activity` enum: opening, biopulpectomy, …, distance_control). |
 | `treatment_items` | Plan de tratamiento (item_number + description + cost). |
 | `treatment_payments` | Pagos del tratamiento (date, tooth_unit, clinical_activity, cost, payment, balance generado). |
-| `attachments` | N por `medical_histories`. `file_url` guarda la **path en el bucket** (no URL pública) + `file_type` + `description` (usado como nombre amigable). |
+| `attachments` | N por `medical_histories`. `file_url` guarda la **path en el bucket** (no URL pública) + `file_type` + `description`. |
+| `appointments` | Citas de la agenda: `doctor_id`, `patient_id`, `clinic_id`, `scheduled_at`, `duration_minutes`, `status` (`appointment_status`), `gcal_event_id`, `gcal_sync_status`, `gcal_sync_enabled`. |
+| `doctor_google_tokens` | 1:1 con el doctor. `access_token`/`refresh_token` **cifrados con `AUTH_SECRET`**, `token_expiry`, `calendar_id`, `google_email`. |
+| `appointment_sync_log` | Log de cada operación de sincronización con Google Calendar (operation, direction, status, error_message). |
+
+> **No existe `doctor_patients`.** Versiones viejas de este archivo y de prompts en `.claude/` la mencionan: el modelo actual es dueño único (`current_doctor_id`) + transferencias.
 
 ### Enums clave
 
 - `user_role`: `doctor`, `admin`
+- `patient_status`: `pending_first_visit`, `active`
+- `appointment_status`: `scheduled`, `confirmed`, `cancelled`, `completed`, `no_show`
+- `gcal_sync_status`: estado de sincronización de la cita con Google Calendar (ver `schema.prisma`)
 - `currency_type`: `USD`, `VES`, `EUR`
 - `tooth_status`: `healthy`, `decayed`, `extracted`, `restored`, `crowned`, `implant`, `missing`, `endodontic`
 - `eruption_status`: `erupted`, `semi`, `not_erupted`
 - `pain_type`, `pain_quality`, `pain_relief`, `percussion_result`, `mobility_grade`, `pulp_chamber_status`, `canal_status`, `periapical_status`, `instrumentation_type`, `obturation_type`, `endodontic_activity` (ver `prisma/schema.prisma` para valores).
+- **Desvío conocido:** en producción `pain_relief` tiene el valor `sweet`, que `schema.prisma` no incluye (`doc/schema.sql` sí). Agregarlo a Prisma antes de usarlo.
 
 ### Migraciones — REGLA CRÍTICA
 
@@ -202,7 +227,11 @@ Estados posibles del perfil:
 - `rejected` → middleware fuerza `/register/rejected` (con `rejection_reason` opcional).
 - `active` (cualquier otro valor) → acceso normal al dashboard.
 
-> El paso pending → active **lo hace un admin manualmente en Supabase** (no hay panel de admin aún).
+> El paso pending → active/rejected lo hace un **admin desde `/solicitudes`** (`approveDoctor` / `rejectDoctor` en `src/lib/actions/admin.ts`, ambos verifican `profile.role === "admin"`). Al aprobar se manda el email de bienvenida con Resend (`sendWelcomeEmail`, remitente `noreply@morecedont.online`); si el email falla, la aprobación no se revierte. Rechazar no manda email.
+
+### Recuperación de contraseña
+
+`/forgot-password` → `requestPasswordReset` → `supabase.auth.resetPasswordForEmail` con `redirectTo` `${NEXT_PUBLIC_SITE_URL}/auth/confirm` → `/reset-password` → `updatePassword`. Las tres rutas son públicas en el middleware.
 
 ### Login / Logout
 
@@ -214,17 +243,18 @@ Estados posibles del perfil:
 `matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"]` — el middleware corre sobre todas las páginas.
 
 Lógica:
-1. Sin sesión → permite `/`, `/login`, `/register`, `/register/pending`, `/register/rejected`. Cualquier otra ruta redirige a `/login`.
+0. Identifica al usuario con `supabase.auth.getClaims()` (valida el JWT localmente, sin round-trip) y lee `profiles.status` con el cliente de Supabase. Sin fila de perfil → se trata como `pending`.
+1. Sin sesión → permite `/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth/confirm`. Cualquier otra ruta redirige a `/login` (incluidas `/register/pending` y `/register/rejected`, que requieren sesión).
 2. Con sesión y `status=pending` → fuerza `/register/pending`.
 3. Con sesión y `status=rejected` → fuerza `/register/rejected`.
 4. Con sesión y status activo → si está en `/login` o `/register`, redirige a `/dashboard`.
 
-Adicionalmente, el layout `(dashboard)/layout.tsx` revalida con `getProfile()` y redirige a `/login` si no hay perfil. Las páginas server-side individuales hacen su propia verificación de **acceso al recurso** (p. ej. `prisma.doctor_patients.findUnique` antes de servir un paciente).
+Adicionalmente, el layout `(dashboard)/layout.tsx` revalida con `getProfile()` y redirige a `/login` si no hay perfil. Las páginas server-side individuales hacen su propia verificación de **acceso al recurso** (p. ej. `patients.current_doctor_id === profile.id` antes de servir un paciente; ver §7).
 
 ### Helpers de sesión (`src/lib/session.ts`)
 
 - `getSession()` → devuelve la session de Supabase.
-- `getProfile()` → devuelve el `profiles` row (vía Prisma) o `null`. Es el helper canónico para Server Components y Server Actions.
+- `getProfile()` → devuelve el `profiles` row (vía Prisma) o `null`. Es el helper canónico para Server Components y Server Actions. Valida el usuario con `getUser()` por request y **cachea el perfil 5 min** con `unstable_cache` (tag `profile-<id>`). Cualquier cambio de `status`, `role` o datos del perfil tiene que llamar `revalidateTag(`profile-<id>`, "max")`, o el cambio tarda hasta 5 min en verse.
 
 ## 6. Componentes clave
 
@@ -242,10 +272,20 @@ Adicionalmente, el layout `(dashboard)/layout.tsx` revalida con `getProfile()` y
 | `Odontogram` | `toothRecords: ToothRecord[]`, callbacks de cambio | Diagrama dental para marcar status vestibular/lingual por diente. |
 | `PatientAvatar` | `fullName`, `size?`, `showStatusDot?`, `isActive?` | Iniciales coloreadas determinísticamente por hash del nombre. Tamaños: `sm`, `md`, `lg`, `xl`. |
 
+### Pacientes — transferencia
+
+`TransferPatientModal` (en `patients/components/`) busca doctores activos (`searchDoctors`) y llama `transferPatient`: solo el doctor actual puede transferir, el destino tiene que ser `doctor` y `active`, y el paciente deja de ser visible para el doctor anterior (salvo las historias que él creó, ver §7).
+
+### Agenda y Google Calendar
+
+- `/agenda` lista y gestiona citas (`appointments.ts`: `createAppointment`, `scheduleNewPatient` (registro mínimo de paciente nuevo + cita), `updateAppointment`, `cancelAppointment`, `deleteAppointment`, `syncPendingAppointments`).
+- Conexión: `/api/google/auth` arma la URL con un `state` firmado (`signState`, HMAC con `AUTH_SECRET`); `/api/google/callback` exige sesión, verifica el `state` contra el doctor, intercambia el código y guarda los tokens cifrados en `doctor_google_tokens`. Errores → `/agenda?google=error`.
+- Cada cita se replica como evento (`lib/google/calendar.ts`) y deja traza en `appointment_sync_log`; si la conexión está rota se muestra en la UI (`SyncStatusIndicator`) en vez de fallar en silencio.
+
 ### Dashboard shell — `src/app/(dashboard)/components/`
 
 - `DashboardShell` — frame con `Sidebar` y `TopBar`.
-- `Sidebar` — navegación (Inicio, Pacientes; Clínicas/Settings ocultos por flag `hidden: true`).
+- `Sidebar` — navegación: Inicio, Agenda, Pacientes, Solicitudes (`adminOnly`); Clínicas y Configuración ocultos (`hidden: true`).
 - `TopBar` — header con saludo, búsqueda y menú de usuario.
 
 ### Wizard de paciente — `src/app/(dashboard)/patients/new/steps/`
@@ -258,9 +298,13 @@ Adicionalmente, el layout `(dashboard)/layout.tsx` revalida con `getProfile()` y
 
 ### Mutaciones: **siempre Server Actions**
 
-- No hay `app/api/*` route handlers. Todas las mutaciones viven en `src/lib/actions/*.ts` con `"use server"` al tope.
+- Todas las mutaciones viven en `src/lib/actions/*.ts` con `"use server"` al tope. Los únicos route handlers son `src/app/api/google/*` (OAuth, que necesita una URL de redirect).
 - Forma estándar: la action devuelve `{ error?: string, ...payload }` (no lanza). El cliente la consume con `useTransition`.
-- Cada action verifica autorización con `getProfile()` y luego con una query a `doctor_patients` (para acceso a paciente) o `medical_histories.doctor_id === profile.id` (para acceso a recurso clínico).
+- Cada action verifica autorización con `getProfile()` y luego el acceso al recurso:
+  - **Paciente** (editar, transferir, archivos, citas): `patients.current_doctor_id === profile.id`.
+  - **Historia clínica (lectura):** `history.doctor_id === profile.id` (creador) **o** `patients.current_doctor_id === profile.id` (doctor actual).
+  - **Admin:** `profile.role === "admin"`.
+- Lecturas compartidas entre requests usan `unstable_cache` en `src/lib/data/` con tags (`doctor-clinics`, `dashboard-metrics-<id>`, `profile-<id>`); la action que muta invalida su tag con `revalidateTag(tag, "max")`.
 - Después de mutar, llaman `revalidatePath("/patients/...")` para invalidar el cache.
 
 Ejemplo del patrón (de `attachments.ts`):
@@ -340,31 +384,40 @@ No hay scripts de seed, test ni typecheck dedicado. `tsc --noEmit` puede ejecuta
 
 ### Variables de entorno requeridas
 
-- `DATABASE_URL` — conexión pooled (pgbouncer) a Supabase.
+Solo nombres; los valores viven en `.env` (local) y en Vercel. Detalle por entorno en `doc/deploy-handoff.md`.
+
+- `DATABASE_URL` — conexión pooled (pgbouncer, puerto 6543) a Supabase.
 - `DIRECT_URL` — conexión directa (puerto 5432).
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` (server-only; no usado actualmente en el código pero presente).
-- `AUTH_URL`, `AUTH_SECRET` — legacy de un intento de NextAuth, **ya no se usan**.
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` — públicas por diseño (por eso RLS).
+- `NEXT_PUBLIC_SITE_URL` — origen para links de emails y redirects (aprobación, recuperación de contraseña).
+- `AUTH_SECRET` — **no es legacy**: cifra los tokens de Google (`lib/google/crypto.ts`) y firma el `state` de OAuth. Cambiarlo en un entorno invalida todos los calendarios conectados.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` — OAuth de Google Calendar.
+- `RESEND_API_KEY` — envío de emails.
+- `SUPABASE_SERVICE_ROLE_KEY` — presente pero **no usada** en el código.
+- `AUTH_URL` — residual de NextAuth, no se usa.
+
+Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). Entornos: producción `main` → `morecedont.vercel.app`; staging `develop` → `morecedont-staging.vercel.app` (pendiente de crear).
 
 ## 10. Reglas críticas — lo que NUNCA hay que hacer
 
 1. **Nunca correr `prisma migrate ...` ni `prisma db push`** automáticamente. El DDL se aplica manualmente en Supabase desde `doc/schema.sql`. Cualquier cambio de schema requiere edición de `schema.prisma` + SQL escrito + confirmación del usuario.
-2. **Nunca reintroducir NextAuth.** El proyecto migró a Supabase Auth. `AUTH_URL`/`AUTH_SECRET` en `.env` son residuales.
+2. **Nunca reintroducir NextAuth.** El proyecto migró a Supabase Auth. `AUTH_URL` es residual, pero **`AUTH_SECRET` no**: ver regla 14.
 3. **Nunca tocar tablas del schema `auth`** desde Prisma (users, sessions, mfa_*, oauth_*…). Las administra Supabase.
 4. **Nunca deshabilitar RLS** para resolver un "permission denied". Las tablas de `public` tienen RLS activo en producción. Si necesitás bypass server-side, usar el cliente `service_role` (no implementado aún) o ajustar la policy.
 5. **Nunca subir archivos con URLs públicas.** El bucket `clinical-records` es privado — siempre signed URLs (1 h).
 6. **Nunca guardar URLs absolutas en `attachments.file_url`** — siempre el path relativo del bucket.
-7. **Nunca crear `app/api/*` route handlers para mutaciones.** Usar Server Actions en `src/lib/actions/`.
+7. **Nunca crear `app/api/*` route handlers para mutaciones.** Usar Server Actions en `src/lib/actions/`. Las únicas rutas API son las de OAuth de Google (`src/app/api/google/*`).
 8. **Nunca asumir formato de Next.js anterior** (App Router pre-15). En Next 16:
    - `params` y `searchParams` son `Promise<...>` y deben `await`-earse.
    - `cookies()` (de `next/headers`) es `async`.
    - Si dudás, leé `node_modules/next/dist/docs/`.
 9. **Nunca violar las reglas mobile-first** del skill `responsive-mobile-first` (`.claude/skills/responsive-mobile-first/SKILL.md`). El hook `.claude/hooks/responsive-check.sh` corre en `PostToolUse` (Write|Edit) y bloquea: `w-[Npx]`, inputs sin `text-base`, `style={{}}`, `<img>` nativo, hex hardcoded.
 10. **Nunca cambiar el flujo de status del perfil** (`pending`/`active`/`rejected`) sin entender el middleware. El middleware redirige por status; cambiarlo del lado client puede dejar usuarios atrapados en bucles.
-11. **Nunca eliminar archivos de un paciente al que el doctor no subió personalmente** — la server action `deleteAttachment` ya enforce `attachment.medical_histories.doctor_id !== profile.id` rechaza.
-12. **Nunca crear pacientes sin crear también `doctor_patients`.** El acceso al paciente depende de esa relación; sin ella el doctor pierde visibilidad sobre el recién creado. Ver `createPatient` en `src/lib/actions/patients.ts`.
+11. **Nunca leer, modificar ni borrar datos de un paciente sin verificar `current_doctor_id === profile.id`** en el servidor (o, para leer una historia, que sea su creador). Los archivos los gestiona el doctor actual del paciente (`attachments.ts`).
+12. **Nunca crear un paciente sin `current_doctor_id` = el doctor de la sesión,** ni transferirlo fuera de `transferPatient` (que valida dueño y destino y registra en `patient_transfers` dentro de una transacción).
 13. **Nunca pasar Decimals de Prisma directo a Client Components** — convertir a `number` o `string` antes (no son JSON-serializables).
+14. **Nunca cambiar `AUTH_SECRET` de un entorno con calendarios conectados** ni guardar tokens de Google sin cifrar: los tokens existentes quedarían ilegibles y cada doctor tendría que reconectar.
+15. **Nunca cambiar `status`, `role` ni datos de un perfil sin `revalidateTag(`profile-<id>`, "max")`.** `getProfile()` cachea 5 min y el middleware/layout seguirían viendo el valor viejo.
 
 ## 11. Estado actual del proyecto
 
@@ -373,7 +426,7 @@ No hay scripts de seed, test ni typecheck dedicado. `tsc --noEmit` puede ejecuta
 - Landing pública (`/`) con todas las secciones (Hero, Problem, WhatIs, Benefits, HowItWorks, ForWhom, FAQ, CTA, Footer).
 - Auth completo: registro de doctor con `pending` status, login, logout, middleware de protección, páginas pending/rejected.
 - Dashboard home con stats (`totalPatients`, `recentConsultations`), tabla de pacientes recientes y timeline clínico.
-- Listado de pacientes con búsqueda, filtros (clínica, estado), paginación; tarjetas de stats al pie; modal "Compartir paciente" (`SharePatientModal`).
+- Listado de pacientes con búsqueda, filtros (clínica, estado), paginación; tarjetas de stats al pie; transferencia de paciente a otro doctor (`TransferPatientModal`).
 - Wizard de alta de paciente en 6 pasos (Personal → Emergency → MedicalBackground → DentalExam → Endodontics → TreatmentPlan).
 - Vista de paciente (`/patients/[id]`): header, lista paginada de historias, alertas (alergia, sangrado fácil), últimos archivos, sidebar (info personal, contacto emergencia, info clínica).
 - Edición de paciente (`/patients/[id]/edit`).
@@ -383,14 +436,23 @@ No hay scripts de seed, test ni typecheck dedicado. `tsc --noEmit` puede ejecuta
 - Subida de archivos clínicos: client-side upload a Supabase Storage + metadata server action + signed URLs.
 - Galería de archivos del paciente (`/patients/[id]/files`) agrupada por historia con filtros por tipo.
 - Antecedentes familiares (familia: hipertensión, diabetes, cardio, cáncer, renal, mental, otro).
+- Historias clínicas en borrador (`draft`) con confirmación explícita.
+- Agenda de citas con alta rápida de paciente nuevo y sincronización con Google Calendar (OAuth, tokens cifrados, log de sync, indicador de conexión rota).
+- Recuperación de contraseña por email.
+- Aprobación/rechazo de doctores en `/solicitudes` (admin) con email de bienvenida al aprobar.
+- Caché de perfil y métricas con `unstable_cache` + tags.
 
 ### Pendiente / stub
 
 - `/clinics` y `/clinics/new` — solo placeholder pages.
 - `/settings` — solo placeholder.
-- Aprobación administrativa de doctores (transición `pending → active`) no tiene UI; se hace manualmente en Supabase.
-- No hay admin panel.
+- No hay email al rechazar un doctor (sí al aprobar).
+- Staging (`develop` → `morecedont-staging.vercel.app`) y su proyecto de Supabase: pendientes, ver `doc/deploy-handoff.md`.
 - No hay tests ni typecheck en CI.
-- Notificaciones por email del cambio de status (mencionadas en el copy de `/register/pending`) no están implementadas.
+- `prisma/schema.prisma` no tiene el valor `sweet` de `pain_relief` (ver §4).
 
 See DESIGN.md for the full visual design system and component rules.
+
+## 12. Trabajo con MAE Labs
+
+Este repo se trabaja desde `MAE-Labs/` con las skills de `MAE-Labs/.claude/skills/` (`mae-cierre` para cerrar una tarea con PR draft a `develop`, `mae-security-gate`, `pantalla-responsive`, `planificar`/`flujo`, etc.). Su configuración específica (comandos, entornos, modelo de acceso, ClickUp y Slack) está en `.claude/mae-proyecto.md`.

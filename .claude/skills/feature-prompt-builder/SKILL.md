@@ -179,15 +179,11 @@ const data = await prisma.[table].findUnique({
 **B) The authorization check** — exact query pattern matching the diagnostic:
 
 ```ts
-const access = await prisma.doctor_patients.findUnique({
-  where: {
-    doctor_id_patient_id: {
-      doctor_id: profile.id,
-      patient_id: id
-    }
-  }
+const patient = await prisma.patients.findUnique({
+  where: { id },
+  select: { current_doctor_id: true },
 })
-if (!access) notFound()
+if (!patient || patient.current_doctor_id !== profile.id) notFound()
 ```
 
 **C) The serialization mapping** — every field converted from Prisma types to plain JSON:

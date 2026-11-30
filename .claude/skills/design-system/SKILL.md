@@ -353,7 +353,22 @@ Section vertical spacing: `py-6 sm:py-8 lg:py-12`
 
 ---
 
-## 11. Full reference
+## 11. Gate de diseño antes de commitear (lo usa `mae-cierre`)
+
+Si el diff toca UI, revisalo contra esta lista. Si algo falla, no hay commit hasta corregirlo. Resultado: `DS: alineado` o `DS: no aplica` (sin UI).
+
+- [ ] Colores solo con tokens (sin hex, `rgb()` ni colores de Tailwind sueltos como `bg-blue-500`). Las excepciones documentadas son los badges verde y ámbar de la sección 4.
+- [ ] Sin `style={{}}` y sin `w-[Npx]`.
+- [ ] Botones con las variantes de la sección 3 y `h-11` como mínimo. Inputs con las clases de la sección 5, incluido `text-base`.
+- [ ] Sin divisores de 1px para separar secciones ("No-Line" en `DESIGN.md`): se separa con fondo o espacio. Excepción: las filas de tabla de la sección 7.
+- [ ] Tipografía: `font-headline` en títulos y escala de la sección 2. Texto principal `text-on-surface`, nunca negro puro.
+- [ ] Mobile-first según `responsive-mobile-first` y sus `patrones.md`. Las tablas tienen versión en tarjetas para mobile.
+- [ ] Íconos Material Symbols de la tabla de la sección 8.
+- [ ] Copy según `morecedont-ux-writing` (tuteo, sentence case, botones con objeto).
+- [ ] Estados de carga según `morecedont-skeleton` si se agregó o cambió un `loading.tsx`.
+- [ ] `npm run lint` y `npx tsc --noEmit` sin errores nuevos.
+
+## 12. Full reference
 
 For the visual rendering of every component, open:
 `.claude/design-reference/design-system.html` in a browser.

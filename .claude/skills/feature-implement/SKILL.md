@@ -46,18 +46,23 @@ const profile = await getProfile()
 if (!profile) redirect("/login") // or return { error: "No autorizado" }
 ```
 
-For patient-scoped resources, verify doctor access:
+For patient-scoped resources, verify the doctor is the patient's current owner (`doctor_patients` no longer exists):
 ```ts
-const access = await prisma.doctor_patients.findUnique({
-  where: { doctor_id_patient_id: { doctor_id: profile.id, patient_id } }
+const patient = await prisma.patients.findUnique({
+  where: { id: patientId },
+  select: { current_doctor_id: true },
 })
-if (!access) notFound()
+if (!patient || patient.current_doctor_id !== profile.id) notFound()
 ```
 
-For history-scoped resources:
+For reading a history: its creator OR the patient's current doctor:
 ```ts
-const history = await prisma.medical_histories.findUnique({ where: { id: historyId } })
-if (!history || history.doctor_id !== profile.id) notFound()
+const history = await prisma.medical_histories.findUnique({
+  where: { id: historyId },
+  include: { patients: { select: { current_doctor_id: true } } },
+})
+if (!history) notFound()
+if (history.doctor_id !== profile.id && history.patients.current_doctor_id !== profile.id) notFound()
 ```
 
 ### Server Actions pattern
