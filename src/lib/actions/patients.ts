@@ -1,6 +1,6 @@
 "use server"
 
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { revalidatePath, revalidateTag } from "next/cache"
@@ -9,7 +9,7 @@ import { deleteStorageFile } from "@/lib/storage"
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
 export async function searchDoctors(query: string) {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return []
 
   const doctors = await prisma.profiles.findMany({
@@ -36,7 +36,7 @@ export async function transferPatient(
   targetDoctorId: string,
   notes?: string
 ): Promise<{ success: boolean; error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { success: false, error: "No autorizado" }
 
   const patient = await prisma.patients.findUnique({
@@ -81,7 +81,7 @@ export async function createMedicalHistory(
   clinicId: string | null,
   currency: "USD" | "VES" | "EUR"
 ): Promise<{ medicalHistoryId?: string; error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const patient = await prisma.patients.findUnique({
@@ -115,7 +115,7 @@ export async function updateLatestHistoryClinic(
   patientId: string,
   clinicId: string | null
 ): Promise<{ success: boolean; error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { success: false, error: "No autorizado" }
 
   const patient = await prisma.patients.findUnique({
@@ -191,7 +191,7 @@ export async function createPatient(
   emergencyData: EmergencyData,
   doctorId: string
 ): Promise<{ patientId?: string; medicalHistoryId?: string; error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile || profile.id !== doctorId) return { error: "No autorizado" }
 
   try {
@@ -294,7 +294,7 @@ export async function saveMedicalBackground(
   medicalHistoryId: string,
   data: MedicalBackgroundData
 ): Promise<{ error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
   if (!(await verifyPatientAccess(medicalHistoryId, profile.id))) return { error: "No autorizado" }
 
@@ -338,7 +338,7 @@ export async function saveDentalExam(
   examData: DentalExamData,
   toothRecords: ToothRecord[]
 ): Promise<{ error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
   if (!(await verifyPatientAccess(medicalHistoryId, profile.id))) return { error: "No autorizado" }
 
@@ -452,7 +452,7 @@ export async function saveEndodontics(
   sessions: EndoSession[],
   canals: CanalEntry[] = []
 ): Promise<{ error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
   if (!(await verifyPatientAccess(medicalHistoryId, profile.id))) return { error: "No autorizado" }
 
@@ -570,7 +570,7 @@ export async function updatePatient(
   patientId: string,
   data: PatientUpdateData
 ): Promise<{ error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const patient = await prisma.patients.findUnique({
@@ -608,7 +608,7 @@ export async function saveTreatmentPlan(
   items: TreatmentItem[],
   payments: TreatmentPayment[]
 ): Promise<{ error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
   if (!(await verifyPatientAccess(medicalHistoryId, profile.id))) return { error: "No autorizado" }
 
@@ -656,7 +656,7 @@ export async function confirmMedicalHistory(
   historyId: string,
   patientId: string
 ): Promise<{ error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const history = await prisma.medical_histories.findUnique({
@@ -686,7 +686,7 @@ export async function discardDraftHistory(
   historyId: string,
   patientId: string
 ): Promise<{ error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const history = await prisma.medical_histories.findUnique({
@@ -717,7 +717,7 @@ export async function discardDraftHistory(
 }
 
 export async function cleanupOrphanedDrafts(patientId: string): Promise<void> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return
 
   const cutoff = new Date(Date.now() - 30 * 60 * 1000)

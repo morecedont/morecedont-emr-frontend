@@ -3,7 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache"
 import { headers } from "next/headers"
 import { prisma } from "@/lib/prisma"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { sendWelcomeEmail } from "@/lib/resend"
 
 async function getOrigin(): Promise<string> {
@@ -17,7 +17,7 @@ async function getOrigin(): Promise<string> {
 export async function approveDoctor(
   doctorId: string
 ): Promise<{ error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile || profile.role !== "admin") return { error: "No autorizado" }
 
   const doctor = await prisma.profiles.findUnique({ where: { id: doctorId } })
@@ -51,7 +51,7 @@ export async function rejectDoctor(
   doctorId: string,
   reason?: string
 ): Promise<{ error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile || profile.role !== "admin") return { error: "No autorizado" }
 
   const doctor = await prisma.profiles.findUnique({ where: { id: doctorId } })

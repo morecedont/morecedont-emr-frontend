@@ -102,7 +102,7 @@ morecedont-emr-frontend/
 │   ├── components/shared/          # Componentes compartidos entre rutas (ver §6)
 │   └── lib/
 │       ├── prisma.ts               # Singleton de PrismaClient
-│       ├── session.ts              # getSession() y getProfile() (perfil cacheado 5 min, ver §5)
+│       ├── session.ts              # getSession(), getProfile() y requireActiveProfile() (perfil cacheado 5 min, ver §5)
 │       ├── storage.ts              # Wrappers server-only de Supabase Storage (signed URLs, delete)
 │       ├── storage-utils.ts        # Utils puras (path, categoría MIME, formato bytes)
 │       ├── resend.ts               # sendWelcomeEmail (Resend)
@@ -249,12 +249,13 @@ Lógica:
 3. Con sesión y `status=rejected` → fuerza `/register/rejected`.
 4. Con sesión y status activo → si está en `/login` o `/register`, redirige a `/dashboard`.
 
-Adicionalmente, el layout `(dashboard)/layout.tsx` revalida con `getProfile()` y redirige a `/login` si no hay perfil. Las páginas server-side individuales hacen su propia verificación de **acceso al recurso** (p. ej. `patients.current_doctor_id === profile.id` antes de servir un paciente; ver §7).
+Adicionalmente, el layout `(dashboard)/layout.tsx` revalida con `requireActiveProfile()` y redirige a `/login` si no hay perfil. Las páginas server-side individuales hacen su propia verificación de **acceso al recurso** (p. ej. `patients.current_doctor_id === profile.id` antes de servir un paciente; ver §7).
 
 ### Helpers de sesión (`src/lib/session.ts`)
 
 - `getSession()` → devuelve la session de Supabase.
-- `getProfile()` → devuelve el `profiles` row (vía Prisma) o `null`. Es el helper canónico para Server Components y Server Actions. Valida el usuario con `getUser()` por request y **cachea el perfil 5 min** con `unstable_cache` (tag `profile-<id>`). Cualquier cambio de `status`, `role` o datos del perfil tiene que llamar `revalidateTag(`profile-<id>`, "max")`, o el cambio tarda hasta 5 min en verse.
+- `getProfile()` → devuelve el `profiles` row (vía Prisma) con cualquier `status`, o `null`. Solo para `/register/pending`. Valida el usuario con `getUser()` por request y **cachea el perfil 5 min** con `unstable_cache` (tag `profile-<id>`). Cualquier cambio de `status`, `role` o datos del perfil tiene que llamar `revalidateTag(`profile-<id>`, "max")`, o el cambio tarda hasta 5 min en verse.
+- `requireActiveProfile()` → el perfil solo si `status === "active"`; si no, `null`. **Es el helper canónico** para Server Actions, páginas del dashboard y route handlers: una cuenta `pending` o `rejected` no puede llamar actions aunque haga el POST directo. Usar `getProfile()` en su lugar es un bug.
 
 ## 6. Componentes clave
 
@@ -300,7 +301,7 @@ Adicionalmente, el layout `(dashboard)/layout.tsx` revalida con `getProfile()` y
 
 - Todas las mutaciones viven en `src/lib/actions/*.ts` con `"use server"` al tope. Los únicos route handlers son `src/app/api/google/*` (OAuth, que necesita una URL de redirect).
 - Forma estándar: la action devuelve `{ error?: string, ...payload }` (no lanza). El cliente la consume con `useTransition`.
-- Cada action verifica autorización con `getProfile()` y luego el acceso al recurso:
+- Cada action verifica autorización con `requireActiveProfile()` y luego el acceso al recurso:
   - **Paciente** (editar, transferir, archivos, citas): `patients.current_doctor_id === profile.id`.
   - **Historia clínica (lectura):** `history.doctor_id === profile.id` (creador) **o** `patients.current_doctor_id === profile.id` (doctor actual).
   - **Admin:** `profile.role === "admin"`.
@@ -310,7 +311,7 @@ Adicionalmente, el layout `(dashboard)/layout.tsx` revalida con `getProfile()` y
 Ejemplo del patrón (de `attachments.ts`):
 ```ts
 "use server"
-const profile = await getProfile()
+const profile = await requireActiveProfile()
 if (!profile) return { error: "No autorizado" }
 const history = await prisma.medical_histories.findUnique({ where: { id } })
 if (!history || history.doctor_id !== profile.id) return { error: "No autorizado" }
@@ -321,7 +322,7 @@ return { success: true }
 
 ### Fetching de datos
 
-- **Server Components** son la norma para datos de lectura: usan `prisma` directo + `getProfile()`.
+- **Server Components** son la norma para datos de lectura: usan `prisma` directo + `requireActiveProfile()`.
 - Pasan **objetos planos serializables** a Client Components (ISO strings para fechas, números para `Decimal`, etc.).
 - `searchParams` y `params` en Next 16 son **Promises** y deben `await`-earse: `const { id } = await params`.
 

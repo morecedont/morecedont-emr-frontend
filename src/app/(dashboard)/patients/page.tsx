@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { Prisma } from "@prisma/client"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import { getDoctorClinics } from "@/lib/data/clinics"
 import PatientsTable, { type PatientRow } from "./components/PatientsTable"
@@ -30,7 +30,7 @@ interface PatientsPageProps {
 export default async function PatientsPage({
   searchParams,
 }: PatientsPageProps) {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) redirect("/login")
 
   const params = await searchParams

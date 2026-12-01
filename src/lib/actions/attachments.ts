@@ -1,7 +1,7 @@
 "use server"
 
 import { prisma } from "@/lib/prisma"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { deleteStorageFile, getSignedUrls } from "@/lib/storage"
 import { revalidatePath } from "next/cache"
 
@@ -26,7 +26,7 @@ export async function saveAttachment(data: {
   description?: string
   category: "image" | "pdf" | "dicom" | "other"
 }): Promise<{ attachment?: AttachmentRecord; error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const history = await prisma.medical_histories.findUnique({
@@ -68,7 +68,7 @@ export async function saveAttachment(data: {
 export async function getAttachmentsWithUrls(
   medicalHistoryId: string
 ): Promise<{ attachments?: AttachmentRecord[]; error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const history = await prisma.medical_histories.findUnique({
@@ -116,7 +116,7 @@ export interface PatientAttachmentRecord {
 export async function getPatientAttachmentsWithUrls(
   patientId: string
 ): Promise<{ attachments?: PatientAttachmentRecord[]; error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const patient = await prisma.patients.findUnique({
@@ -167,7 +167,7 @@ export async function deleteAttachment(
   attachmentId: string,
   patientId: string
 ): Promise<{ success?: boolean; error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   // El permiso se valida contra el paciente real del archivo (no solo contra el

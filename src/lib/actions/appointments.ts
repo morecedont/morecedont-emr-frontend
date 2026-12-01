@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import type {
@@ -170,7 +170,7 @@ async function reconcileGoogleForUpdate(
 // ─── Búsqueda de pacientes (autocomplete del slide-over) ──────────────────────
 
 export async function searchPatientsForAppointment(query: string) {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return []
 
   const q = query.trim()
@@ -197,7 +197,7 @@ export async function searchPatientsForAppointment(query: string) {
 export async function createAppointment(
   input: NewAppointmentInput
 ): Promise<{ error?: string; appointmentId?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const {
@@ -273,7 +273,7 @@ export async function createAppointment(
 export async function scheduleNewPatient(
   input: NewPatientAppointmentInput
 ): Promise<{ error?: string; patientId?: string; appointmentId?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const {
@@ -366,7 +366,7 @@ export async function scheduleNewPatient(
 export async function updateAppointment(
   input: UpdateAppointmentInput
 ): Promise<{ error?: string; appointmentId?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const {
@@ -451,7 +451,7 @@ export async function updateAppointment(
 export async function cancelAppointment(
   appointmentId: string
 ): Promise<{ error?: string; success?: boolean }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const existing = await prisma.appointments.findUnique({
@@ -496,7 +496,7 @@ export async function cancelAppointment(
 export async function deleteAppointment(
   appointmentId: string
 ): Promise<{ error?: string; success?: boolean }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const existing = await prisma.appointments.findUnique({
@@ -531,7 +531,7 @@ export async function syncPendingAppointments(): Promise<{
   synced: number
   failed: number
 }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { synced: 0, failed: 0 }
   const doctorId = profile.id
 
