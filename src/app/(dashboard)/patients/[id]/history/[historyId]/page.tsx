@@ -201,7 +201,8 @@ export default async function HistoryDetailPage({
   const tabsData: HistoryTabsData = {
     historyId: history.id,
     patientId: id,
-    doctorId: history.doctor_id,
+    // Carpeta del storage donde sube el doctor de la sesión (no el creador de la historia)
+    doctorId: profile.id,
     currency: history.currency,
     bg,
     exam,
