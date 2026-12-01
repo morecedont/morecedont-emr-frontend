@@ -150,7 +150,7 @@ export async function checkDuplicatePatient(
   idNumber: string,
   dateOfBirth: string
 ): Promise<boolean> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return false
 
   // Solo busca entre los pacientes del doctor que consulta: no revela
