@@ -8,7 +8,7 @@ Lo leen las skills de MAE Labs (`mae-cierre`, `mae-clickup`, `mae-security-gate`
 - **Rama de integración:** `develop` · **Producción:** `main`
 - **Nombre de ramas:** `feat/<tema>`, `fix/<tema>`
 - **Estilo de commit:** `tipo(scope): descripción` en inglés y en presente, por ejemplo `fix(agenda): surface broken Google Calendar connection`
-- **Revisor:** cada uno revisa el PR del otro (Valentina García ↔ Luis Alfredo Maestre). El pase de `develop` a `main` lo hace Valentina.
+- **Revisor:** Valentina García (GitHub `vgmaestre19`) revisa y mergea todos los PRs, incluidos los de Luis Alfredo Maestre (`luismaestre10`), que no revisa. Luis Augusto Maestre (`lmaestredev`) revisa solo lo que Valentina le pida puntualmente: no pedirle revisión por defecto. El pase de `develop` a `main` lo hace Valentina.
 
 ## Verificación (en este orden)
 - `npm run lint`
