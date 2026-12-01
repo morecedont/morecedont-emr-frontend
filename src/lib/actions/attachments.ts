@@ -37,6 +37,18 @@ export async function saveAttachment(data: {
     return { error: "No autorizado" }
   }
 
+  // El archivo tiene que estar en la carpeta del doctor de la sesión, para este
+  // paciente y esta historia (la ruta que arma buildStoragePath).
+  const expectedPrefix = `${profile.id}/${history.patient_id}/${history.id}/`
+  const fileName = data.fileUrl.slice(expectedPrefix.length)
+  if (
+    !data.fileUrl.startsWith(expectedPrefix) ||
+    fileName.length === 0 ||
+    fileName.includes("/")
+  ) {
+    return { error: "No autorizado" }
+  }
+
   const attachment = await prisma.attachments.create({
     data: {
       medical_history_id: data.medicalHistoryId,
