@@ -170,24 +170,22 @@ export async function deleteAttachment(
   const profile = await getProfile()
   if (!profile) return { error: "No autorizado" }
 
-  const attachment = await prisma.attachments.findUnique({
-    where: { id: attachmentId },
-    include: { medical_histories: true },
+  // El permiso se valida contra el paciente real del archivo (no solo contra el
+  // patientId que manda el cliente). Mismo error si no existe o no es del doctor.
+  const attachment = await prisma.attachments.findFirst({
+    where: {
+      id: attachmentId,
+      medical_histories: {
+        patient_id: patientId,
+        patients: { current_doctor_id: profile.id },
+      },
+    },
   })
 
-  if (!attachment) return { error: "No encontrado" }
-
-  const patient = await prisma.patients.findUnique({
-    where: { id: patientId },
-    select: { current_doctor_id: true },
-  })
-  if (!patient || patient.current_doctor_id !== profile.id) {
-    return { error: "No autorizado" }
-  }
-
-  await deleteStorageFile(attachment.file_url)
+  if (!attachment) return { error: "No autorizado" }
 
   await prisma.attachments.delete({ where: { id: attachmentId } })
+  await deleteStorageFile(attachment.file_url)
 
   revalidatePath(`/patients/${patientId}`)
   revalidatePath(
