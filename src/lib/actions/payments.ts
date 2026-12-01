@@ -1,6 +1,6 @@
 "use server"
 
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 
@@ -14,7 +14,7 @@ export async function addPayment(
     payment: number
   }
 ): Promise<{ error?: string }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   const history = await prisma.medical_histories.findFirst({

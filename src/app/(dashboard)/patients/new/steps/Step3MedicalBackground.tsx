@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition, useCallback, useRef } from "react"
+import { useState, useTransition, useCallback, useRef, useLayoutEffect } from "react"
 import { saveMedicalBackground, type MedicalBackgroundData } from "@/lib/actions/patients"
 
 type BooleanKeys = {
@@ -162,10 +162,13 @@ export default function Step3MedicalBackground({
   // Ref that always points to the latest bgData — prevents stale-closure bugs
   // in doSave and allergy handlers when multiple saves race.
   const bgDataRef = useRef(bgData)
-  bgDataRef.current = bgData
   const [allergyInput, setAllergyInput] = useState("")
   const allergyInputRef = useRef("")
-  allergyInputRef.current = allergyInput
+  // Sincroniza los refs después de cada render (antes de cualquier evento).
+  useLayoutEffect(() => {
+    bgDataRef.current = bgData
+    allergyInputRef.current = allergyInput
+  }, [bgData, allergyInput])
   const [serverError, setServerError] = useState<string | null>(null)
   const [isSaving, startSaving] = useTransition()
   const [isSavingObs, startSavingObs] = useTransition()

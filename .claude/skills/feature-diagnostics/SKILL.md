@@ -58,7 +58,7 @@ Read `src/lib/actions/patients.ts`, `src/lib/actions/attachments.ts`, `src/lib/a
 
 - **Existing actions** that can be reused or extended for this feature
 - **New actions** required: name, input params, DB operations, revalidatePath targets
-- Authorization pattern to replicate (getProfile → doctor_patients check or history ownership check)
+- Authorization pattern to replicate (getProfile → `patients.current_doctor_id` check, or for histories creator-or-current-doctor)
 
 ---
 

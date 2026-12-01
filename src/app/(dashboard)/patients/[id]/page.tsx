@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import { getSignedUrls } from "@/lib/storage"
 import { cleanupOrphanedDrafts } from "@/lib/actions/patients"
@@ -22,6 +22,11 @@ function calcAge(dob: Date | null | undefined): number | null {
   return age
 }
 
+// Paciente activo si su última historia es de los últimos ~6 meses (180 días)
+function isRecentHistory(createdAt: Date): boolean {
+  return createdAt >= new Date(Date.now() - 6 * 30 * 24 * 60 * 60 * 1000)
+}
+
 function deriveStatus(createdAt: Date, dbStatus: string): "active" | "completed" | "paused" | "draft" {
   if (dbStatus === "draft") return "draft"
   const sixMonthsAgo = new Date()
@@ -38,7 +43,7 @@ export default async function PatientPage({
 }) {
   const { id } = await params
   const resolvedSearchParams = await searchParams
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) redirect("/login")
   const currentHistoryPage = Math.max(1, parseInt(resolvedSearchParams.historyPage ?? "1", 10))
 
@@ -107,9 +112,7 @@ export default async function PatientPage({
 
   // Derive header data
   const latestHistory = patient.medical_histories[0] ?? null
-  const isActive = latestHistory
-    ? latestHistory.created_at >= new Date(Date.now() - 6 * 30 * 24 * 60 * 60 * 1000)
-    : false
+  const isActive = latestHistory ? isRecentHistory(latestHistory.created_at) : false
 
   const headerData: PatientHeaderData = {
     id: patient.id,

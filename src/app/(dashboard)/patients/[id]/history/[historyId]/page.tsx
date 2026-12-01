@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import HistoryHeader, { type HistoryHeaderData } from "./components/HistoryHeader"
 import HistoryTabs, { type HistoryTabsData } from "./components/HistoryTabs"
@@ -23,7 +23,7 @@ export default async function HistoryDetailPage({
   params: Promise<{ id: string; historyId: string }>
 }) {
   const { id, historyId } = await params
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) redirect("/login")
 
   const history = await prisma.medical_histories.findUnique({
@@ -201,7 +201,8 @@ export default async function HistoryDetailPage({
   const tabsData: HistoryTabsData = {
     historyId: history.id,
     patientId: id,
-    doctorId: history.doctor_id,
+    // Carpeta del storage donde sube el doctor de la sesión (no el creador de la historia)
+    doctorId: profile.id,
     currency: history.currency,
     bg,
     exam,

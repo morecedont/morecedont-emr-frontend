@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import { getPatientAttachmentsWithUrls } from "@/lib/actions/attachments"
 import PatientFilesGallery from "./PatientFilesGallery"
@@ -10,7 +10,7 @@ export default async function PatientFilesPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) redirect("/login")
 
   const patient = await prisma.patients.findUnique({

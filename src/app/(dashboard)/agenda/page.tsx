@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 import { startOfMonth, addMonths, isValid, parse, format } from "date-fns"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import type { Appointment } from "@/types/appointments"
 import { getGoogleConnection } from "@/lib/google/calendar"
@@ -21,7 +21,7 @@ export default async function AgendaPage({
 }: {
   searchParams: Promise<{ month?: string }>
 }) {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) redirect("/login")
 
   const { month } = await searchParams

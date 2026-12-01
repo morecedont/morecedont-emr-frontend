@@ -1,718 +1,737 @@
--- ============================================================
--- PLATAFORMA DE HISTORIAS CLÍNICAS ODONTOLÓGICAS
--- DDL completo para Supabase / PostgreSQL
--- ============================================================
+-- Morecedont EMR: esquema completo de la base (schema public + storage).
+-- Generado el 2026-11-29 a partir de prisma/schema.prisma y de la estructura real de la base
+-- de producción (RLS, políticas, triggers, funciones, CHECKs, buckets). Sin datos.
+-- Se aplica UNA vez, sobre un proyecto de Supabase NUEVO y vacío, desde el SQL Editor.
+-- No usar prisma migrate ni prisma db push.
 
--- ============================================================
--- ENUMS
--- ============================================================
+-- ============ Extensiones ============
+CREATE EXTENSION IF NOT EXISTS "pgcrypto" WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
 
-CREATE TYPE user_role AS ENUM ('doctor', 'admin');
-CREATE TYPE currency_type AS ENUM ('USD', 'VES', 'EUR');
-CREATE TYPE eruption_status AS ENUM ('erupted', 'semi', 'not_erupted');
-CREATE TYPE tooth_status AS ENUM ('healthy', 'decayed', 'extracted', 'restored', 'crowned', 'implant', 'missing', 'endodontic');
-CREATE TYPE pain_type AS ENUM ('spontaneous', 'provoked');
-CREATE TYPE pain_quality AS ENUM ('acute', 'dull', 'pulsating');
-CREATE TYPE pain_relief AS ENUM ('cold', 'heat', 'analgesics');
-CREATE TYPE percussion_result AS ENUM ('positive', 'negative');
-CREATE TYPE mobility_grade AS ENUM ('grade_1', 'grade_2', 'grade_3');
-CREATE TYPE pulp_chamber_status AS ENUM ('normal', 'calcified', 'open');
-CREATE TYPE canal_status AS ENUM ('visible', 'atretic', 'curvature');
-CREATE TYPE periapical_status AS ENUM ('radiolucency', 'thickened_lp');
-CREATE TYPE instrumentation_type AS ENUM ('manual', 'rotary_reciprocating');
-CREATE TYPE obturation_type AS ENUM ('lateral_condensation', 'thermoplastic');
-CREATE TYPE endodontic_activity AS ENUM (
-  'opening',
-  'biopulpectomy',
-  'necropulpectomy',
-  'conductometry',
-  'instrumentation',
-  'medication',
-  'conometry',
-  'obturation',
-  'coronal_sealing',
-  'postop_control',
-  'distance_control'
+-- ============ Tablas, enums, índices y FKs (desde Prisma) ============
+
+-- CreateEnum
+CREATE TYPE "appointment_status" AS ENUM ('scheduled', 'confirmed', 'cancelled', 'completed', 'no_show');
+
+-- CreateEnum
+CREATE TYPE "patient_status" AS ENUM ('pending_first_visit', 'active');
+
+-- CreateEnum
+CREATE TYPE "canal_status" AS ENUM ('visible', 'atretic', 'curvature');
+
+-- CreateEnum
+CREATE TYPE "currency_type" AS ENUM ('USD', 'VES', 'EUR');
+
+-- CreateEnum
+CREATE TYPE "endodontic_activity" AS ENUM ('opening', 'biopulpectomy', 'necropulpectomy', 'conductometry', 'instrumentation', 'medication', 'conometry', 'obturation', 'coronal_sealing', 'postop_control', 'distance_control');
+
+-- CreateEnum
+CREATE TYPE "eruption_status" AS ENUM ('erupted', 'semi', 'not_erupted');
+
+-- CreateEnum
+CREATE TYPE "gcal_sync_status" AS ENUM ('pending', 'synced', 'error', 'offline_queued');
+
+-- CreateEnum
+CREATE TYPE "instrumentation_type" AS ENUM ('manual', 'rotary_reciprocating');
+
+-- CreateEnum
+CREATE TYPE "mobility_grade" AS ENUM ('grade_1', 'grade_2', 'grade_3');
+
+-- CreateEnum
+CREATE TYPE "obturation_type" AS ENUM ('lateral_condensation', 'thermoplastic');
+
+-- CreateEnum
+CREATE TYPE "pain_quality" AS ENUM ('acute', 'dull', 'pulsating');
+
+-- CreateEnum
+CREATE TYPE "pain_relief" AS ENUM ('cold', 'heat', 'sweet', 'analgesics');
+
+-- CreateEnum
+CREATE TYPE "pain_type" AS ENUM ('spontaneous', 'provoked');
+
+-- CreateEnum
+CREATE TYPE "percussion_result" AS ENUM ('positive', 'negative');
+
+-- CreateEnum
+CREATE TYPE "periapical_status" AS ENUM ('radiolucency', 'thickened_lp');
+
+-- CreateEnum
+CREATE TYPE "pulp_chamber_status" AS ENUM ('normal', 'calcified', 'open');
+
+-- CreateEnum
+CREATE TYPE "tooth_status" AS ENUM ('healthy', 'decayed', 'extracted', 'restored', 'crowned', 'implant', 'missing', 'endodontic');
+
+-- CreateEnum
+CREATE TYPE "user_role" AS ENUM ('doctor', 'admin');
+
+-- CreateTable
+CREATE TABLE "attachments" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "medical_history_id" UUID NOT NULL,
+    "file_url" TEXT NOT NULL,
+    "file_type" TEXT,
+    "description" TEXT,
+    "uploaded_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "attachments_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- PERFILES (extiende auth.users de Supabase)
--- ============================================================
+-- CreateTable
+CREATE TABLE "clinics" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "name" TEXT NOT NULL,
+    "address" TEXT,
+    "phone" TEXT,
+    "created_by" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-CREATE TABLE profiles (
-  id          UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  full_name   TEXT NOT NULL,
-  email       TEXT NOT NULL UNIQUE,
-  phone       TEXT,
-  role        user_role NOT NULL DEFAULT 'doctor',
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    CONSTRAINT "clinics_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- CLÍNICAS
--- ============================================================
+-- CreateTable
+CREATE TABLE "dental_exams" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "medical_history_id" UUID NOT NULL,
+    "problem_atm" BOOLEAN DEFAULT false,
+    "problem_crowding" BOOLEAN DEFAULT false,
+    "problem_periodontitis" BOOLEAN DEFAULT false,
+    "problem_gingivitis" BOOLEAN DEFAULT false,
+    "problem_habits" BOOLEAN DEFAULT false,
+    "problem_takes_aspirin" BOOLEAN DEFAULT false,
+    "problem_wisdom_extract" BOOLEAN DEFAULT false,
+    "problem_other" TEXT,
+    "eruption_status" "eruption_status",
+    "specifications" TEXT,
+    "observations" TEXT,
+    "definitive_diagnosis" TEXT,
+    "treatment_plan_notes" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-CREATE TABLE clinics (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name        TEXT NOT NULL,
-  address     TEXT,
-  phone       TEXT,
-  created_by  UUID NOT NULL REFERENCES profiles(id),
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    CONSTRAINT "dental_exams_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- RELACIÓN DOCTOR ↔ CLÍNICA
--- ============================================================
+-- CreateTable
+CREATE TABLE "doctor_clinics" (
+    "doctor_id" UUID NOT NULL,
+    "clinic_id" UUID NOT NULL,
 
-CREATE TABLE doctor_clinics (
-  doctor_id   UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-  clinic_id   UUID NOT NULL REFERENCES clinics(id) ON DELETE CASCADE,
-  PRIMARY KEY (doctor_id, clinic_id)
+    CONSTRAINT "doctor_clinics_pkey" PRIMARY KEY ("doctor_id","clinic_id")
 );
 
--- ============================================================
--- PACIENTES
--- Modelo de propiedad única: un paciente pertenece a un solo
--- doctor en todo momento (current_doctor_id).
--- created_by es inmutable: registra quién creó el paciente.
--- ============================================================
+-- CreateTable
+CREATE TABLE "patient_transfers" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "patient_id" UUID NOT NULL,
+    "from_doctor_id" UUID NOT NULL,
+    "to_doctor_id" UUID NOT NULL,
+    "transferred_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "notes" TEXT,
 
--- Estado del paciente: pending_first_visit = registrado + agendado sin historia;
--- active = con historia clínica. Ver feature "agendar paciente nuevo".
-CREATE TYPE patient_status AS ENUM ('pending_first_visit', 'active');
-
--- Migración aplicada aparte sobre appointment_status (enum definido en Supabase,
--- fuera de este archivo): ALTER TYPE appointment_status ADD VALUE IF NOT EXISTS 'no_show';
-
-CREATE TABLE patients (
-  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  full_name         TEXT NOT NULL,
-  id_number         TEXT,                    -- Cédula / documento
-  email             TEXT,
-  phone             TEXT,
-  date_of_birth     DATE,
-  gender            TEXT,
-  blood_type        TEXT,
-  address           TEXT,
-  created_by        UUID NOT NULL REFERENCES profiles(id),
-  current_doctor_id UUID NOT NULL REFERENCES profiles(id),
-  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  status            patient_status NOT NULL DEFAULT 'active',
-  referred_by       TEXT,                    -- Quién refirió al paciente (registro mínimo)
-  approximate_age   INTEGER                  -- Edad aprox. cuando no se conoce la fecha exacta
+    CONSTRAINT "patient_transfers_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- AUDITORÍA DE TRASPASOS DE PACIENTE
--- Registro inmutable de cada traspaso. El doctor original
--- pierde acceso en el momento del traspaso.
--- ============================================================
+-- CreateTable
+CREATE TABLE "endodontic_sessions" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "endodontic_id" UUID NOT NULL,
+    "session_date" DATE,
+    "activities" "endodontic_activity"[],
+    "notes" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-CREATE TABLE patient_transfers (
-  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  patient_id       UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-  from_doctor_id   UUID NOT NULL REFERENCES profiles(id),
-  to_doctor_id     UUID NOT NULL REFERENCES profiles(id),
-  transferred_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  notes            TEXT
+    CONSTRAINT "endodontic_sessions_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- HISTORIA CLÍNICA (raíz del expediente)
--- doctor_id = doctor que creó la historia (inmutable).
--- El acceso se determina por patients.current_doctor_id.
--- ============================================================
+-- CreateTable
+CREATE TABLE "endodontics" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "medical_history_id" UUID NOT NULL,
+    "tooth_number" INTEGER NOT NULL,
+    "pain_type" "pain_type",
+    "pain_intensity" INTEGER,
+    "pain_quality" "pain_quality",
+    "pain_relief" "pain_relief",
+    "percussion_vertical" "percussion_result",
+    "percussion_horizontal" "percussion_result",
+    "palpation_apical" "percussion_result",
+    "palpation_gum" "percussion_result",
+    "mobility_grade" "mobility_grade",
+    "thermal_tests" TEXT,
+    "pulp_chamber" "pulp_chamber_status",
+    "canals" "canal_status",
+    "periapical_zone" "periapical_status",
+    "pulp_diagnosis" TEXT,
+    "periapical_diagnosis" TEXT,
+    "canal_name" TEXT,
+    "canal_reference" TEXT,
+    "canal_length" TEXT,
+    "irrigation_protocols" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "instrumentation" "instrumentation_type"[] DEFAULT ARRAY[]::"instrumentation_type"[],
+    "obturation" "obturation_type",
+    "sealer_cement" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "file_initial" TEXT,
+    "file_final" TEXT,
+    "file_length" DECIMAL(5,2),
+    "file_notes" TEXT,
 
-CREATE TABLE medical_histories (
-  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  patient_id          UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-  doctor_id           UUID NOT NULL REFERENCES profiles(id),
-  clinic_id           UUID REFERENCES clinics(id),
-  currency            currency_type NOT NULL DEFAULT 'USD',
-  last_dental_visit   DATE,
-  emergency_contact   TEXT,
-  signature_date      DATE,
-  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  status              TEXT NOT NULL DEFAULT 'draft'
+    CONSTRAINT "endodontics_pkey" PRIMARY KEY ("id")
 );
 
--- Indexes for status filtering
-CREATE INDEX idx_medical_histories_status ON public.medical_histories(status);
-CREATE INDEX idx_medical_histories_patient_status_created ON public.medical_histories(patient_id, status, created_at);
+-- CreateTable
+CREATE TABLE "medical_backgrounds" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "medical_history_id" UUID NOT NULL,
+    "cardio_heart_problems" BOOLEAN DEFAULT false,
+    "cardio_rheumatic_fever" BOOLEAN DEFAULT false,
+    "cardio_antibiotics_before" BOOLEAN DEFAULT false,
+    "cardio_mitral_valve_prolapse" BOOLEAN DEFAULT false,
+    "cardio_easy_fatigue" BOOLEAN DEFAULT false,
+    "cardio_high_blood_pressure" BOOLEAN DEFAULT false,
+    "senses_ear_problems" BOOLEAN DEFAULT false,
+    "senses_smell_taste_changes" BOOLEAN DEFAULT false,
+    "senses_vision_problems" BOOLEAN DEFAULT false,
+    "senses_bad_breath" BOOLEAN DEFAULT false,
+    "resp_frequent_flu" BOOLEAN DEFAULT false,
+    "resp_tuberculosis" BOOLEAN DEFAULT false,
+    "resp_asthma_sinusitis" BOOLEAN DEFAULT false,
+    "resp_chronic_cough_blood" BOOLEAN DEFAULT false,
+    "endo_diabetes" BOOLEAN DEFAULT false,
+    "endo_thyroid_problems" BOOLEAN DEFAULT false,
+    "endo_thirst_frequent_urination" BOOLEAN DEFAULT false,
+    "endo_other_glandular" BOOLEAN DEFAULT false,
+    "neuro_psychiatric_treatment" BOOLEAN DEFAULT false,
+    "neuro_thyroid_problems" BOOLEAN DEFAULT false,
+    "neuro_frequent_depression" BOOLEAN DEFAULT false,
+    "gastro_liver_problems" BOOLEAN DEFAULT false,
+    "gastro_reflux_vomiting" BOOLEAN DEFAULT false,
+    "gastro_ulcers" BOOLEAN DEFAULT false,
+    "gastro_frequent_diarrhea" BOOLEAN DEFAULT false,
+    "gastro_unexplained_weight_loss" BOOLEAN DEFAULT false,
+    "renal_kidney_problems" BOOLEAN DEFAULT false,
+    "renal_sti" BOOLEAN DEFAULT false,
+    "immun_drug_allergy" BOOLEAN DEFAULT false,
+    "immun_autoimmune_disease" BOOLEAN DEFAULT false,
+    "immun_immunosuppressants" BOOLEAN DEFAULT false,
+    "blood_anemia" BOOLEAN DEFAULT false,
+    "blood_leukemia" BOOLEAN DEFAULT false,
+    "blood_easy_bleeding" BOOLEAN DEFAULT false,
+    "female_contraceptives" BOOLEAN DEFAULT false,
+    "female_osteoporosis" BOOLEAN DEFAULT false,
+    "female_pregnant" BOOLEAN DEFAULT false,
+    "female_breastfeeding" BOOLEAN DEFAULT false,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "family_hypertension" BOOLEAN DEFAULT false,
+    "family_diabetes" BOOLEAN DEFAULT false,
+    "family_cardiovascular" BOOLEAN DEFAULT false,
+    "family_cancer" BOOLEAN DEFAULT false,
+    "family_renal" BOOLEAN DEFAULT false,
+    "family_mental_health" BOOLEAN DEFAULT false,
+    "family_other" TEXT,
+    "clinical_observations" TEXT,
+    "allergy_notes" TEXT,
 
--- ============================================================
--- ANTECEDENTES MÉDICOS (página 1)
--- ============================================================
-
-CREATE TABLE medical_backgrounds (
-  id                              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  medical_history_id              UUID NOT NULL UNIQUE REFERENCES medical_histories(id) ON DELETE CASCADE,
-
-  -- CARDIOVASCULAR
-  cardio_heart_problems           BOOLEAN DEFAULT FALSE,
-  cardio_rheumatic_fever          BOOLEAN DEFAULT FALSE,
-  cardio_antibiotics_before       BOOLEAN DEFAULT FALSE,
-  cardio_mitral_valve_prolapse    BOOLEAN DEFAULT FALSE,
-  cardio_easy_fatigue             BOOLEAN DEFAULT FALSE,
-  cardio_high_blood_pressure      BOOLEAN DEFAULT FALSE,
-
-  -- SENTIDOS
-  senses_ear_problems             BOOLEAN DEFAULT FALSE,
-  senses_smell_taste_changes      BOOLEAN DEFAULT FALSE,
-  senses_vision_problems          BOOLEAN DEFAULT FALSE,
-  senses_bad_breath               BOOLEAN DEFAULT FALSE,
-
-  -- RESPIRATORIO
-  resp_frequent_flu               BOOLEAN DEFAULT FALSE,
-  resp_tuberculosis               BOOLEAN DEFAULT FALSE,
-  resp_asthma_sinusitis           BOOLEAN DEFAULT FALSE,
-  resp_chronic_cough_blood        BOOLEAN DEFAULT FALSE,
-
-  -- ENDOCRINO
-  endo_diabetes                   BOOLEAN DEFAULT FALSE,
-  endo_thyroid_problems           BOOLEAN DEFAULT FALSE,
-  endo_thirst_frequent_urination  BOOLEAN DEFAULT FALSE,
-  endo_other_glandular            BOOLEAN DEFAULT FALSE,
-
-  -- NEUROLÓGICO
-  neuro_psychiatric_treatment     BOOLEAN DEFAULT FALSE,
-  neuro_thyroid_problems          BOOLEAN DEFAULT FALSE,
-  neuro_frequent_depression       BOOLEAN DEFAULT FALSE,
-
-  -- GÁSTRICO
-  gastro_liver_problems           BOOLEAN DEFAULT FALSE,
-  gastro_reflux_vomiting          BOOLEAN DEFAULT FALSE,
-  gastro_ulcers                   BOOLEAN DEFAULT FALSE,
-  gastro_frequent_diarrhea        BOOLEAN DEFAULT FALSE,
-  gastro_unexplained_weight_loss  BOOLEAN DEFAULT FALSE,
-
-  -- RENAL
-  renal_kidney_problems           BOOLEAN DEFAULT FALSE,
-  renal_sti                       BOOLEAN DEFAULT FALSE,
-
-  -- INMUNOLÓGICO
-  immun_drug_allergy              BOOLEAN DEFAULT FALSE,
-  immun_autoimmune_disease        BOOLEAN DEFAULT FALSE,
-  immun_immunosuppressants        BOOLEAN DEFAULT FALSE,
-
-  -- SANGRE
-  blood_anemia                    BOOLEAN DEFAULT FALSE,
-  blood_leukemia                  BOOLEAN DEFAULT FALSE,
-  blood_easy_bleeding             BOOLEAN DEFAULT FALSE,
-
-  -- MUJER
-  female_contraceptives           BOOLEAN DEFAULT FALSE,
-  female_osteoporosis             BOOLEAN DEFAULT FALSE,
-  female_pregnant                 BOOLEAN DEFAULT FALSE,
-  female_breastfeeding            BOOLEAN DEFAULT FALSE,
-
-  -- Antecedentes familiares (añadidos post-inicial)
-  family_hypertension             BOOLEAN DEFAULT FALSE,
-  family_diabetes                 BOOLEAN DEFAULT FALSE,
-  family_cardiovascular           BOOLEAN DEFAULT FALSE,
-  family_cancer                   BOOLEAN DEFAULT FALSE,
-  family_renal                    BOOLEAN DEFAULT FALSE,
-  family_mental_health            BOOLEAN DEFAULT FALSE,
-  family_other                    TEXT,
-
-  -- Observaciones clínicas y alergias
-  clinical_observations           TEXT,
-  allergy_notes                   TEXT,
-
-  created_at                      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at                      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    CONSTRAINT "medical_backgrounds_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- EXAMEN CLÍNICO (página 2)
--- ============================================================
+-- CreateTable
+CREATE TABLE "medical_histories" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "patient_id" UUID NOT NULL,
+    "doctor_id" UUID NOT NULL,
+    "clinic_id" UUID,
+    "currency" "currency_type" NOT NULL DEFAULT 'USD',
+    "last_dental_visit" DATE,
+    "emergency_contact" TEXT,
+    "signature_date" DATE,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "status" TEXT NOT NULL DEFAULT 'draft',
 
-CREATE TABLE dental_exams (
-  id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  medical_history_id      UUID NOT NULL UNIQUE REFERENCES medical_histories(id) ON DELETE CASCADE,
-
-  -- Lista de problemas
-  problem_atm             BOOLEAN DEFAULT FALSE,
-  problem_crowding        BOOLEAN DEFAULT FALSE,
-  problem_periodontitis   BOOLEAN DEFAULT FALSE,
-  problem_gingivitis      BOOLEAN DEFAULT FALSE,
-  problem_habits          BOOLEAN DEFAULT FALSE,
-  problem_takes_aspirin   BOOLEAN DEFAULT FALSE,
-  problem_wisdom_extract  BOOLEAN DEFAULT FALSE,
-  problem_other           TEXT,
-
-  -- Estado de erupción de cordales
-  eruption_status         eruption_status,
-
-  -- Campos de texto libre
-  specifications          TEXT,
-  observations            TEXT,
-  definitive_diagnosis    TEXT,
-  treatment_plan_notes    TEXT,
-
-  created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    CONSTRAINT "medical_histories_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- ODONTOGRAMA — una fila por pieza dental (notación FDI)
--- Piezas superiores: 11-18, 21-28
--- Piezas inferiores: 31-38, 41-48
--- ============================================================
+-- CreateTable
+CREATE TABLE "patients" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "full_name" TEXT NOT NULL,
+    "id_number" TEXT,
+    "email" TEXT,
+    "phone" TEXT,
+    "date_of_birth" DATE,
+    "gender" TEXT,
+    "blood_type" TEXT,
+    "address" TEXT,
+    "created_by" UUID NOT NULL,
+    "current_doctor_id" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "occupation" TEXT,
+    "status" "patient_status" NOT NULL DEFAULT 'active',
+    "referred_by" TEXT,
+    "approximate_age" INTEGER,
 
-CREATE TABLE tooth_records (
-  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  dental_exam_id    UUID NOT NULL REFERENCES dental_exams(id) ON DELETE CASCADE,
-  tooth_number      INTEGER NOT NULL CHECK (
-                      tooth_number BETWEEN 11 AND 18 OR
-                      tooth_number BETWEEN 21 AND 28 OR
-                      tooth_number BETWEEN 31 AND 38 OR
-                      tooth_number BETWEEN 41 AND 48
-                    ),
-  vestibular_status tooth_status DEFAULT 'healthy',
-  lingual_status    tooth_status DEFAULT 'healthy',
-  notes             TEXT,
-  UNIQUE (dental_exam_id, tooth_number)
+    CONSTRAINT "patients_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- ENDODONCIA (páginas 3 y 4)
--- ============================================================
+-- CreateTable
+CREATE TABLE "profiles" (
+    "id" UUID NOT NULL,
+    "full_name" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "phone" TEXT,
+    "role" "user_role" NOT NULL DEFAULT 'doctor',
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "status" TEXT NOT NULL DEFAULT 'pending',
+    "license_number" TEXT,
+    "specialty" TEXT,
+    "rejection_reason" TEXT,
 
-CREATE TABLE endodontics (
-  id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  medical_history_id        UUID NOT NULL REFERENCES medical_histories(id) ON DELETE CASCADE,
-  tooth_number              INTEGER NOT NULL,
-
-  -- 1. Anamnesis y sintomatología
-  pain_type                 pain_type,
-  pain_intensity            INTEGER CHECK (pain_intensity BETWEEN 1 AND 10),
-  pain_quality              pain_quality,
-  pain_relief               pain_relief,
-
-  -- 2. Examen clínico
-  percussion_vertical       percussion_result,
-  percussion_horizontal     percussion_result,
-  palpation_apical          percussion_result,
-  palpation_gum             percussion_result,
-  mobility_grade            mobility_grade,
-  thermal_tests             TEXT,
-
-  -- 3. Examen radiográfico
-  pulp_chamber              pulp_chamber_status,
-  canals                    canal_status,
-  periapical_zone           periapical_status,
-
-  -- 4. Diagnóstico
-  pulp_diagnosis            TEXT,
-  periapical_diagnosis      TEXT,
-
-  -- 5. Conductometría
-  canal_name                TEXT,
-  canal_reference           TEXT,
-  canal_length              TEXT,
-
-  -- 6. Protocolo de tratamiento
-  irrigation_naocl_pct      DECIMAL(5,2),
-  irrigation_edta           BOOLEAN DEFAULT FALSE,
-  instrumentation           instrumentation_type,
-  obturation                obturation_type,
-  sealer_cement             TEXT,
-
-  created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    CONSTRAINT "profiles_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- SESIONES DE ENDODONCIA — cronograma (página 4)
--- ============================================================
+-- CreateTable
+CREATE TABLE "tooth_records" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "dental_exam_id" UUID NOT NULL,
+    "tooth_number" INTEGER NOT NULL,
+    "vestibular_status" "tooth_status" DEFAULT 'healthy',
+    "lingual_status" "tooth_status" DEFAULT 'healthy',
+    "notes" TEXT,
 
-CREATE TABLE endodontic_sessions (
-  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  endodontic_id   UUID NOT NULL REFERENCES endodontics(id) ON DELETE CASCADE,
-  session_date    DATE,
-  activity        endodontic_activity NOT NULL,
-  notes           TEXT,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    CONSTRAINT "tooth_records_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- PLAN DE TRATAMIENTO — ítems con costo (página 5)
--- ============================================================
+-- CreateTable
+CREATE TABLE "treatment_items" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "medical_history_id" UUID NOT NULL,
+    "item_number" INTEGER NOT NULL,
+    "description" TEXT NOT NULL,
+    "cost" DECIMAL(12,2) NOT NULL DEFAULT 0,
 
-CREATE TABLE treatment_items (
-  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  medical_history_id  UUID NOT NULL REFERENCES medical_histories(id) ON DELETE CASCADE,
-  item_number         INTEGER NOT NULL CHECK (item_number BETWEEN 1 AND 33),
-  description         TEXT NOT NULL,
-  cost                DECIMAL(12,2) NOT NULL DEFAULT 0,
-  -- La moneda se hereda de medical_histories.currency
-  UNIQUE (medical_history_id, item_number)
+    CONSTRAINT "treatment_items_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- PAGOS Y SEGUIMIENTO FINANCIERO (página 5 — tabla inferior)
--- ============================================================
+-- CreateTable
+CREATE TABLE "treatment_payments" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "medical_history_id" UUID NOT NULL,
+    "payment_date" DATE NOT NULL,
+    "tooth_unit" TEXT,
+    "clinical_activity" TEXT NOT NULL,
+    "cost" DECIMAL(12,2) NOT NULL DEFAULT 0,
+    "payment" DECIMAL(12,2) NOT NULL DEFAULT 0,
+    "balance" DECIMAL(12,2) GENERATED ALWAYS AS (cost - payment) STORED,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-CREATE TABLE treatment_payments (
-  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  medical_history_id  UUID NOT NULL REFERENCES medical_histories(id) ON DELETE CASCADE,
-  payment_date        DATE NOT NULL,
-  tooth_unit          TEXT,               -- U.D. (unidad dental)
-  clinical_activity   TEXT NOT NULL,
-  cost                DECIMAL(12,2) NOT NULL DEFAULT 0,
-  payment             DECIMAL(12,2) NOT NULL DEFAULT 0,
-  balance             DECIMAL(12,2) GENERATED ALWAYS AS (cost - payment) STORED,
-  -- La moneda se hereda de medical_histories.currency
-  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    CONSTRAINT "treatment_payments_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- ADJUNTOS — radiografías, imágenes, PDFs
--- ============================================================
+-- CreateTable
+CREATE TABLE "endodontic_canals" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "endodontic_id" UUID NOT NULL,
+    "canal_code" TEXT NOT NULL,
+    "canal_label" TEXT NOT NULL,
+    "reference" TEXT,
+    "length_mm" DECIMAL(5,2),
+    "notes" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-CREATE TABLE attachments (
-  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  medical_history_id  UUID NOT NULL REFERENCES medical_histories(id) ON DELETE CASCADE,
-  file_url            TEXT NOT NULL,      -- Supabase Storage path (no URL pública)
-  file_type           TEXT,
-  description         TEXT,
-  uploaded_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    CONSTRAINT "endodontic_canals_pkey" PRIMARY KEY ("id")
 );
 
--- ============================================================
--- ÍNDICES
--- ============================================================
+-- CreateTable
+CREATE TABLE "appointments" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "doctor_id" UUID NOT NULL,
+    "patient_id" UUID NOT NULL,
+    "clinic_id" UUID NOT NULL,
+    "scheduled_at" TIMESTAMPTZ(6) NOT NULL,
+    "duration_minutes" INTEGER NOT NULL DEFAULT 30,
+    "treatment_type" TEXT,
+    "notes" TEXT,
+    "status" "appointment_status" NOT NULL DEFAULT 'scheduled',
+    "gcal_event_id" TEXT,
+    "gcal_sync_status" "gcal_sync_status" NOT NULL DEFAULT 'pending',
+    "gcal_sync_enabled" BOOLEAN NOT NULL DEFAULT true,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-CREATE INDEX idx_patients_current_doctor ON patients(current_doctor_id);
-CREATE INDEX idx_patient_transfers_patient ON patient_transfers(patient_id);
-CREATE INDEX idx_patient_transfers_from ON patient_transfers(from_doctor_id);
-CREATE INDEX idx_patient_transfers_to ON patient_transfers(to_doctor_id);
-CREATE INDEX idx_medical_histories_patient ON medical_histories(patient_id);
-CREATE INDEX idx_medical_histories_doctor ON medical_histories(doctor_id);
-CREATE INDEX idx_treatment_payments_history ON treatment_payments(medical_history_id);
-CREATE INDEX idx_endodontics_history ON endodontics(medical_history_id);
-CREATE INDEX idx_tooth_records_exam ON tooth_records(dental_exam_id);
+    CONSTRAINT "appointments_pkey" PRIMARY KEY ("id")
+);
 
--- ============================================================
--- ROW LEVEL SECURITY (RLS)
--- ============================================================
+-- CreateTable
+CREATE TABLE "doctor_google_tokens" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "doctor_id" UUID NOT NULL,
+    "access_token" TEXT NOT NULL,
+    "refresh_token" TEXT NOT NULL,
+    "token_expiry" TIMESTAMPTZ(6) NOT NULL,
+    "calendar_id" TEXT NOT NULL DEFAULT 'primary',
+    "google_email" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-ALTER TABLE profiles           ENABLE ROW LEVEL SECURITY;
-ALTER TABLE clinics             ENABLE ROW LEVEL SECURITY;
-ALTER TABLE doctor_clinics      ENABLE ROW LEVEL SECURITY;
-ALTER TABLE patients            ENABLE ROW LEVEL SECURITY;
-ALTER TABLE patient_transfers   ENABLE ROW LEVEL SECURITY;
-ALTER TABLE medical_histories   ENABLE ROW LEVEL SECURITY;
-ALTER TABLE medical_backgrounds ENABLE ROW LEVEL SECURITY;
-ALTER TABLE dental_exams        ENABLE ROW LEVEL SECURITY;
-ALTER TABLE tooth_records       ENABLE ROW LEVEL SECURITY;
-ALTER TABLE endodontics         ENABLE ROW LEVEL SECURITY;
-ALTER TABLE endodontic_sessions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE treatment_items     ENABLE ROW LEVEL SECURITY;
-ALTER TABLE treatment_payments  ENABLE ROW LEVEL SECURITY;
-ALTER TABLE attachments         ENABLE ROW LEVEL SECURITY;
+    CONSTRAINT "doctor_google_tokens_pkey" PRIMARY KEY ("id")
+);
 
--- Cada doctor ve y edita solo su propio perfil
-CREATE POLICY "doctor_own_profile" ON profiles
-  FOR ALL USING (id = auth.uid());
+-- CreateTable
+CREATE TABLE "appointment_sync_log" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "appointment_id" UUID NOT NULL,
+    "operation" TEXT NOT NULL,
+    "direction" TEXT NOT NULL,
+    "status" TEXT NOT NULL,
+    "error_message" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
--- Doctor ve sus clínicas y las que creó
-CREATE POLICY "doctor_own_clinics" ON clinics
-  FOR ALL USING (created_by = auth.uid());
+    CONSTRAINT "appointment_sync_log_pkey" PRIMARY KEY ("id")
+);
 
-CREATE POLICY "doctor_clinic_membership" ON doctor_clinics
-  FOR ALL USING (doctor_id = auth.uid());
+-- CreateIndex
+CREATE UNIQUE INDEX "dental_exams_medical_history_id_key" ON "dental_exams"("medical_history_id");
 
--- Pacientes: solo el propietario actual (current_doctor_id)
-CREATE POLICY "owner_sees_patients" ON patients
-  FOR SELECT USING (current_doctor_id = auth.uid());
+-- CreateIndex
+CREATE INDEX "idx_patient_transfers_patient" ON "patient_transfers"("patient_id");
 
-CREATE POLICY "owner_creates_patients" ON patients
-  FOR INSERT WITH CHECK (created_by = auth.uid() AND current_doctor_id = auth.uid());
+-- CreateIndex
+CREATE INDEX "idx_patient_transfers_from" ON "patient_transfers"("from_doctor_id");
 
-CREATE POLICY "owner_updates_patients" ON patients
-  FOR UPDATE USING (current_doctor_id = auth.uid());
+-- CreateIndex
+CREATE INDEX "idx_patient_transfers_to" ON "patient_transfers"("to_doctor_id");
 
--- Traspasos: el doctor puede ver los traspasos en los que participó
-CREATE POLICY "doctor_sees_own_transfers" ON patient_transfers
-  FOR SELECT USING (from_doctor_id = auth.uid() OR to_doctor_id = auth.uid());
+-- CreateIndex
+CREATE INDEX "idx_endodontics_history" ON "endodontics"("medical_history_id");
 
-CREATE POLICY "doctor_creates_transfers" ON patient_transfers
-  FOR INSERT WITH CHECK (from_doctor_id = auth.uid());
+-- CreateIndex
+CREATE UNIQUE INDEX "medical_backgrounds_medical_history_id_key" ON "medical_backgrounds"("medical_history_id");
 
--- Historias clínicas: acceso por propiedad actual del paciente
-CREATE POLICY "owner_sees_histories" ON medical_histories
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM patients
-      WHERE patients.id = medical_histories.patient_id
-        AND patients.current_doctor_id = auth.uid()
-    )
-  );
+-- CreateIndex
+CREATE INDEX "idx_medical_histories_doctor" ON "medical_histories"("doctor_id");
 
--- Tablas hijas: acceso a través de la propiedad actual del paciente
-CREATE POLICY "owner_medical_background" ON medical_backgrounds
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM medical_histories mh
-      JOIN patients p ON p.id = mh.patient_id
-      WHERE mh.id = medical_history_id
-        AND p.current_doctor_id = auth.uid()
-    )
-  );
+-- CreateIndex
+CREATE INDEX "idx_medical_histories_patient" ON "medical_histories"("patient_id");
 
-CREATE POLICY "owner_dental_exams" ON dental_exams
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM medical_histories mh
-      JOIN patients p ON p.id = mh.patient_id
-      WHERE mh.id = medical_history_id
-        AND p.current_doctor_id = auth.uid()
-    )
-  );
+-- CreateIndex
+CREATE INDEX "idx_patients_current_doctor" ON "patients"("current_doctor_id");
 
-CREATE POLICY "owner_tooth_records" ON tooth_records
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM dental_exams de
-      JOIN medical_histories mh ON mh.id = de.medical_history_id
-      JOIN patients p ON p.id = mh.patient_id
-      WHERE de.id = dental_exam_id
-        AND p.current_doctor_id = auth.uid()
-    )
-  );
+-- CreateIndex
+CREATE UNIQUE INDEX "profiles_email_key" ON "profiles"("email");
 
-CREATE POLICY "owner_endodontics" ON endodontics
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM medical_histories mh
-      JOIN patients p ON p.id = mh.patient_id
-      WHERE mh.id = medical_history_id
-        AND p.current_doctor_id = auth.uid()
-    )
-  );
+-- CreateIndex
+CREATE INDEX "idx_tooth_records_exam" ON "tooth_records"("dental_exam_id");
 
-CREATE POLICY "owner_endodontic_sessions" ON endodontic_sessions
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM endodontics e
-      JOIN medical_histories mh ON mh.id = e.medical_history_id
-      JOIN patients p ON p.id = mh.patient_id
-      WHERE e.id = endodontic_id
-        AND p.current_doctor_id = auth.uid()
-    )
-  );
+-- CreateIndex
+CREATE UNIQUE INDEX "tooth_records_dental_exam_id_tooth_number_key" ON "tooth_records"("dental_exam_id", "tooth_number");
 
-CREATE POLICY "owner_treatment_items" ON treatment_items
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM medical_histories mh
-      JOIN patients p ON p.id = mh.patient_id
-      WHERE mh.id = medical_history_id
-        AND p.current_doctor_id = auth.uid()
-    )
-  );
+-- CreateIndex
+CREATE UNIQUE INDEX "treatment_items_medical_history_id_item_number_key" ON "treatment_items"("medical_history_id", "item_number");
 
-CREATE POLICY "owner_treatment_payments" ON treatment_payments
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM medical_histories mh
-      JOIN patients p ON p.id = mh.patient_id
-      WHERE mh.id = medical_history_id
-        AND p.current_doctor_id = auth.uid()
-    )
-  );
+-- CreateIndex
+CREATE INDEX "idx_treatment_payments_history" ON "treatment_payments"("medical_history_id");
 
-CREATE POLICY "owner_attachments" ON attachments
-  FOR ALL USING (
-    EXISTS (
-      SELECT 1 FROM medical_histories mh
-      JOIN patients p ON p.id = mh.patient_id
-      WHERE mh.id = medical_history_id
-        AND p.current_doctor_id = auth.uid()
-    )
-  );
+-- CreateIndex
+CREATE INDEX "idx_endodontic_canals_endodontic" ON "endodontic_canals"("endodontic_id");
 
--- ============================================================
--- TRIGGER: updated_at automático
--- ============================================================
+-- CreateIndex
+CREATE INDEX "idx_appointments_doctor" ON "appointments"("doctor_id");
 
-CREATE OR REPLACE FUNCTION update_updated_at()
-RETURNS TRIGGER AS $$
+-- CreateIndex
+CREATE INDEX "idx_appointments_patient" ON "appointments"("patient_id");
+
+-- CreateIndex
+CREATE INDEX "idx_appointments_clinic" ON "appointments"("clinic_id");
+
+-- CreateIndex
+CREATE INDEX "idx_appointments_scheduled_at" ON "appointments"("scheduled_at");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "doctor_google_tokens_doctor_id_key" ON "doctor_google_tokens"("doctor_id");
+
+-- CreateIndex
+CREATE INDEX "idx_appointment_sync_log_appointment" ON "appointment_sync_log"("appointment_id");
+
+-- AddForeignKey
+ALTER TABLE "attachments" ADD CONSTRAINT "attachments_medical_history_id_fkey" FOREIGN KEY ("medical_history_id") REFERENCES "medical_histories"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "clinics" ADD CONSTRAINT "clinics_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "profiles"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "dental_exams" ADD CONSTRAINT "dental_exams_medical_history_id_fkey" FOREIGN KEY ("medical_history_id") REFERENCES "medical_histories"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "doctor_clinics" ADD CONSTRAINT "doctor_clinics_clinic_id_fkey" FOREIGN KEY ("clinic_id") REFERENCES "clinics"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "doctor_clinics" ADD CONSTRAINT "doctor_clinics_doctor_id_fkey" FOREIGN KEY ("doctor_id") REFERENCES "profiles"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "patient_transfers" ADD CONSTRAINT "patient_transfers_from_doctor_id_fkey" FOREIGN KEY ("from_doctor_id") REFERENCES "profiles"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "patient_transfers" ADD CONSTRAINT "patient_transfers_to_doctor_id_fkey" FOREIGN KEY ("to_doctor_id") REFERENCES "profiles"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "patient_transfers" ADD CONSTRAINT "patient_transfers_patient_id_fkey" FOREIGN KEY ("patient_id") REFERENCES "patients"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "endodontic_sessions" ADD CONSTRAINT "endodontic_sessions_endodontic_id_fkey" FOREIGN KEY ("endodontic_id") REFERENCES "endodontics"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "endodontics" ADD CONSTRAINT "endodontics_medical_history_id_fkey" FOREIGN KEY ("medical_history_id") REFERENCES "medical_histories"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "medical_backgrounds" ADD CONSTRAINT "medical_backgrounds_medical_history_id_fkey" FOREIGN KEY ("medical_history_id") REFERENCES "medical_histories"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "medical_histories" ADD CONSTRAINT "medical_histories_clinic_id_fkey" FOREIGN KEY ("clinic_id") REFERENCES "clinics"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "medical_histories" ADD CONSTRAINT "medical_histories_doctor_id_fkey" FOREIGN KEY ("doctor_id") REFERENCES "profiles"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "medical_histories" ADD CONSTRAINT "medical_histories_patient_id_fkey" FOREIGN KEY ("patient_id") REFERENCES "patients"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "patients" ADD CONSTRAINT "patients_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "profiles"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "patients" ADD CONSTRAINT "patients_current_doctor_id_fkey" FOREIGN KEY ("current_doctor_id") REFERENCES "profiles"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "profiles" ADD CONSTRAINT "profiles_id_fkey" FOREIGN KEY ("id") REFERENCES "auth"."users"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "tooth_records" ADD CONSTRAINT "tooth_records_dental_exam_id_fkey" FOREIGN KEY ("dental_exam_id") REFERENCES "dental_exams"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "treatment_items" ADD CONSTRAINT "treatment_items_medical_history_id_fkey" FOREIGN KEY ("medical_history_id") REFERENCES "medical_histories"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "treatment_payments" ADD CONSTRAINT "treatment_payments_medical_history_id_fkey" FOREIGN KEY ("medical_history_id") REFERENCES "medical_histories"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "endodontic_canals" ADD CONSTRAINT "endodontic_canals_endodontic_id_fkey" FOREIGN KEY ("endodontic_id") REFERENCES "endodontics"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
+-- AddForeignKey
+ALTER TABLE "appointments" ADD CONSTRAINT "appointments_doctor_id_fkey" FOREIGN KEY ("doctor_id") REFERENCES "profiles"("id") ON DELETE NO ACTION ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "appointments" ADD CONSTRAINT "appointments_patient_id_fkey" FOREIGN KEY ("patient_id") REFERENCES "patients"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "appointments" ADD CONSTRAINT "appointments_clinic_id_fkey" FOREIGN KEY ("clinic_id") REFERENCES "clinics"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "doctor_google_tokens" ADD CONSTRAINT "doctor_google_tokens_doctor_id_fkey" FOREIGN KEY ("doctor_id") REFERENCES "profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "appointment_sync_log" ADD CONSTRAINT "appointment_sync_log_appointment_id_fkey" FOREIGN KEY ("appointment_id") REFERENCES "appointments"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- ============ Índices adicionales (existen en producción, no en Prisma) ============
+CREATE INDEX "idx_appointments_gcal_event_id" ON "public"."appointments" USING btree ("gcal_event_id") WHERE ("gcal_event_id" IS NOT NULL);
+CREATE INDEX "idx_attachments_medical_history" ON "public"."attachments" USING btree ("medical_history_id");
+CREATE INDEX "idx_medical_histories_patient_created" ON "public"."medical_histories" USING btree ("patient_id", "created_at" DESC);
+CREATE INDEX "idx_medical_histories_patient_status_created" ON "public"."medical_histories" USING btree ("patient_id", "status", "created_at");
+CREATE INDEX "idx_medical_histories_status" ON "public"."medical_histories" USING btree ("status");
+
+-- ============ CHECK constraints (no modelados en Prisma) ============
+ALTER TABLE "public"."appointment_sync_log" ADD CONSTRAINT "appointment_sync_log_direction_check" CHECK ((direction = ANY (ARRAY['push'::text, 'pull'::text])));
+ALTER TABLE "public"."appointment_sync_log" ADD CONSTRAINT "appointment_sync_log_operation_check" CHECK ((operation = ANY (ARRAY['create'::text, 'update'::text, 'delete'::text])));
+ALTER TABLE "public"."appointment_sync_log" ADD CONSTRAINT "appointment_sync_log_status_check" CHECK ((status = ANY (ARRAY['ok'::text, 'error'::text])));
+ALTER TABLE "public"."endodontics" ADD CONSTRAINT "endodontics_pain_intensity_check" CHECK (((pain_intensity >= 1) AND (pain_intensity <= 10)));
+ALTER TABLE "public"."profiles" ADD CONSTRAINT "profiles_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'rejected'::text])));
+ALTER TABLE "public"."tooth_records" ADD CONSTRAINT "tooth_records_tooth_number_check" CHECK ((((tooth_number >= 11) AND (tooth_number <= 18)) OR ((tooth_number >= 21) AND (tooth_number <= 28)) OR ((tooth_number >= 31) AND (tooth_number <= 38)) OR ((tooth_number >= 41) AND (tooth_number <= 48))));
+ALTER TABLE "public"."treatment_items" ADD CONSTRAINT "treatment_items_item_number_check" CHECK (((item_number >= 1) AND (item_number <= 33)));
+
+-- ============ Funciones ============
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.update_updated_at()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
 BEGIN
   NEW.updated_at = NOW();
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$function$;
 
-CREATE TRIGGER trg_medical_histories_updated
-  BEFORE UPDATE ON medical_histories
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+-- ============ Triggers ============
+CREATE TRIGGER appointments_updated_at BEFORE UPDATE ON public.appointments FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER trg_dental_exams_updated BEFORE UPDATE ON public.dental_exams FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+CREATE TRIGGER doctor_google_tokens_updated_at BEFORE UPDATE ON public.doctor_google_tokens FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER trg_endodontics_updated BEFORE UPDATE ON public.endodontics FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+CREATE TRIGGER trg_medical_backgrounds_updated BEFORE UPDATE ON public.medical_backgrounds FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+CREATE TRIGGER trg_medical_histories_updated BEFORE UPDATE ON public.medical_histories FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
-CREATE TRIGGER trg_medical_backgrounds_updated
-  BEFORE UPDATE ON medical_backgrounds
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+-- ============ Row Level Security ============
+ALTER TABLE "public"."appointment_sync_log" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."appointments" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."attachments" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."clinics" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."dental_exams" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."doctor_clinics" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."doctor_google_tokens" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."endodontic_canals" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."endodontic_sessions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."endodontics" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."medical_backgrounds" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."medical_histories" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."patient_transfers" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."patients" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."profiles" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."tooth_records" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."treatment_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."treatment_payments" ENABLE ROW LEVEL SECURITY;
 
-CREATE TRIGGER trg_dental_exams_updated
-  BEFORE UPDATE ON dental_exams
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+-- ============ Políticas RLS ============
+CREATE POLICY "Doctor views own sync logs" ON "public"."appointment_sync_log" AS PERMISSIVE FOR SELECT TO public
+  USING ((appointment_id IN ( SELECT appointments.id
+   FROM appointments
+  WHERE (appointments.doctor_id = auth.uid()))));
+CREATE POLICY "Doctor manages own appointments" ON "public"."appointments" AS PERMISSIVE FOR ALL TO public
+  USING ((doctor_id = auth.uid()))
+  WITH CHECK ((doctor_id = auth.uid()));
+CREATE POLICY "owner_attachments" ON "public"."attachments" AS PERMISSIVE FOR ALL TO public
+  USING ((EXISTS ( SELECT 1
+   FROM (medical_histories mh
+     JOIN patients p ON ((p.id = mh.patient_id)))
+  WHERE ((mh.id = attachments.medical_history_id) AND (p.current_doctor_id = auth.uid())))));
+CREATE POLICY "doctor_own_clinics" ON "public"."clinics" AS PERMISSIVE FOR ALL TO public
+  USING ((created_by = auth.uid()));
+CREATE POLICY "owner_dental_exams" ON "public"."dental_exams" AS PERMISSIVE FOR ALL TO public
+  USING ((EXISTS ( SELECT 1
+   FROM (medical_histories mh
+     JOIN patients p ON ((p.id = mh.patient_id)))
+  WHERE ((mh.id = dental_exams.medical_history_id) AND (p.current_doctor_id = auth.uid())))));
+CREATE POLICY "doctor_clinic_membership" ON "public"."doctor_clinics" AS PERMISSIVE FOR ALL TO public
+  USING ((doctor_id = auth.uid()));
+CREATE POLICY "Doctor manages own google tokens" ON "public"."doctor_google_tokens" AS PERMISSIVE FOR ALL TO public
+  USING ((doctor_id = auth.uid()))
+  WITH CHECK ((doctor_id = auth.uid()));
+CREATE POLICY "doctor_endodontic_canals" ON "public"."endodontic_canals" AS PERMISSIVE FOR ALL TO public
+  USING ((EXISTS ( SELECT 1
+   FROM (endodontics e
+     JOIN medical_histories mh ON ((mh.id = e.medical_history_id)))
+  WHERE ((e.id = endodontic_canals.endodontic_id) AND (mh.doctor_id = auth.uid())))));
+CREATE POLICY "owner_endodontic_sessions" ON "public"."endodontic_sessions" AS PERMISSIVE FOR ALL TO public
+  USING ((EXISTS ( SELECT 1
+   FROM ((endodontics e
+     JOIN medical_histories mh ON ((mh.id = e.medical_history_id)))
+     JOIN patients p ON ((p.id = mh.patient_id)))
+  WHERE ((e.id = endodontic_sessions.endodontic_id) AND (p.current_doctor_id = auth.uid())))));
+CREATE POLICY "owner_endodontics" ON "public"."endodontics" AS PERMISSIVE FOR ALL TO public
+  USING ((EXISTS ( SELECT 1
+   FROM (medical_histories mh
+     JOIN patients p ON ((p.id = mh.patient_id)))
+  WHERE ((mh.id = endodontics.medical_history_id) AND (p.current_doctor_id = auth.uid())))));
+CREATE POLICY "owner_medical_background" ON "public"."medical_backgrounds" AS PERMISSIVE FOR ALL TO public
+  USING ((EXISTS ( SELECT 1
+   FROM (medical_histories mh
+     JOIN patients p ON ((p.id = mh.patient_id)))
+  WHERE ((mh.id = medical_backgrounds.medical_history_id) AND (p.current_doctor_id = auth.uid())))));
+CREATE POLICY "owner_sees_histories" ON "public"."medical_histories" AS PERMISSIVE FOR ALL TO public
+  USING ((EXISTS ( SELECT 1
+   FROM patients
+  WHERE ((patients.id = medical_histories.patient_id) AND (patients.current_doctor_id = auth.uid())))));
+CREATE POLICY "doctor_creates_transfers" ON "public"."patient_transfers" AS PERMISSIVE FOR INSERT TO public
+  WITH CHECK ((from_doctor_id = auth.uid()));
+CREATE POLICY "doctor_sees_own_transfers" ON "public"."patient_transfers" AS PERMISSIVE FOR SELECT TO public
+  USING (((from_doctor_id = auth.uid()) OR (to_doctor_id = auth.uid())));
+CREATE POLICY "owner_creates_patients" ON "public"."patients" AS PERMISSIVE FOR INSERT TO public
+  WITH CHECK (((created_by = auth.uid()) AND (current_doctor_id = auth.uid())));
+CREATE POLICY "owner_sees_patients" ON "public"."patients" AS PERMISSIVE FOR SELECT TO public
+  USING ((current_doctor_id = auth.uid()));
+CREATE POLICY "owner_updates_patients" ON "public"."patients" AS PERMISSIVE FOR UPDATE TO public
+  USING ((current_doctor_id = auth.uid()));
+CREATE POLICY "doctor_own_profile" ON "public"."profiles" AS PERMISSIVE FOR ALL TO public
+  USING ((id = auth.uid()));
+CREATE POLICY "owner_tooth_records" ON "public"."tooth_records" AS PERMISSIVE FOR ALL TO public
+  USING ((EXISTS ( SELECT 1
+   FROM ((dental_exams de
+     JOIN medical_histories mh ON ((mh.id = de.medical_history_id)))
+     JOIN patients p ON ((p.id = mh.patient_id)))
+  WHERE ((de.id = tooth_records.dental_exam_id) AND (p.current_doctor_id = auth.uid())))));
+CREATE POLICY "owner_treatment_items" ON "public"."treatment_items" AS PERMISSIVE FOR ALL TO public
+  USING ((EXISTS ( SELECT 1
+   FROM (medical_histories mh
+     JOIN patients p ON ((p.id = mh.patient_id)))
+  WHERE ((mh.id = treatment_items.medical_history_id) AND (p.current_doctor_id = auth.uid())))));
+CREATE POLICY "owner_treatment_payments" ON "public"."treatment_payments" AS PERMISSIVE FOR ALL TO public
+  USING ((EXISTS ( SELECT 1
+   FROM (medical_histories mh
+     JOIN patients p ON ((p.id = mh.patient_id)))
+  WHERE ((mh.id = treatment_payments.medical_history_id) AND (p.current_doctor_id = auth.uid())))));
 
-CREATE TRIGGER trg_endodontics_updated
-  BEFORE UPDATE ON endodontics
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+-- ============ Storage: buckets ============
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('clinical-records', 'clinical-records', false, 157286400, '{image/jpeg,image/png,image/webp,application/pdf,application/dicom,application/octet-stream}'::text[])
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('assets', 'assets', true, NULL, NULL)
+ON CONFLICT (id) DO NOTHING;
 
--- ============================================================
--- sql de migración (aplicar manualmente en supabase sql editor)
--- ============================================================
---
--- si ya existe la base en producción, ejecutar este bloque para
--- migrar del modelo doctor_patients al modelo de propiedad única:
---
--- begin;
---
--- -- 1. agregar current_doctor_id a patients
--- alter table patients
---   add column current_doctor_id uuid references profiles(id);
---
--- -- 2. backfill: asignar como propietario al doctor original
--- update patients set current_doctor_id = created_by;
---
--- -- 3. hacer la columna not null
--- alter table patients
---   alter column current_doctor_id set not null;
---
--- -- 4. crear tabla de auditoría de traspasos
--- create table patient_transfers (
---   id               uuid primary key default gen_random_uuid(),
---   patient_id       uuid not null references patients(id) on delete cascade,
---   from_doctor_id   uuid not null references profiles(id),
---   to_doctor_id     uuid not null references profiles(id),
---   transferred_at   timestamptz not null default now(),
---   notes            text
--- );
---
--- -- 5. crear índices nuevos
--- create index idx_patients_current_doctor on patients(current_doctor_id);
--- create index idx_patient_transfers_patient on patient_transfers(patient_id);
--- create index idx_patient_transfers_from on patient_transfers(from_doctor_id);
--- create index idx_patient_transfers_to on patient_transfers(to_doctor_id);
---
--- -- 6. actualizar rls de patients
--- drop policy if exists "doctor_sees_own_patients" on patients;
--- drop policy if exists "doctor_creates_patients" on patients;
--- drop policy if exists "doctor_updates_own_patients" on patients;
--- create policy "owner_sees_patients" on patients
---   for select using (current_doctor_id = auth.uid());
--- create policy "owner_creates_patients" on patients
---   for insert with check (created_by = auth.uid() and current_doctor_id = auth.uid());
--- create policy "owner_updates_patients" on patients
---   for update using (current_doctor_id = auth.uid());
---
--- -- 7. habilitar rls en patient_transfers
--- alter table patient_transfers enable row level security;
--- create policy "doctor_sees_own_transfers" on patient_transfers
---   for select using (from_doctor_id = auth.uid() or to_doctor_id = auth.uid());
--- create policy "doctor_creates_transfers" on patient_transfers
---   for insert with check (from_doctor_id = auth.uid());
---
--- -- 8. actualizar rls de historias clínicas y tablas hijas
--- drop policy if exists "doctor_own_histories" on medical_histories;
--- create policy "owner_sees_histories" on medical_histories
---   for all using (
---     exists (
---       select 1 from patients
---       where patients.id = medical_histories.patient_id
---         and patients.current_doctor_id = auth.uid()
---     )
---   );
---
--- drop policy if exists "doctor_medical_background" on medical_backgrounds;
--- create policy "owner_medical_background" on medical_backgrounds
---   for all using (
---     exists (
---       select 1 from medical_histories mh
---       join patients p on p.id = mh.patient_id
---       where mh.id = medical_history_id and p.current_doctor_id = auth.uid()
---     )
---   );
---
--- drop policy if exists "doctor_dental_exams" on dental_exams;
--- create policy "owner_dental_exams" on dental_exams
---   for all using (
---     exists (
---       select 1 from medical_histories mh
---       join patients p on p.id = mh.patient_id
---       where mh.id = medical_history_id and p.current_doctor_id = auth.uid()
---     )
---   );
---
--- drop policy if exists "doctor_tooth_records" on tooth_records;
--- create policy "owner_tooth_records" on tooth_records
---   for all using (
---     exists (
---       select 1 from dental_exams de
---       join medical_histories mh on mh.id = de.medical_history_id
---       join patients p on p.id = mh.patient_id
---       where de.id = dental_exam_id and p.current_doctor_id = auth.uid()
---     )
---   );
---
--- drop policy if exists "doctor_endodontics" on endodontics;
--- create policy "owner_endodontics" on endodontics
---   for all using (
---     exists (
---       select 1 from medical_histories mh
---       join patients p on p.id = mh.patient_id
---       where mh.id = medical_history_id and p.current_doctor_id = auth.uid()
---     )
---   );
---
--- drop policy if exists "doctor_endodontic_sessions" on endodontic_sessions;
--- create policy "owner_endodontic_sessions" on endodontic_sessions
---   for all using (
---     exists (
---       select 1 from endodontics e
---       join medical_histories mh on mh.id = e.medical_history_id
---       join patients p on p.id = mh.patient_id
---       where e.id = endodontic_id and p.current_doctor_id = auth.uid()
---     )
---   );
---
--- drop policy if exists "doctor_treatment_items" on treatment_items;
--- create policy "owner_treatment_items" on treatment_items
---   for all using (
---     exists (
---       select 1 from medical_histories mh
---       join patients p on p.id = mh.patient_id
---       where mh.id = medical_history_id and p.current_doctor_id = auth.uid()
---     )
---   );
---
--- drop policy if exists "doctor_treatment_payments" on treatment_payments;
--- create policy "owner_treatment_payments" on treatment_payments
---   for all using (
---     exists (
---       select 1 from medical_histories mh
---       join patients p on p.id = mh.patient_id
---       where mh.id = medical_history_id and p.current_doctor_id = auth.uid()
---     )
---   );
---
--- drop policy if exists "doctor_attachments" on attachments;
--- create policy "owner_attachments" on attachments
---   for all using (
---     exists (
---       select 1 from medical_histories mh
---       join patients p on p.id = mh.patient_id
---       where mh.id = medical_history_id and p.current_doctor_id = auth.uid()
---     )
---   );
---
--- -- 9. eliminar tabla y política doctor_patients
--- drop policy if exists "doctor_patient_access" on doctor_patients;
--- drop table if exists doctor_patients;
---
--- commit;
+-- ============ Storage: políticas ============
+CREATE POLICY "doctor_delete_own_files" ON "storage"."objects" AS PERMISSIVE FOR DELETE TO authenticated
+  USING (((bucket_id = 'clinical-records'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));
+CREATE POLICY "doctor_read_own_files" ON "storage"."objects" AS PERMISSIVE FOR SELECT TO authenticated
+  USING (((bucket_id = 'clinical-records'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));
+CREATE POLICY "doctor_update_own_files" ON "storage"."objects" AS PERMISSIVE FOR UPDATE TO authenticated
+  USING (((bucket_id = 'clinical-records'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));
+CREATE POLICY "doctor_upload_own_files" ON "storage"."objects" AS PERMISSIVE FOR INSERT TO authenticated
+  WITH CHECK (((bucket_id = 'clinical-records'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));
+
+-- ============ Opcional: activar RLS automáticamente en tablas nuevas ============
+-- Producción tiene el event trigger "ensure_rls". Si este bloque falla por permisos,
+-- se puede omitir: todas las tablas de arriba ya tienen RLS activado.
+CREATE OR REPLACE FUNCTION public.rls_auto_enable()
+ RETURNS event_trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE
+  cmd record;
+BEGIN
+  FOR cmd IN
+    SELECT *
+    FROM pg_event_trigger_ddl_commands()
+    WHERE command_tag IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
+      AND object_type IN ('table','partitioned table')
+  LOOP
+     IF cmd.schema_name IS NOT NULL AND cmd.schema_name IN ('public') AND cmd.schema_name NOT IN ('pg_catalog','information_schema') AND cmd.schema_name NOT LIKE 'pg_toast%' AND cmd.schema_name NOT LIKE 'pg_temp%' THEN
+      BEGIN
+        EXECUTE format('alter table if exists %s enable row level security', cmd.object_identity);
+        RAISE LOG 'rls_auto_enable: enabled RLS on %', cmd.object_identity;
+      EXCEPTION
+        WHEN OTHERS THEN
+          RAISE LOG 'rls_auto_enable: failed to enable RLS on %', cmd.object_identity;
+      END;
+     ELSE
+        RAISE LOG 'rls_auto_enable: skip % (either system schema or not in enforced list: %.)', cmd.object_identity, cmd.schema_name;
+     END IF;
+  END LOOP;
+END;
+$function$;
+
+DO $$ BEGIN
+  CREATE EVENT TRIGGER ensure_rls ON ddl_command_end
+    WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
+    EXECUTE FUNCTION public.rls_auto_enable();
+EXCEPTION WHEN OTHERS THEN RAISE NOTICE 'ensure_rls no creado: %', SQLERRM;
+END $$;
+

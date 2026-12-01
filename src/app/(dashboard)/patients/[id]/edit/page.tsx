@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import PatientEditForm from "./PatientEditForm"
 
@@ -10,7 +10,7 @@ export default async function EditPatientPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) redirect("/login")
 
   const patient = await prisma.patients.findUnique({ where: { id } })

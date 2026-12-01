@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import DashboardShell from "./components/DashboardShell"
 
 export default async function DashboardLayout({
@@ -7,7 +7,7 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
 
   if (!profile) {
     redirect("/login")
