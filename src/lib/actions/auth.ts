@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation"
 import { headers } from "next/headers"
+import { isAPIError } from "better-auth/api"
 import { createClient } from "@/lib/supabase/server"
+import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
 async function getOrigin(): Promise<string> {
@@ -14,16 +16,25 @@ async function getOrigin(): Promise<string> {
 }
 
 export async function signIn(email: string, password: string) {
-  const supabase = await createClient()
-
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-
-  if (error) {
-    return { error: error.message }
+  let userId: string
+  try {
+    // nextCookies() (en lib/auth.ts) escribe la cookie de sesión.
+    const result = await auth.api.signInEmail({
+      body: { email: email.trim(), password },
+      headers: await headers(),
+    })
+    userId = result.user.id
+  } catch (err) {
+    if (isAPIError(err)) {
+      // Mismo mensaje exista o no el email, para no revelar cuentas.
+      return { error: "Correo o contraseña incorrectos" }
+    }
+    console.error("signIn:", err)
+    return { error: "No se pudo iniciar sesión. Intenta de nuevo." }
   }
 
   const profile = await prisma.profiles.findUnique({
-    where: { id: data.user.id },
+    where: { id: userId },
     select: { status: true },
   })
 
@@ -79,8 +90,11 @@ export async function signUp(data: SignUpData) {
 }
 
 export async function signOut() {
-  const supabase = await createClient()
-  await supabase.auth.signOut()
+  try {
+    await auth.api.signOut({ headers: await headers() })
+  } catch (err) {
+    console.error("signOut:", err)
+  }
   redirect("/")
 }
 

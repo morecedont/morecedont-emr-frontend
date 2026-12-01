@@ -1,23 +1,25 @@
 import { cache } from "react"
+import { headers } from "next/headers"
 import { unstable_cache } from "next/cache"
-import { createClient } from "@/lib/supabase/server"
+import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
+// Sesión de Better Auth, validada contra la tabla session en cada request.
+// React cache() la deduplica dentro de un mismo render.
 export const getSession = cache(async () => {
-  const supabase = await createClient()
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  return session
+  return auth.api.getSession({ headers: await headers() })
 })
 
-// JWT validation — per-request. React cache() deduplicates within a render pass.
+// Id del usuario con sesión (cualquier status), o null. Para las pantallas
+// públicas que cambian según haya sesión (landing, /register/rejected).
+export const getSessionUserId = cache(async () => {
+  const session = await getSession()
+  return session?.user.id ?? null
+})
+
 const getUser = cache(async () => {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user
+  const session = await getSession()
+  return session?.user ?? null
 })
 
 // Prisma fetch cached 5 min per user ID across requests.

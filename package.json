@@ -7,12 +7,14 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "db:local": "node scripts/local-db/start.mjs"
+    "db:local": "node scripts/local-db/start.mjs",
+    "db:local:seed": "node scripts/local-db/seed-test-users.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.2",
     "@supabase/ssr": "^0.10.0",
     "@supabase/supabase-js": "^2.101.0",
+    "bcryptjs": "3.0.3",
     "better-auth": "1.7.29",
     "date-fns": "^3.6.0",
     "googleapis": "^171.4.0",

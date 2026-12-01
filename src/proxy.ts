@@ -1,17 +1,19 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createMiddlewareClient } from "@/lib/supabase/middleware"
+import { getSessionCookie } from "better-auth/cookies"
+import { auth } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
 
-export async function middleware(request: NextRequest) {
-  const { supabase, supabaseResponse } = createMiddlewareClient(request)
+// Proxy de Next 16 (antes middleware): corre en Node, así que puede leer la
+// sesión de Better Auth y el perfil con Prisma. Es un filtro de navegación;
+// la autorización real la hacen requireActiveProfile() y cada Server Action.
+export async function proxy(request: NextRequest) {
+  const next = NextResponse.next()
 
-  // `getClaims()` valida el JWT localmente (con las JWT signing keys del
-  // proyecto) en vez de hacer un round-trip de red al servidor Auth como
-  // `getUser()`. Corre en CADA navegación, así que ahorrar esa llamada
-  // remota es la mayor ganancia de latencia del middleware.
-  const {
-    data: claimsData,
-  } = await supabase.auth.getClaims()
-  const userId = claimsData?.claims.sub ?? null
+  // Sin cookie de sesión no hace falta ir a la base.
+  const session = getSessionCookie(request)
+    ? await auth.api.getSession({ headers: request.headers })
+    : null
+  const userId = session?.user.id ?? null
 
   const { pathname } = request.nextUrl
 
@@ -37,15 +39,14 @@ export async function middleware(request: NextRequest) {
       // /register/pending and /register/rejected require an active session
       return NextResponse.redirect(new URL("/login", request.nextUrl))
     }
-    return supabaseResponse
+    return next
   }
 
   // Authenticated: check profile status
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("status")
-    .eq("id", userId)
-    .single()
+  const profile = await prisma.profiles.findUnique({
+    where: { id: userId },
+    select: { status: true },
+  })
 
   const status = profile?.status ?? "pending"
 
@@ -53,14 +54,14 @@ export async function middleware(request: NextRequest) {
     if (!isPendingPage) {
       return NextResponse.redirect(new URL("/register/pending", request.nextUrl))
     }
-    return supabaseResponse
+    return next
   }
 
   if (status === "rejected") {
     if (!isRejectedPage) {
       return NextResponse.redirect(new URL("/register/rejected", request.nextUrl))
     }
-    return supabaseResponse
+    return next
   }
 
   // Active user: redirect away from all auth/status pages
@@ -68,7 +69,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard", request.nextUrl))
   }
 
-  return supabaseResponse
+  return next
 }
 
 export const config = {
