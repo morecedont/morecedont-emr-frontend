@@ -9,6 +9,8 @@ These rules apply to every `.tsx` / `.jsx` file under `src/`. The hook at `.clau
 
 **Read alongside this skill:** `.claude/skills/design-system/SKILL.md` — defines color tokens, typography, button variants, badge styles, form patterns, card patterns, and icon names. Both skills must be satisfied before any component is written.
 
+**Layout patterns by width** (page container, table → cards on mobile, side column, forms, wizard steps, tabs, modal as bottom sheet, odontogram overflow): `patrones.md`, next to this file. For a whole new screen, use the MAE `pantalla-responsive` skill (plan per width first); for a single bug, `responsive-fix`.
+
 ## Hard errors (the hook blocks the write)
 
 | Rule | Bad | Good |
