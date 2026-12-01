@@ -8,7 +8,7 @@ Lo leen las skills de MAE Labs (`mae-cierre`, `mae-clickup`, `mae-security-gate`
 - **Rama de integración:** `develop` · **Producción:** `main`
 - **Nombre de ramas:** `feat/<tema>`, `fix/<tema>`
 - **Estilo de commit:** `tipo(scope): descripción` en inglés y en presente, por ejemplo `fix(agenda): surface broken Google Calendar connection`
-- **Revisor (mergea y deploya):** <completar>
+- **Revisor:** cada uno revisa el PR del otro (Valentina García ↔ Luis Alfredo Maestre). El pase de `develop` a `main` lo hace Valentina.
 
 ## Verificación (en este orden)
 - `npm run lint`
@@ -47,12 +47,12 @@ Lo leen las skills de MAE Labs (`mae-cierre`, `mae-clickup`, `mae-security-gate`
 - **Schema:** se cambia en `prisma/schema.prisma` + `doc/schema.sql`. El SQL lo aplica una persona en Supabase. Nunca `prisma migrate` ni `db push`.
 
 ## ClickUp
-- **Workspace:** <completar>
-- **Space / Folder / List:** <completar URL o ID de la lista de Morecedont>
-- **Sprints:** <completar: "lista fija" o "folder de sprints <nombre>">
-- **Estados:** iniciar → `<completar>` · bloqueada → `<completar>` · PR abierto → `<completar>` · hecha → `<completar>`
-- **Asignar a:** <completar>
-- **Tags:** feature → `<completar>` · bug → `<completar>`
+- **Workspace:** `90141829944`
+- **Space / Folder / List:** Space → folder `Maelabs` → lista `Morecedont` (ID `901423418623`)
+- **Sprints:** lista fija
+- **Estados:** iniciar → `in progress` · bloqueada → sin estado propio: queda en `in progress`, con el tag `blocked` y un comentario de qué la bloquea · PR abierto → `qa` · hecha → `complete` (solo con confirmación de una persona)
+- **Asignar a:** quien toma la tarea. Equipo: Valentina García (líder; plataforma, login, AWS) y Luis Alfredo Maestre (funcionalidades y mantenimiento). En el workspace hay dos usuarios "Luis Maestre": asignar a Luis Alfredo por su email, nunca por nombre.
+- **Tags (cortos, en inglés):** `security`, `infra`, `chore`, `product`, y `blocked` para las tareas bloqueadas. No se usan feature ni bug.
 
 ## Slack
 - **Workspace:** <completar>
