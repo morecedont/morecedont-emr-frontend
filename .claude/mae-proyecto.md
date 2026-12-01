@@ -40,7 +40,7 @@ Lo leen las skills de MAE Labs (`mae-cierre`, `mae-clickup`, `mae-security-gate`
   - Historia clínica (lectura): su creador (`medical_histories.doctor_id`) o el doctor actual del paciente.
   - Archivos y citas: el doctor actual del paciente.
   - Rol `admin` en `profiles.role`; estado de cuenta en `profiles.status` (`pending`, `active`, `rejected`).
-  - Sesión con `getProfile()` (`src/lib/session.ts`).
+  - Sesión con `requireActiveProfile()` (solo cuentas `active`; `getProfile()` devuelve cualquier status y se usa solo en `/register/pending`) (`src/lib/session.ts`).
 - **Datos sensibles:** datos clínicos y personales de pacientes (historias, diagnósticos, archivos en el bucket privado `clinical-records`), tokens de Google Calendar cifrados con `AUTH_SECRET`.
 - **Rutas API existentes:** `src/app/api/google/auth` y `src/app/api/google/callback` (OAuth de Google Calendar, con `state` firmado).
 - **Caché de perfil:** `getProfile()` cachea 5 min (tag `profile-<id>`). Un cambio de `status` o `role` sin `revalidateTag` es un bug.
