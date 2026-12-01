@@ -1,14 +1,14 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 
 export async function disconnectGoogle(): Promise<{
   error?: string
   success?: boolean
 }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
   try {

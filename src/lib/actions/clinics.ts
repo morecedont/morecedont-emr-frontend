@@ -2,11 +2,11 @@
 
 import { revalidateTag } from "next/cache"
 import { prisma } from "@/lib/prisma"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { Prisma } from "@prisma/client"
 
 export async function searchClinics(query: string) {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) throw new Error("Unauthorized")
   if (!query || query.trim().length < 1) return []
 
@@ -44,7 +44,7 @@ export async function createClinic(data: {
   warning?: string
   error?: string
 }> {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) throw new Error("Unauthorized")
   if (!data.name?.trim()) return { error: "El nombre de la clínica es requerido" }
 
@@ -85,7 +85,7 @@ export async function createClinic(data: {
 }
 
 export async function associateClinic(clinicId: string) {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) throw new Error("Unauthorized")
 
   await prisma.doctor_clinics.upsert({

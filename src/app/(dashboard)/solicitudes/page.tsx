@@ -1,10 +1,10 @@
 import { notFound, redirect } from "next/navigation"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import SolicitudCard from "./components/SolicitudCard"
 
 export default async function SolicitudesPage() {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) redirect("/login")
   if (profile.role !== "admin") notFound()
 

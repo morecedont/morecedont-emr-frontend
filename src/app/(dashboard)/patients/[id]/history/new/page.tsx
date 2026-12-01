@@ -1,5 +1,5 @@
 import { redirect, notFound } from "next/navigation"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { createMedicalHistory } from "@/lib/actions/patients"
 import { prisma } from "@/lib/prisma"
 
@@ -9,7 +9,7 @@ export default async function NewHistoryPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) redirect("/login")
 
   const [ownership, latestHistory] = await Promise.all([

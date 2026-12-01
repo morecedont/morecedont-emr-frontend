@@ -1,6 +1,6 @@
 import { Suspense } from "react"
 import { redirect } from "next/navigation"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import RecentPatientsServer from "./components/RecentPatientsServer"
 import TodayAgendaServer from "./components/TodayAgendaServer"
 import BottomMetricsServer from "./components/BottomMetricsServer"
@@ -96,7 +96,7 @@ function MetricsSkeleton() {
 }
 
 export default async function DashboardPage() {
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) redirect("/login")
 
   return (

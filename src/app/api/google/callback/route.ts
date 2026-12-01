@@ -3,7 +3,7 @@
 // los tokens cifrados en doctor_google_tokens.
 
 import { NextResponse } from "next/server"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import {
   exchangeCode,
   verifyState,
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   const state = url.searchParams.get("state")
   const oauthError = url.searchParams.get("error")
 
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) {
     return NextResponse.redirect(new URL("/login", origin))
   }

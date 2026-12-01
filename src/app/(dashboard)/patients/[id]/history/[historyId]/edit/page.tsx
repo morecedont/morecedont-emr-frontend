@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation"
-import { getProfile } from "@/lib/session"
+import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import EditHistoryWizard from "./EditHistoryWizard"
 import type { MedicalBackgroundData } from "@/lib/actions/patients"
@@ -12,7 +12,7 @@ export default async function EditHistoryPage({
   params: Promise<{ id: string; historyId: string }>
 }) {
   const { id, historyId } = await params
-  const profile = await getProfile()
+  const profile = await requireActiveProfile()
   if (!profile) redirect("/login")
 
   const history = await prisma.medical_histories.findUnique({
