@@ -150,11 +150,18 @@ export async function checkDuplicatePatient(
   idNumber: string,
   dateOfBirth: string
 ): Promise<boolean> {
+  const profile = await getProfile()
+  if (!profile) return false
+
+  // Solo busca entre los pacientes del doctor que consulta: no revela
+  // la existencia de pacientes de otros doctores.
   const existing = await prisma.patients.findFirst({
     where: {
       id_number: idNumber,
       date_of_birth: new Date(dateOfBirth),
+      current_doctor_id: profile.id,
     },
+    select: { id: true },
   })
   return !!existing
 }
