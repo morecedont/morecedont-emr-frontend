@@ -28,9 +28,9 @@ interface SidebarProps {
 // Número en el azul de la marca sobre el fondo del botón "Agendar cita", con un halo que titila (sin animación si el sistema pide menos movimiento).
 function PendingBadge({ count }: { count: number }) {
   return (
-    <span aria-hidden="true" className="ml-auto relative flex h-5 min-w-5 shrink-0">
+    <span aria-hidden="true" className="ml-auto relative flex h-6 min-w-6 shrink-0">
       <span className="absolute inset-0 rounded-full bg-teal-surface/70 animate-ping motion-reduce:animate-none" />
-      <span className="relative inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-teal-surface border border-teal-border px-1.5 text-[11px] font-bold leading-none text-primary tabular-nums">
+      <span className="relative inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-teal-surface border border-teal-border px-1.5 text-[13px] font-extrabold leading-none text-primary tabular-nums">
         {count > 99 ? "99+" : count}
       </span>
     </span>
