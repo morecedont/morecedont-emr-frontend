@@ -2,10 +2,10 @@
 //
 //   npm run db:local:seed
 //
-// Inserta los usuarios como lo hará la migración desde Supabase: misma fila en
-// auth.users (por el FK de profiles), user + account "credential" de Better Auth
-// con el hash bcrypt, y el perfil. Así se prueba que una contraseña bcrypt de
-// Supabase entra con Better Auth. Se puede correr varias veces.
+// Inserta los usuarios como lo hará la migración desde Supabase: user + account
+// "credential" de Better Auth con el hash bcrypt, y el perfil (profiles.id → user.id).
+// Así se prueba que una contraseña bcrypt de Supabase entra con Better Auth.
+// Se puede correr varias veces.
 
 import pg from "pg"
 import bcrypt from "bcryptjs"
@@ -34,11 +34,6 @@ for (const u of USERS) {
     [u.name, u.email]
   )
   const id = rows[0].id
-  await client.query(
-    `INSERT INTO auth.users (id, email, encrypted_password, email_confirmed_at)
-     VALUES ($1, $2, $3, now()) ON CONFLICT (id) DO NOTHING`,
-    [id, u.email, hash]
-  )
   await client.query(`DELETE FROM account WHERE user_id = $1 AND provider_id = 'credential'`, [id])
   await client.query(
     `INSERT INTO account (account_id, provider_id, user_id, password) VALUES ($1::text, 'credential', $1::uuid, $2)`,

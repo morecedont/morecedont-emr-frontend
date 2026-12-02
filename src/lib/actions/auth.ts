@@ -53,37 +53,74 @@ export type SignUpData = {
   specialty: string
 }
 
-export async function signUp(data: SignUpData) {
-  const supabase = await createClient()
-
-  const { data: authData, error } = await supabase.auth.signUp({
-    email: data.email,
-    password: data.password,
-  })
-
-  if (error) {
-    return { error: error.message }
+function validateSignUp(data: SignUpData): string | null {
+  if (!data.fullName?.trim()) return "El nombre completo es requerido."
+  if (!data.email?.trim()) return "El correo es requerido."
+  if (!data.phone?.trim()) return "El teléfono es requerido."
+  if (!data.password || data.password.length < 8) return "La contraseña debe tener al menos 8 caracteres."
+  if (data.password.length > 72) return "La contraseña puede tener hasta 72 caracteres."
+  if (!data.licenseNumber?.trim() || data.licenseNumber.trim().length < 4) {
+    return "El número de licencia debe tener al menos 4 caracteres."
   }
+  if (!data.specialty?.trim()) return "Selecciona una especialidad."
+  return null
+}
 
-  if (!authData.user) {
-    return { error: "No se pudo crear el usuario. Intenta de nuevo." }
+/**
+ * Registro de doctor: crea la cuenta con Better Auth y el perfil en "pending".
+ * La cuenta no entra al dashboard hasta que un admin la aprueba en /solicitudes.
+ * Es la única vía de alta: el endpoint HTTP de sign-up está bloqueado (lib/auth.ts).
+ */
+export async function signUp(data: SignUpData) {
+  const invalid = validateSignUp(data)
+  if (invalid) return { error: invalid }
+
+  const email = data.email.trim().toLowerCase()
+  let userId: string
+  try {
+    // Deja la sesión iniciada (nextCookies), para mostrar /register/pending.
+    const result = await auth.api.signUpEmail({
+      body: { name: data.fullName.trim(), email, password: data.password },
+      headers: await headers(),
+    })
+    userId = result.user.id
+  } catch (err) {
+    if (isAPIError(err)) {
+      const code = (err.body as { code?: string } | undefined)?.code
+      if (code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" || code === "USER_ALREADY_EXISTS") {
+        return {
+          error: "No pudimos crear la cuenta con ese correo. Si ya tienes una, inicia sesión o recupera tu contraseña.",
+        }
+      }
+      if (code === "INVALID_EMAIL") return { error: "Ingresa un correo válido." }
+      if (code === "PASSWORD_TOO_SHORT") return { error: "La contraseña debe tener al menos 8 caracteres." }
+      if (code === "PASSWORD_TOO_LONG") return { error: "La contraseña puede tener hasta 72 caracteres." }
+    }
+    console.error("signUp:", err)
+    return { error: "No se pudo crear la cuenta. Intenta de nuevo." }
   }
 
   try {
     await prisma.profiles.create({
       data: {
-        id: authData.user.id,
-        full_name: data.fullName,
-        email: data.email,
-        phone: data.phone || null,
-        license_number: data.licenseNumber,
-        specialty: data.specialty,
+        id: userId,
+        full_name: data.fullName.trim(),
+        email,
+        phone: data.phone.trim() || null,
+        license_number: data.licenseNumber.trim(),
+        specialty: data.specialty.trim(),
         role: "doctor",
         status: "pending",
       },
     })
-  } catch {
-    return { error: "Error al guardar el perfil. Contacta a soporte." }
+  } catch (err) {
+    console.error("signUp profile:", err)
+    // Sin perfil la cuenta quedaría a medias: se borra (cascade a sesión y cuenta)
+    // para que la persona pueda volver a registrarse con el mismo correo.
+    await prisma.user.delete({ where: { id: userId } }).catch((e) => {
+      console.error("signUp cleanup:", e)
+    })
+    return { error: "No se pudo crear la cuenta. Intenta de nuevo." }
   }
 
   redirect("/register/pending")

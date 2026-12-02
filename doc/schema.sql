@@ -503,8 +503,7 @@ ALTER TABLE "patients" ADD CONSTRAINT "patients_created_by_fkey" FOREIGN KEY ("c
 -- AddForeignKey
 ALTER TABLE "patients" ADD CONSTRAINT "patients_current_doctor_id_fkey" FOREIGN KEY ("current_doctor_id") REFERENCES "profiles"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
 
--- AddForeignKey
-ALTER TABLE "profiles" ADD CONSTRAINT "profiles_id_fkey" FOREIGN KEY ("id") REFERENCES "auth"."users"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+-- profiles_id_fkey va en la sección de Better Auth: apunta a "user", que se crea más abajo.
 
 -- AddForeignKey
 ALTER TABLE "tooth_records" ADD CONSTRAINT "tooth_records_dental_exam_id_fkey" FOREIGN KEY ("dental_exam_id") REFERENCES "dental_exams"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
@@ -743,6 +742,11 @@ ALTER TABLE "user" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "session" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "account" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "verification" ENABLE ROW LEVEL SECURITY;
+
+-- El perfil cuelga de la cuenta de Better Auth (antes, de auth.users de Supabase).
+-- En una base que ya tiene datos, este cambio va en el script de migración, después
+-- de copiar las cuentas a "user": DROP CONSTRAINT profiles_id_fkey y este ADD.
+ALTER TABLE "profiles" ADD CONSTRAINT "profiles_id_fkey" FOREIGN KEY ("id") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
 
 -- ============ Storage: buckets ============
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
