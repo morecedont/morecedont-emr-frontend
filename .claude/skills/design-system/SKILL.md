@@ -173,7 +173,9 @@ import Select from "@/components/shared/Select"
 
 - `className` lleva las mismas clases del input del formulario (borde fantasma, fondo, padding, ancho). El componente ya pone `text-base`, el chevron y el foco mientras está abierto.
 - `triggerLabel` en una opción muestra una versión corta en el botón cerrado (ejemplo: `PhoneInput` muestra "VE +58" y la lista dice "Venezuela (+58)").
-- `panelClassName` cambia el ancho de la lista cuando el botón es angosto (`w-64` en el código de país). Por defecto, el ancho del botón.
+- `panelClassName` cambia el ancho de la lista cuando el botón es angosto (`w-72` en el código de país). Por defecto, el ancho del botón.
+- Listas largas (más de unas 15 opciones): `searchable` agrega un buscador arriba (`searchPlaceholder` para su texto). Busca sin importar tildes, primero lo que empieza con lo escrito, y también por `keywords` de cada opción (en países: "+58", "58", "VE").
+- `group` en cada opción muestra un título al cambiar de grupo (por ejemplo "Más usados" y "Todos los países"). Mientras se busca, los títulos se ocultan.
 - Sin `<label>` visible, pasar `ariaLabel`.
 
 Cómo se ve la lista (no cambiar sin actualizar esta sección):
@@ -185,6 +187,8 @@ Cómo se ve la lista (no cambiar sin actualizar esta sección):
 | Opción activa (hover o teclado) | `bg-surface-container-low` |
 | Opción elegida | `bg-primary-fixed/60 text-primary font-semibold` + ícono `check` |
 | Elegida y activa | `bg-primary-fixed` |
+| Buscador | `h-11 rounded-lg bg-surface-container-low pl-10 text-base` + ícono `search` en `text-outline` |
+| Título de grupo | `px-3 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-secondary` |
 
 Se abre hacia arriba si abajo no entra. Los `<select>` nativos que ya existen (pacientes, agenda, endodoncia) se pasan a `Select` cuando se toque cada pantalla.
 
