@@ -1,12 +1,38 @@
 import { notFound, redirect } from "next/navigation"
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
+import { Prisma } from "@prisma/client"
 import SolicitudCard from "./components/SolicitudCard"
+import TwoFactorResetRow from "./components/TwoFactorResetRow"
 
-export default async function SolicitudesPage() {
+export default async function SolicitudesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>
+}) {
   const profile = await requireActiveProfile()
   if (!profile) redirect("/login")
   if (profile.role !== "admin") notFound()
+
+  // Búsqueda de cuentas activas para reiniciar el 2FA (desde 2 letras, máximo 10).
+  const { q } = await searchParams
+  const query = typeof q === "string" ? q.trim().slice(0, 100) : ""
+  const accounts =
+    query.length >= 2
+      ? await prisma.profiles.findMany({
+          where: {
+            status: "active",
+            id: { not: profile.id },
+            OR: [
+              { full_name: { contains: query, mode: Prisma.QueryMode.insensitive } },
+              { email: { contains: query, mode: Prisma.QueryMode.insensitive } },
+            ],
+          },
+          orderBy: { full_name: "asc" },
+          take: 10,
+          select: { id: true, full_name: true, email: true, user: { select: { twoFactorEnabled: true } } },
+        })
+      : []
 
   const pending = await prisma.profiles.findMany({
     // Solo las que ya confirmaron el correo: las otras todavía no terminaron el registro.
@@ -31,7 +57,7 @@ export default async function SolicitudesPage() {
           Solicitudes de acceso
         </h1>
         <p className="text-sm text-on-surface-variant mt-1">
-          Doctores que completaron el registro y esperan activación.
+          Doctores que esperan activación y reinicio de la verificación en dos pasos.
         </p>
       </div>
 
@@ -49,8 +75,8 @@ export default async function SolicitudesPage() {
       {pending.length === 0 && (
         <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/10 shadow-sm px-6 py-16 text-center">
           <span
+            aria-hidden="true"
             className="material-symbols-outlined text-[48px] text-on-surface-variant/40 mb-4 block"
-            style={{ fontVariationSettings: '"FILL" 0' }}
           >
             mark_email_read
           </span>
@@ -76,6 +102,60 @@ export default async function SolicitudesPage() {
           />
         ))}
       </div>
+
+      {/* Reinicio del 2FA */}
+      <section aria-labelledby="two-factor-title" className="mt-12">
+        <h2 id="two-factor-title" className="text-xl font-headline font-bold text-on-surface tracking-tight">
+          Verificación en dos pasos
+        </h2>
+        <p className="text-sm text-on-surface-variant mt-1 mb-4">
+          Si un doctor perdió el teléfono y sus códigos de respaldo, reinicia su verificación para
+          que la configure de nuevo.
+        </p>
+
+        <form method="get" role="search" className="flex flex-col sm:flex-row gap-2 mb-4">
+          <label htmlFor="q" className="sr-only">
+            Buscar por nombre o correo
+          </label>
+          <input className="flex-1 min-w-0 text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+            id="q"
+            name="q"
+            type="search"
+            defaultValue={query}
+            placeholder="Buscar por nombre o correo"
+            autoComplete="off"
+          />
+          <button
+            type="submit"
+            className="h-11 px-6 flex items-center justify-center gap-2 border border-primary text-primary font-semibold text-sm rounded-lg hover:bg-primary/5 transition-colors"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[18px]!">search</span>
+            Buscar
+          </button>
+        </form>
+
+        {query.length === 1 && (
+          <p className="text-sm text-on-surface-variant">Escribe al menos 2 letras.</p>
+        )}
+        {query.length >= 2 && accounts.length === 0 && (
+          <p className="text-sm text-on-surface-variant">
+            No hay cuentas activas que coincidan con &quot;{query}&quot;.
+          </p>
+        )}
+        {accounts.length > 0 && (
+          <ul className="space-y-3">
+            {accounts.map((a) => (
+              <TwoFactorResetRow
+                key={a.id}
+                id={a.id}
+                fullName={a.full_name}
+                email={a.email}
+                twoFactorEnabled={!!a.user.twoFactorEnabled}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   )
 }

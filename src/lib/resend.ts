@@ -138,3 +138,19 @@ export async function sendExistingAccountEmail(opts: { to: string; name: string;
   })
   await sendAccountEmail(opts.to, "Ya tienes una cuenta en Morecedont", html, opts.loginUrl)
 }
+
+// Un admin reinició la verificación en dos pasos (la persona perdió el teléfono).
+// Si no lo pidió, tiene que saberlo: alguien con su contraseña podría configurarla.
+export async function sendTwoFactorResetEmail(opts: { to: string; name: string; loginUrl: string }) {
+  const html = renderAccountEmail({
+    title: "Reiniciamos tu verificación en dos pasos",
+    paragraphs: [
+      `Hola, ${opts.name}.`,
+      "Un administrador de Morecedont reinició la verificación en dos pasos de tu cuenta y cerró tus sesiones abiertas.",
+      "La próxima vez que inicies sesión vas a configurarla de nuevo con tu app de autenticación.",
+    ],
+    cta: { label: "Iniciar sesión", url: opts.loginUrl },
+    footnote: "Si no pediste este cambio, escríbenos de inmediato y cambia tu contraseña.",
+  })
+  await sendAccountEmail(opts.to, "Se reinició tu verificación en dos pasos en Morecedont", html, opts.loginUrl)
+}

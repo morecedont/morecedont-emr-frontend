@@ -4,7 +4,9 @@ import { revalidatePath, revalidateTag } from "next/cache"
 import { headers } from "next/headers"
 import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
-import { sendWelcomeEmail } from "@/lib/resend"
+import { isAPIError } from "better-auth/api"
+import { auth } from "@/lib/auth"
+import { sendTwoFactorResetEmail, sendWelcomeEmail } from "@/lib/resend"
 
 async function getOrigin(): Promise<string> {
   if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL
@@ -71,5 +73,61 @@ export async function rejectDoctor(
 
   revalidatePath("/solicitudes")
   revalidateTag(`profile-${doctorId}`, "max")
+  return {}
+}
+
+/**
+ * Reinicia el 2FA de otra cuenta activa (perdió el teléfono y los códigos de
+ * respaldo). Pide la contraseña del admin. Borra el secreto, los códigos y los
+ * dispositivos de confianza, y cierra sus sesiones: en el próximo login la cuenta
+ * entra con su contraseña y tiene que configurar el 2FA otra vez. Le avisa por mail.
+ */
+export async function resetTwoFactor(
+  userId: string,
+  adminPassword: string
+): Promise<{ error?: string }> {
+  const profile = await requireActiveProfile()
+  if (!profile || profile.role !== "admin") return { error: "No autorizado" }
+  if (userId === profile.id) {
+    return { error: "Para tu propia cuenta usa la tarjeta de Mi perfil." }
+  }
+  if (!adminPassword) return { error: "Ingresa tu contraseña." }
+
+  try {
+    await auth.api.verifyPassword({ body: { password: adminPassword }, headers: await headers() })
+  } catch (err) {
+    if (isAPIError(err)) return { error: "Tu contraseña no es correcta." }
+    console.error("resetTwoFactor — verifyPassword:", err)
+    return { error: "No se pudo reiniciar. Intenta de nuevo." }
+  }
+
+  const target = await prisma.profiles.findUnique({
+    where: { id: userId },
+    select: { status: true, email: true, full_name: true },
+  })
+  if (!target || target.status !== "active") return { error: "Cuenta no encontrada" }
+
+  try {
+    await prisma.$transaction([
+      prisma.twoFactor.deleteMany({ where: { userId } }),
+      prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: false } }),
+      prisma.session.deleteMany({ where: { userId } }),
+      // Dispositivos de confianza: identifier "trust-device-…", value = id de la cuenta.
+      prisma.verification.deleteMany({ where: { value: userId, identifier: { startsWith: "trust-device-" } } }),
+    ])
+  } catch (err) {
+    console.error("resetTwoFactor:", err)
+    return { error: "No se pudo reiniciar. Intenta de nuevo." }
+  }
+
+  try {
+    const origin = await getOrigin()
+    await sendTwoFactorResetEmail({ to: target.email, name: target.full_name, loginUrl: `${origin}/login` })
+  } catch (err) {
+    console.error("resetTwoFactor — email error:", err)
+    // El reinicio ya se hizo; no se revierte por un fallo del mail.
+  }
+
+  revalidatePath("/solicitudes")
   return {}
 }
