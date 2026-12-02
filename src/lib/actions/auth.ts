@@ -30,14 +30,13 @@ export async function signIn(email: string, password: string) {
   if (!password) return { error: "Ingresa tu contraseña." }
 
   const normalizedEmail = email.trim().toLowerCase()
-  let userId: string
+  let result: Awaited<ReturnType<typeof auth.api.signInEmail>>
   try {
     // nextCookies() (en lib/auth.ts) escribe la cookie de sesión.
-    const result = await auth.api.signInEmail({
+    result = await auth.api.signInEmail({
       body: { email: normalizedEmail, password },
       headers: await headers(),
     })
-    userId = result.user.id
   } catch (err) {
     if (apiErrorCode(err) === "EMAIL_NOT_VERIFIED") {
       // Solo llega aquí con la contraseña correcta. Better Auth ya mandó un código nuevo.
@@ -51,15 +50,78 @@ export async function signIn(email: string, password: string) {
     return { error: "No se pudo iniciar sesión. Intenta de nuevo." }
   }
 
+  // Con 2FA activo no hay sesión todavía: Better Auth deja una cookie de desafío
+  // (10 min) y el código se pide en /login/verify. Un dispositivo de confianza
+  // entra directo.
+  if ("twoFactorRedirect" in result && result.twoFactorRedirect) redirect("/login/verify")
+  await redirectByStatus((result as { user: { id: string } }).user.id)
+}
+
+// Después del login, cada cuenta va a la pantalla de su estado. Una activa sin 2FA
+// termina en /configurar-2fa (lo hace el proxy).
+async function redirectByStatus(userId: string): Promise<never> {
   const profile = await prisma.profiles.findUnique({
     where: { id: userId },
     select: { status: true },
   })
-
   if (profile?.status === "pending") redirect("/register/pending")
   if (profile?.status === "rejected") redirect("/register/rejected")
-
   redirect("/dashboard")
+}
+
+/**
+ * Segundo paso del login: el código de 6 dígitos de la app de autenticación o un
+ * código de respaldo (se gasta al usarlo). Better Auth limita los intentos: 5 por
+ * desafío y, con 10 fallos seguidos, bloquea la cuenta 15 minutos.
+ */
+export async function verifyTwoFactorLogin(input: {
+  code: string
+  method: "totp" | "backup"
+  trustDevice: boolean
+}): Promise<{ error?: string; expired?: boolean }> {
+  // Sin espacios: hay apps que muestran el código como "123 456".
+  const code = input.code?.replace(/\s/g, "") ?? ""
+  const trustDevice = input.trustDevice === true
+  if (input.method === "totp" && !/^\d{6}$/.test(code)) {
+    return { error: "El código tiene 6 dígitos." }
+  }
+  if (input.method === "backup" && !/^[A-Za-z0-9]{5}-?[A-Za-z0-9]{5}$/.test(code)) {
+    return { error: "Escribe el código de respaldo completo, por ejemplo abcde-12345." }
+  }
+
+  let userId: string
+  try {
+    const result =
+      input.method === "totp"
+        ? await auth.api.verifyTOTP({
+            body: { code, trustDevice },
+            headers: await headers(),
+          })
+        : await auth.api.verifyBackupCode({
+            // Better Auth los guarda con guion (abcde-12345).
+            body: { code: code.includes("-") ? code : `${code.slice(0, 5)}-${code.slice(5)}`, trustDevice },
+            headers: await headers(),
+          })
+    userId = result.user.id
+  } catch (err) {
+    const errCode = apiErrorCode(err)
+    if (errCode === "INVALID_TWO_FACTOR_COOKIE") {
+      return { expired: true, error: "Pasaron más de 10 minutos. Vuelve a iniciar sesión." }
+    }
+    if (errCode === "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE") {
+      return { expired: true, error: "Demasiados intentos. Vuelve a iniciar sesión." }
+    }
+    if (errCode === "ACCOUNT_TEMPORARILY_LOCKED") {
+      return { error: "Demasiados códigos incorrectos. Espera 15 minutos e intenta de nuevo." }
+    }
+    if (!isAPIError(err)) {
+      console.error("verifyTwoFactorLogin:", err)
+      return { error: "No se pudo verificar el código. Intenta de nuevo." }
+    }
+    return { error: "El código no es correcto." }
+  }
+  await redirectByStatus(userId)
+  return {}
 }
 
 export type SignUpData = {

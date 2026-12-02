@@ -40,10 +40,21 @@ export const getProfile = cache(async () => {
   return fetchProfileFromDB(user.id)
 })
 
-// Perfil solo si la cuenta está aprobada. Es el que usan las Server Actions,
-// las páginas del dashboard y los route handlers: una cuenta pending o rejected
-// recibe null igual que alguien sin sesión, aunque llame a la action por POST.
+// Perfil solo si la cuenta está aprobada y tiene el 2FA activo. Es el que usan
+// las Server Actions, las páginas del dashboard y los route handlers: una cuenta
+// pending o rejected, o una activa que todavía no configuró el 2FA, recibe null
+// igual que alguien sin sesión, aunque llame a la action por POST.
 export const requireActiveProfile = cache(async () => {
+  const user = await getUser()
+  if (!user?.twoFactorEnabled) return null
+  const profile = await getProfile()
+  if (!profile || profile.status !== "active") return null
+  return profile
+})
+
+// Cuenta aprobada, tenga o no el 2FA. SOLO para las actions que lo configuran
+// (lib/actions/two-factor.ts): es lo único que puede hacer una cuenta activa sin 2FA.
+export const requireActiveProfileForTwoFactorSetup = cache(async () => {
   const profile = await getProfile()
   if (!profile || profile.status !== "active") return null
   return profile

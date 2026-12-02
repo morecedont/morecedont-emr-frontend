@@ -3,7 +3,7 @@ import { betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
 import { nextCookies } from "better-auth/next-js"
 import { APIError, createAuthMiddleware } from "better-auth/api"
-import { emailOTP } from "better-auth/plugins"
+import { emailOTP, twoFactor } from "better-auth/plugins"
 import { after } from "next/server"
 import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
@@ -113,6 +113,19 @@ export const auth = betterAuth({
         if (type !== "email-verification") return
         sendLater("sendVerificationOTP", () => sendVerificationCodeEmail({ to: email, code: otp }))
       },
+    }),
+    // 2FA obligatorio para todas las cuentas activas (decidido el 2026-12-01): app
+    // de autenticación (TOTP) y 10 códigos de respaldo. La exigencia está en
+    // proxy.ts y en requireActiveProfile(); las pantallas en /configurar-2fa,
+    // /login/verify y la tarjeta de /perfil. El secreto y los códigos se guardan
+    // cifrados con BETTER_AUTH_SECRET.
+    twoFactor({
+      issuer: "Morecedont",
+      backupCodeOptions: { amount: 10 },
+      // "Confiar en este dispositivo": 30 días sin pedir el código (es el default).
+      trustDeviceMaxAge: 30 * 24 * 60 * 60,
+      // Login: 5 intentos por desafío; 10 fallos seguidos bloquean la cuenta 15 min.
+      accountLockout: { maxFailedAttempts: 10, durationSeconds: 15 * 60 },
     }),
     nextCookies(),
   ],

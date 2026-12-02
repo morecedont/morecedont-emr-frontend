@@ -26,7 +26,9 @@ export async function proxy(request: NextRequest) {
   const isAccountEmailFlow =
     pathname === "/forgot-password" ||
     pathname === "/reset-password" ||
-    pathname === "/register/verify"
+    pathname === "/register/verify" ||
+    // Segundo paso del login: todavía no hay sesión, solo la cookie del desafío 2FA.
+    pathname === "/login/verify"
 
   // Unauthenticated: allow only truly public pages
   if (!userId) {
@@ -64,8 +66,19 @@ export async function proxy(request: NextRequest) {
     return next
   }
 
+  // Cuenta activa sin 2FA: lo único que puede hacer es configurarlo (la landing
+  // sigue visible). requireActiveProfile() devuelve null mientras tanto, así que
+  // las actions y las páginas del dashboard tampoco responden.
+  const isTwoFactorSetup = pathname === "/configurar-2fa"
+  if (!session?.user.twoFactorEnabled) {
+    if (!isTwoFactorSetup && !isHomePage) {
+      return NextResponse.redirect(new URL("/configurar-2fa", request.nextUrl))
+    }
+    return next
+  }
+
   // Active user: redirect away from all auth/status pages
-  if (isLoginPage || isRegisterPage || isPendingPage || isRejectedPage) {
+  if (pathname === "/login/verify" || isLoginPage || isRegisterPage || isPendingPage || isRejectedPage) {
     return NextResponse.redirect(new URL("/dashboard", request.nextUrl))
   }
 

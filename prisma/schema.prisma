@@ -1128,12 +1128,15 @@ model user {
   name          String
   email         String    @unique
   emailVerified Boolean   @default(false) @map("email_verified")
+  // 2FA (plugin twoFactor). Obligatorio para cuentas activas: ver proxy.ts y requireActiveProfile().
+  twoFactorEnabled Boolean? @default(false) @map("two_factor_enabled")
   image         String?
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   sessions      session[]
   accounts      account[]
   profile       profiles?
+  twoFactors    twoFactor[]
 
   @@map("user")
   @@schema("public")
@@ -1173,6 +1176,25 @@ model account {
 
   @@index([userId])
   @@map("account")
+  @@schema("public")
+}
+
+// Secreto TOTP y códigos de respaldo de cada cuenta (plugin twoFactor de Better Auth).
+// secret y backup_codes van cifrados con BETTER_AUTH_SECRET: si cambia, nadie puede
+// entrar con su app y todos tienen que volver a configurar el 2FA.
+model twoFactor {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  secret                  String
+  backupCodes             String    @map("backup_codes")
+  userId                  String    @map("user_id") @db.Uuid
+  user                    user      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0) @map("failed_verification_count")
+  lockedUntil             DateTime? @map("locked_until") @db.Timestamptz(6)
+
+  @@index([secret])
+  @@index([userId])
+  @@map("two_factor")
   @@schema("public")
 }
 

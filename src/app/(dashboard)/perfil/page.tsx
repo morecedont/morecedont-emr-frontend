@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
 import ProfileForm from "./components/ProfileForm"
 import PasswordCard from "./components/PasswordCard"
+import TwoFactorCard from "./components/TwoFactorCard"
 
 export const metadata = {
   title: "Mi perfil — Morecedont",
@@ -42,6 +43,7 @@ export default async function ProfilePage() {
 
         <aside className="space-y-6 min-w-0">
           <PasswordCard />
+          <TwoFactorCard />
         </aside>
       </div>
     </div>

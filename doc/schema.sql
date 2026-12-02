@@ -692,6 +692,7 @@ CREATE TABLE "user" (
     "name" TEXT NOT NULL,
     "email" TEXT NOT NULL,
     "email_verified" BOOLEAN NOT NULL DEFAULT false,
+    "two_factor_enabled" BOOLEAN DEFAULT false,
     "image" TEXT,
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
@@ -744,10 +745,28 @@ CREATE TABLE "verification" (
 );
 CREATE INDEX "verification_identifier_idx" ON "verification"("identifier");
 
+-- 2FA obligatorio (plugin twoFactor). secret y backup_codes van cifrados con
+-- BETTER_AUTH_SECRET: si cambia, todas las cuentas tienen que volver a configurarlo.
+-- En una base que ya tiene "user": ALTER TABLE "user" ADD COLUMN "two_factor_enabled" BOOLEAN DEFAULT false;
+CREATE TABLE "two_factor" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "secret" TEXT NOT NULL,
+    "backup_codes" TEXT NOT NULL,
+    "user_id" UUID NOT NULL,
+    "verified" BOOLEAN DEFAULT true,
+    "failed_verification_count" INTEGER DEFAULT 0,
+    "locked_until" TIMESTAMPTZ(6),
+    CONSTRAINT "two_factor_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "two_factor_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX "two_factor_secret_idx" ON "two_factor"("secret");
+CREATE INDEX "two_factor_user_id_idx" ON "two_factor"("user_id");
+
 ALTER TABLE "user" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "session" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "account" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "verification" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "two_factor" ENABLE ROW LEVEL SECURITY;
 
 -- El perfil cuelga de la cuenta de Better Auth (antes, de auth.users de Supabase).
 -- En una base que ya tiene datos, este cambio va en el script de migración, después
