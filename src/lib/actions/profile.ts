@@ -6,7 +6,8 @@ import { isAPIError } from "better-auth/api"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
-import { SPECIALTIES, normalizePhone } from "@/lib/validation"
+import { Prisma } from "@prisma/client"
+import { PHONE_TAKEN_MESSAGE, SPECIALTIES, normalizePhone } from "@/lib/validation"
 
 // Datos propios del doctor (pantalla /perfil). Cada action trabaja solo sobre el
 // perfil de la sesión: no recibe ids.
@@ -38,6 +39,10 @@ export async function updateProfile(
     (SPECIALTIES as readonly string[]).includes(data.specialty) || data.specialty === profile.specialty
   if (!specialtyOk) return { error: "Selecciona una especialidad." }
 
+  // Un teléfono por cuenta (índice único profiles_phone_key).
+  const phoneOwner = await prisma.profiles.findUnique({ where: { phone }, select: { id: true } })
+  if (phoneOwner && phoneOwner.id !== profile.id) return { error: PHONE_TAKEN_MESSAGE }
+
   try {
     await prisma.$transaction([
       prisma.profiles.update({
@@ -52,6 +57,10 @@ export async function updateProfile(
       prisma.user.update({ where: { id: profile.id }, data: { name: fullName } }),
     ])
   } catch (err) {
+    // Otra cuenta guardó el mismo teléfono entre la revisión y el update.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return { error: PHONE_TAKEN_MESSAGE }
+    }
     console.error("updateProfile:", err)
     return { error: "No se pudieron guardar los cambios. Intenta de nuevo." }
   }

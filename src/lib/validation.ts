@@ -34,3 +34,5 @@ export const SPECIALTIES = [
   "Cirugía Maxilofacial",
   "Odontopediatría",
 ] as const
+
+export const PHONE_TAKEN_MESSAGE = "Ese teléfono ya está registrado en otra cuenta."

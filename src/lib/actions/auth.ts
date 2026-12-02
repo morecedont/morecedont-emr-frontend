@@ -6,10 +6,18 @@ import { headers } from "next/headers"
 import { isAPIError } from "better-auth/api"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { SPECIALTIES, isReservedTestEmail, isValidEmail, normalizePhone } from "@/lib/validation"
+import { Prisma } from "@prisma/client"
+import { PHONE_TAKEN_MESSAGE, SPECIALTIES, isReservedTestEmail, isValidEmail, normalizePhone } from "@/lib/validation"
 
 function apiErrorCode(err: unknown): string | undefined {
   return isAPIError(err) ? (err.body as { code?: string } | undefined)?.code : undefined
+}
+
+// ¿El error de Prisma es por un índice único sobre esa columna?
+function isUniqueViolation(err: unknown, field: string): boolean {
+  if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== "P2002") return false
+  const target = (err.meta as { target?: string[] | string } | undefined)?.target
+  return Array.isArray(target) ? target.includes(field) : String(target ?? "").includes(field)
 }
 
 function verifyUrl(email: string): string {
@@ -125,6 +133,12 @@ export async function signUp(data: SignUpData) {
     return { error: "Ese correo no puede recibir mensajes. Revisa que esté bien escrito." }
   }
 
+  // Un teléfono por cuenta (índice único profiles_phone_key). Se revisa antes de
+  // crear la cuenta para no crearla y borrarla; el índice cubre la carrera.
+  const phone = normalizePhone(data.phone)!
+  const phoneTaken = await prisma.profiles.findUnique({ where: { phone }, select: { id: true } })
+  if (phoneTaken) return { error: PHONE_TAKEN_MESSAGE }
+
   let userId: string
   try {
     const result = await auth.api.signUpEmail({
@@ -150,7 +164,7 @@ export async function signUp(data: SignUpData) {
           id: userId,
           full_name: data.fullName.trim(),
           email,
-          phone: normalizePhone(data.phone),
+          phone,
           license_number: data.licenseNumber.trim(),
           specialty: data.specialty,
           role: "doctor",
@@ -158,13 +172,14 @@ export async function signUp(data: SignUpData) {
         },
       })
     } catch (err) {
-      console.error("signUp profile:", err)
+      const phoneConflict = isUniqueViolation(err, "phone")
+      if (!phoneConflict) console.error("signUp profile:", err)
       // Sin perfil la cuenta quedaría a medias: se borra (cascade a sesión y cuenta)
       // para que la persona pueda volver a registrarse con el mismo correo.
       await prisma.user.delete({ where: { id: userId } }).catch((e) => {
         console.error("signUp cleanup:", e)
       })
-      return { error: "No se pudo crear la cuenta. Intenta de nuevo." }
+      return { error: phoneConflict ? PHONE_TAKEN_MESSAGE : "No se pudo crear la cuenta. Intenta de nuevo." }
     }
   }
 

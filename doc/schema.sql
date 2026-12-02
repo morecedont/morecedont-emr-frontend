@@ -422,6 +422,12 @@ CREATE INDEX "idx_patients_current_doctor" ON "patients"("current_doctor_id");
 -- CreateIndex
 CREATE UNIQUE INDEX "profiles_email_key" ON "profiles"("email");
 
+-- Un teléfono por cuenta. La app lo guarda en E.164 (+584121234567). NULL se
+-- puede repetir. En una base con datos, antes de crearlo hay que normalizar los
+-- teléfonos viejos y resolver los repetidos (si no, el CREATE falla).
+-- CreateIndex
+CREATE UNIQUE INDEX "profiles_phone_key" ON "profiles"("phone");
+
 -- CreateIndex
 CREATE INDEX "idx_tooth_records_exam" ON "tooth_records"("dental_exam_id");
 
