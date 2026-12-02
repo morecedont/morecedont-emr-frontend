@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { updateProfile, type ProfileUpdate } from "@/lib/actions/profile"
+import PhoneInput from "@/components/shared/PhoneInput"
 import { SPECIALTIES, normalizePhone } from "@/lib/validation"
 
 type Props = {
@@ -68,7 +69,7 @@ export default function ProfileForm(props: Props) {
     const errs: FieldErrors = {}
     if (!data.fullName.trim()) errs.fullName = "El nombre completo es requerido."
     if (!data.phone.trim()) errs.phone = "El teléfono es requerido."
-    else if (!normalizePhone(data.phone)) errs.phone = "Incluye el código de país, por ejemplo +58 412 123 4567."
+    else if (!normalizePhone(data.phone)) errs.phone = "Revisa el número: escribe el número completo, por ejemplo 412 123 4567."
     if (data.licenseNumber.trim().length < 4) errs.licenseNumber = "Mínimo 4 caracteres."
     if (!data.specialty) errs.specialty = "Selecciona una especialidad."
     setErrors(errs)
@@ -137,18 +138,14 @@ export default function ProfileForm(props: Props) {
                 Teléfono
               </label>
             </div>
-            <input className="w-full text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all disabled:opacity-60"
+            <PhoneInput
               id="phone"
               name="phone"
-              type="tel"
-              autoComplete="tel"
-              placeholder="+58 412 123 4567"
               defaultValue={props.phone}
-              required
-              aria-required="true"
-              aria-invalid={!!errors.phone}
-              aria-describedby={errors.phone ? "phone-error" : undefined}
               disabled={isPending}
+              invalid={!!errors.phone}
+              describedBy={errors.phone ? "phone-error" : undefined}
+              fieldClassName="bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
             />
             <FieldError id="phone-error" msg={errors.phone} />
           </div>

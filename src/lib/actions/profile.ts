@@ -30,7 +30,7 @@ export async function updateProfile(
   const phone = normalizePhone(data.phone ?? "")
   if (!fullName) return { error: "El nombre completo es requerido." }
   if (fullName.length > 120) return { error: "El nombre puede tener hasta 120 caracteres." }
-  if (!phone) return { error: "Incluye el código de país en el teléfono, por ejemplo +58 412 123 4567." }
+  if (!phone) return { error: "Revisa el número de teléfono: escribe el número completo, por ejemplo 412 123 4567." }
   if (licenseNumber.length < 4 || licenseNumber.length > 40) {
     return { error: "El número de licencia debe tener entre 4 y 40 caracteres." }
   }

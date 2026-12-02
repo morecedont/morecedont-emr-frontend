@@ -2,12 +2,18 @@
 
 import { useTransition, useState } from "react"
 import { signUp, type SignUpData } from "@/lib/actions/auth"
+import PhoneInput from "@/components/shared/PhoneInput"
 import { SPECIALTIES, isValidEmail, normalizePhone } from "@/lib/validation"
 
 type FormErrors = Partial<Record<keyof SignUpData | "confirmPassword" | "_server", string>>
 
 const inputClass =
   "w-full bg-surface-container-lowest border border-outline-variant/30 rounded-lg px-4 py-3 text-base text-on-surface placeholder:text-outline/50 outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:opacity-60"
+
+// Mismo estilo que inputClass, sin w-full: PhoneInput reparte el ancho entre el
+// código de país y el número.
+const phoneFieldClass =
+  "bg-surface-container-lowest border border-outline-variant/30 rounded-lg px-4 py-3 text-on-surface placeholder:text-outline/50 outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:opacity-60"
 
 const labelClass = "block text-sm font-semibold text-on-surface mb-1.5"
 
@@ -49,7 +55,7 @@ export default function RegisterForm() {
     if (!fields.phone.trim()) {
       e.phone = "El teléfono es requerido."
     } else if (!normalizePhone(fields.phone)) {
-      e.phone = "Incluye el código de país, por ejemplo +58 412 123 4567."
+      e.phone = "Revisa el número: escribe el número completo, por ejemplo 412 123 4567."
     }
     if (!fields.password) {
       e.password = "La contraseña es requerida."
@@ -170,17 +176,12 @@ export default function RegisterForm() {
             Teléfono
             <Required />
           </label>
-          <input
+          <PhoneInput
             id="phone"
             name="phone"
-            type="tel"
-            autoComplete="tel"
-            placeholder="+58 000 000 0000"
-            aria-label="Teléfono"
-            required
-            aria-required="true"
             disabled={isPending}
-            className={inputClass}
+            invalid={!!errors.phone}
+            fieldClassName={phoneFieldClass}
           />
           <FieldError msg={errors.phone} />
         </div>

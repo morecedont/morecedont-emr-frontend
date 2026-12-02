@@ -77,7 +77,7 @@ function validateSignUp(data: SignUpData): string | null {
   if (!isValidEmail(data.email)) return "Ingresa un correo válido."
   if (!data.phone?.trim()) return "El teléfono es requerido."
   if (!normalizePhone(data.phone)) {
-    return "Incluye el código de país en el teléfono, por ejemplo +58 412 123 4567."
+    return "Revisa el número de teléfono: escribe el número completo, por ejemplo 412 123 4567."
   }
   if (!data.password || data.password.length < 8) return "La contraseña debe tener al menos 8 caracteres."
   if (data.password.length > 72) return "La contraseña puede tener hasta 72 caracteres."
