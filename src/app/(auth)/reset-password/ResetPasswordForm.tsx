@@ -101,7 +101,7 @@ export default function ResetPasswordForm({ token }: { token: string }) {
             required
             minLength={8}
             autoComplete="new-password"
-            placeholder="Repite la contraseña"
+            placeholder="Repetí la contraseña"
             aria-label="Repetir contraseña"
             disabled={isPending}
             className="block w-full pl-10 pr-4 py-3 bg-surface-container-lowest border border-outline-variant/30 rounded-lg text-base text-on-surface placeholder:text-outline/60 outline-none transition-all duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60"

@@ -45,7 +45,7 @@ export default async function ResetPasswordPage({
               Nueva contraseña
             </h2>
             <p className="text-on-surface-variant text-sm mt-1.5">
-              Elige una contraseña nueva para tu cuenta clínica.
+              Elegí una contraseña nueva para tu cuenta clínica.
             </p>
           </div>
 

@@ -38,7 +38,7 @@ export default function ForgotPasswordPage() {
               Recuperar contraseña
             </h2>
             <p className="text-on-surface-variant text-sm mt-1.5">
-              Ingresa tu correo y te enviaremos un enlace para restablecerla.
+              Ingresá tu correo y te enviaremos un enlace para restablecerla.
             </p>
           </div>
 
