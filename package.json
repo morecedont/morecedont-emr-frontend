@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:local": "node scripts/local-db/start.mjs",
-    "db:local:seed": "node scripts/local-db/seed-test-users.mjs"
+    "db:local:seed": "node scripts/local-db/seed-test-users.mjs",
+    "test:e2e": "node scripts/e2e/two-factor.mjs && node scripts/e2e/rate-limit.mjs && node scripts/e2e/admin.mjs && node scripts/e2e/uploads.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.2",
