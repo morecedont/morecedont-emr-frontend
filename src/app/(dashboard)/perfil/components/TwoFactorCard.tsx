@@ -89,7 +89,7 @@ export default function TwoFactorCard() {
           className={outlineButton}
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]!">key</span>
-          Generar códigos de respaldo nuevos
+          Nuevos códigos de respaldo
         </button>
         <button
           type="button"
@@ -99,7 +99,7 @@ export default function TwoFactorCard() {
           className={outlineButton}
         >
           <span aria-hidden="true" className="material-symbols-outlined text-[18px]!">smartphone</span>
-          Cambiar de app o de teléfono
+          Cambiar app o teléfono
         </button>
       </div>
 
