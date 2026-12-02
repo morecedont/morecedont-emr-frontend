@@ -3,6 +3,7 @@
 import { useTransition, useState } from "react"
 import { signUp, type SignUpData } from "@/lib/actions/auth"
 import PhoneInput from "@/components/shared/PhoneInput"
+import Select from "@/components/shared/Select"
 import { SPECIALTIES, isValidEmail, normalizePhone } from "@/lib/validation"
 
 type FormErrors = Partial<Record<keyof SignUpData | "confirmPassword" | "_server", string>>
@@ -254,33 +255,16 @@ export default function RegisterForm() {
             Especialidad
             <Required />
           </label>
-          <div className="relative">
-            <select
-              id="specialty"
-              name="specialty"
-              aria-label="Especialidad"
-              required
-              aria-required="true"
-              disabled={isPending}
-              defaultValue=""
-              className={`${inputClass} appearance-none pr-10 cursor-pointer`}
-            >
-              <option value="" disabled>
-                Seleccionar especialidad
-              </option>
-              {SPECIALTIES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-            <span
-              aria-hidden="true"
-              className="material-symbols-outlined absolute inset-y-0 right-3 flex items-center text-[20px] text-secondary pointer-events-none top-1/2 -translate-y-1/2"
-            >
-              expand_more
-            </span>
-          </div>
+          <Select
+            id="specialty"
+            name="specialty"
+            options={SPECIALTIES.map((s) => ({ value: s, label: s }))}
+            placeholder="Seleccionar especialidad"
+            required
+            invalid={!!errors.specialty}
+            disabled={isPending}
+            className={inputClass}
+          />
           <FieldError msg={errors.specialty} />
         </div>
       </div>

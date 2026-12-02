@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react"
 import { updateProfile, type ProfileUpdate } from "@/lib/actions/profile"
 import PhoneInput from "@/components/shared/PhoneInput"
+import Select from "@/components/shared/Select"
 import { SPECIALTIES, normalizePhone } from "@/lib/validation"
 
 type Props = {
@@ -177,34 +178,18 @@ export default function ProfileForm(props: Props) {
                 Especialidad
               </label>
             </div>
-            <div className="relative">
-              <select
-                id="specialty"
-                name="specialty"
-                defaultValue={props.specialty}
-                required
-                aria-required="true"
-                aria-invalid={!!errors.specialty}
-                aria-describedby={errors.specialty ? "specialty-error" : undefined}
-                disabled={isPending}
-                className="w-full text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 pr-10 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none disabled:opacity-60"
-              >
-                <option value="" disabled>
-                  Seleccionar especialidad
-                </option>
-                {specialties.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-              <span
-                aria-hidden="true"
-                className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-[20px] text-secondary pointer-events-none"
-              >
-                expand_more
-              </span>
-            </div>
+            <Select
+              id="specialty"
+              name="specialty"
+              options={specialties.map((s) => ({ value: s, label: s }))}
+              defaultValue={props.specialty}
+              placeholder="Seleccionar especialidad"
+              required
+              invalid={!!errors.specialty}
+              describedBy={errors.specialty ? "specialty-error" : undefined}
+              disabled={isPending}
+              className="w-full bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all disabled:opacity-60"
+            />
             <FieldError id="specialty-error" msg={errors.specialty} />
           </div>
         </div>

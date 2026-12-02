@@ -44,6 +44,7 @@ In this design system, depth is a functional tool, not a decoration.
     *   *Primary:* Gradient-filled (Primary to Primary-Container) with 8px radius (`DEFAULT`).
     *   *Secondary:* `surface-container-highest` background with `on_surface` text. No border.
 *   **Inputs:** White background (`surface-container-lowest`), `DEFAULT` radius, and a 1px "Ghost Border." Focus states should transition the border to `primary` with a 4px soft outer glow.
+*   **Selects:** Never the native dropdown (the OS paints it). Use the shared `Select` component: the list floats on `surface-container-lowest` with a `xl` radius, the Ambient Shadow and the Ghost Border; the hovered option takes `surface-container-low` and the chosen one `primary_fixed` with `primary` text and a check icon. Details in the `design-system` skill, section 5.
 *   **Cards & Lists:** **Strictly forbid divider lines.** Use `1.4rem` (Spacing 4) of vertical white space to separate list items. If items need grouping, wrap them in a `surface-container-low` container with a `lg` (1rem) radius.
 *   **Status Badges:** Use "Pill" shapes (`full` radius). For "Active" or "Stable," use a soft green tint; for "Pending," use `surface-dim`. Text inside badges should always be `label-md` bold.
 *   **Patient Timeline:** A unique component using a vertical `primary_fixed` (#dde1ff) line (2px wide) with `surface-container-lowest` nodes to represent chronological medical events.

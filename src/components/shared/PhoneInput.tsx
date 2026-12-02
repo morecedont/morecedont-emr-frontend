@@ -1,7 +1,18 @@
 "use client"
 
 import { useState } from "react"
+import Select, { type SelectOption } from "@/components/shared/Select"
 import { PHONE_COUNTRIES, joinPhone, splitPhone, DEFAULT_PHONE_COUNTRY } from "@/lib/phone-countries"
+
+const COUNTRY_OPTIONS: SelectOption[] = PHONE_COUNTRIES.map((c) => ({
+  value: c.iso,
+  label: `${c.name} (+${c.dial})`,
+  triggerLabel: (
+    <>
+      <span className="text-xs font-bold text-secondary mr-1">{c.iso}</span>+{c.dial}
+    </>
+  ),
+}))
 
 type Props = {
   /** id del input del número (para el <label htmlFor>). */
@@ -30,35 +41,21 @@ export default function PhoneInput({
   const initial = defaultValue ? splitPhone(defaultValue) : { iso: DEFAULT_PHONE_COUNTRY, local: "" }
   const [iso, setIso] = useState(initial.iso)
   const [local, setLocal] = useState(initial.local)
-  const country = PHONE_COUNTRIES.find((c) => c.iso === iso) ?? PHONE_COUNTRIES[0]
 
   return (
-    <div className="flex gap-2">
+    <div className="flex items-stretch gap-2">
       <input type="hidden" name={name} value={joinPhone(iso, local)} />
-      {/* Caja visible con "VE +58" y el <select> nativo transparente encima: se abre
-          la lista del sistema (cómoda en mobile) y el lector de pantalla lee el país. */}
-      <div
-        className={`relative shrink-0 flex items-center gap-1 text-base focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary ${fieldClassName} ${disabled ? "opacity-60" : ""}`}
-      >
-        <span aria-hidden="true" className="text-on-surface whitespace-nowrap">
-          <span className="text-xs font-bold text-secondary mr-1">{iso}</span>+{country.dial}
-        </span>
-        <span aria-hidden="true" className="material-symbols-outlined text-[18px]! text-secondary">
-          expand_more
-        </span>
-        <select
-          aria-label="Código de país"
+      <div className="shrink-0">
+        <Select
+          id={`${id}-country`}
+          ariaLabel="Código de país"
+          options={COUNTRY_OPTIONS}
           value={iso}
-          onChange={(e) => setIso(e.target.value)}
+          onChange={setIso}
           disabled={disabled}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base disabled:cursor-not-allowed"
-        >
-          {PHONE_COUNTRIES.map((c) => (
-            <option key={c.iso} value={c.iso}>
-              {c.name} (+{c.dial})
-            </option>
-          ))}
-        </select>
+          className={fieldClassName}
+          panelClassName="w-64"
+        />
       </div>
       <input className={`min-w-0 flex-1 text-base ${fieldClassName}`}
         id={id}
