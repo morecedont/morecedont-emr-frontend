@@ -1,9 +1,13 @@
 "use server"
 
+import { after } from "next/server"
 import { redirect } from "next/navigation"
 import { headers } from "next/headers"
 import { isAPIError } from "better-auth/api"
-import { auth } from "@/lib/auth"
+import { auth, siteUrl } from "@/lib/auth"
+import { audit, enforceRateLimit, type AuditAction } from "@/lib/audit"
+import { WINDOW_15_MIN } from "@/lib/rate-limit"
+import { sendTwoFactorChangedEmail } from "@/lib/resend"
 import { getSession, requireActiveProfile, requireActiveProfileForTwoFactorSetup } from "@/lib/session"
 
 // 2FA de la cuenta de la sesión (pantalla /configurar-2fa y tarjeta de /perfil).
@@ -14,6 +18,39 @@ function apiErrorCode(err: unknown): string | undefined {
 }
 
 const WRONG_PASSWORD = "La contraseña no es correcta."
+
+type Profile = { id: string; email: string; full_name: string }
+
+// Las acciones que piden la contraseña comparten el límite con changePassword y
+// el reinicio de 2FA del admin: 5 intentos cada 15 minutos por cuenta.
+function passwordCheckLimit(profile: Profile) {
+  return enforceRateLimit(
+    [{ scope: "password-check:user", value: profile.id, limit: 5, windowSeconds: WINDOW_15_MIN }],
+    { actorId: profile.id, targetId: profile.id }
+  )
+}
+
+// Cada cambio del 2FA queda en audit_log y le llega un aviso por correo al dueño.
+// El correo sale con after(): un fallo de Resend no corta la acción.
+async function recordChange(
+  profile: Profile,
+  action: AuditAction,
+  change: "enabled" | "backup_codes" | "restarted"
+) {
+  await audit({ action, actorId: profile.id, targetId: profile.id })
+  after(async () => {
+    try {
+      await sendTwoFactorChangedEmail({
+        to: profile.email,
+        name: profile.full_name,
+        change,
+        profileUrl: `${siteUrl()}/perfil`,
+      })
+    } catch (err) {
+      console.error("twoFactor — email:", err)
+    }
+  })
+}
 
 export type TwoFactorSetup = {
   /** otpauth://… para el QR. */
@@ -38,6 +75,8 @@ export async function startTwoFactorSetup(
     return { alreadyEnabled: true, error: "Tu cuenta ya tiene la verificación en dos pasos activa." }
   }
   if (!password) return { error: "Ingresa tu contraseña." }
+  const limited = await passwordCheckLimit(profile)
+  if (limited) return { error: limited }
 
   try {
     const result = await auth.api.enableTwoFactor({
@@ -69,6 +108,11 @@ export async function confirmTwoFactorSetup(code: string): Promise<{ error?: str
   if (!profile) return { error: "No autorizado" }
   const otp = code?.replace(/\s/g, "") ?? ""
   if (!/^\d{6}$/.test(otp)) return { error: "El código tiene 6 dígitos." }
+  const limited = await enforceRateLimit(
+    [{ scope: "two-factor-confirm:user", value: profile.id, limit: 10, windowSeconds: WINDOW_15_MIN }],
+    { actorId: profile.id, targetId: profile.id }
+  )
+  if (limited) return { error: limited }
 
   try {
     await auth.api.verifyTOTP({ body: { code: otp }, headers: await headers() })
@@ -85,6 +129,7 @@ export async function confirmTwoFactorSetup(code: string): Promise<{ error?: str
       error: "El código no es correcto. Revisa que sea el de Morecedont y que la hora del teléfono esté bien.",
     }
   }
+  await recordChange(profile, "two_factor.enabled", "enabled")
   return {}
 }
 
@@ -95,15 +140,20 @@ export async function regenerateBackupCodes(
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
   if (!password) return { error: "Ingresa tu contraseña." }
+  const limited = await passwordCheckLimit(profile)
+  if (limited) return { error: limited }
 
+  let backupCodes: string[]
   try {
     const result = await auth.api.generateBackupCodes({ body: { password }, headers: await headers() })
-    return { backupCodes: result.backupCodes }
+    backupCodes = result.backupCodes
   } catch (err) {
     if (apiErrorCode(err) === "INVALID_PASSWORD") return { error: WRONG_PASSWORD }
     console.error("regenerateBackupCodes:", err)
     return { error: "No se pudieron generar los códigos. Intenta de nuevo." }
   }
+  await recordChange(profile, "two_factor.backup_codes_regenerated", "backup_codes")
+  return { backupCodes }
 }
 
 /**
@@ -115,6 +165,8 @@ export async function restartTwoFactorSetup(password: string): Promise<{ error?:
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
   if (!password) return { error: "Ingresa tu contraseña." }
+  const limited = await passwordCheckLimit(profile)
+  if (limited) return { error: limited }
 
   try {
     await auth.api.disableTwoFactor({ body: { password }, headers: await headers() })
@@ -123,5 +175,6 @@ export async function restartTwoFactorSetup(password: string): Promise<{ error?:
     console.error("restartTwoFactorSetup:", err)
     return { error: "No se pudo reiniciar la configuración. Intenta de nuevo." }
   }
+  await recordChange(profile, "two_factor.restarted", "restarted")
   redirect("/configurar-2fa")
 }

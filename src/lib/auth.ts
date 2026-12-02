@@ -18,7 +18,7 @@ import {
 // (Better Auth usa scrypt por defecto).
 const BCRYPT_COST = 10
 
-function siteUrl(): string {
+export function siteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "")
 }
 

@@ -154,3 +154,39 @@ export async function sendTwoFactorResetEmail(opts: { to: string; name: string; 
   })
   await sendAccountEmail(opts.to, "Se reinició tu verificación en dos pasos en Morecedont", html, opts.loginUrl)
 }
+
+const TWO_FACTOR_CHANGE_TEXT = {
+  enabled: {
+    subject: "Activaste la verificación en dos pasos en Morecedont",
+    title: "Activaste la verificación en dos pasos",
+    body: "Tu cuenta de Morecedont ahora pide un código de tu app de autenticación al iniciar sesión.",
+  },
+  backup_codes: {
+    subject: "Generaste códigos de respaldo nuevos en Morecedont",
+    title: "Generaste códigos de respaldo nuevos",
+    body: "Los códigos de respaldo anteriores de tu cuenta de Morecedont ya no sirven. Guarda los nuevos en un lugar seguro.",
+  },
+  restarted: {
+    subject: "Se borró tu verificación en dos pasos en Morecedont",
+    title: "Se borró tu verificación en dos pasos",
+    body: "Se borró la configuración de la verificación en dos pasos de tu cuenta para cambiar de app o de teléfono. Hasta que la configures de nuevo no puedes usar Morecedont.",
+  },
+} as const
+
+// Aviso al dueño de la cuenta cada vez que cambia su 2FA. Si no fue la persona,
+// alguien tiene su contraseña y su sesión.
+export async function sendTwoFactorChangedEmail(opts: {
+  to: string
+  name: string
+  change: keyof typeof TWO_FACTOR_CHANGE_TEXT
+  profileUrl: string
+}) {
+  const text = TWO_FACTOR_CHANGE_TEXT[opts.change]
+  const html = renderAccountEmail({
+    title: text.title,
+    paragraphs: [`Hola, ${opts.name}.`, text.body],
+    cta: { label: "Ver mi perfil", url: opts.profileUrl },
+    footnote: "Si no fuiste tú, cambia tu contraseña de inmediato y escríbenos.",
+  })
+  await sendAccountEmail(opts.to, text.subject, html, opts.profileUrl)
+}

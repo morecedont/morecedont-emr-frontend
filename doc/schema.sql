@@ -762,11 +762,39 @@ CREATE TABLE "two_factor" (
 CREATE INDEX "two_factor_secret_idx" ON "two_factor"("secret");
 CREATE INDEX "two_factor_user_id_idx" ON "two_factor"("user_id");
 
+-- Límite de intentos de login, registro, códigos y contraseñas (lib/rate-limit.ts).
+-- Solo lo usa el servidor; las filas vencidas se reemplazan al volver a usarse.
+CREATE TABLE "rate_limit" (
+    "key" TEXT NOT NULL,
+    "count" INTEGER NOT NULL DEFAULT 0,
+    "reset_at" TIMESTAMPTZ(6) NOT NULL,
+    CONSTRAINT "rate_limit_pkey" PRIMARY KEY ("key")
+);
+CREATE INDEX "rate_limit_reset_at_idx" ON "rate_limit"("reset_at");
+
+-- Registro de acciones de admin y eventos de seguridad (lib/audit.ts). Sin datos
+-- clínicos ni contraseñas. Sin FK para que la fila quede aunque se borre la cuenta.
+CREATE TABLE "audit_log" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "actor_id" UUID,
+    "action" TEXT NOT NULL,
+    "target_id" UUID,
+    "metadata" JSONB,
+    "ip" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    CONSTRAINT "audit_log_pkey" PRIMARY KEY ("id")
+);
+CREATE INDEX "audit_log_actor_id_created_at_idx" ON "audit_log"("actor_id", "created_at");
+CREATE INDEX "audit_log_target_id_created_at_idx" ON "audit_log"("target_id", "created_at");
+CREATE INDEX "audit_log_action_created_at_idx" ON "audit_log"("action", "created_at");
+
 ALTER TABLE "user" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "session" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "account" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "verification" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "two_factor" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "rate_limit" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "audit_log" ENABLE ROW LEVEL SECURITY;
 
 -- El perfil cuelga de la cuenta de Better Auth (antes, de auth.users de Supabase).
 -- En una base que ya tiene datos, este cambio va en el script de migración, después

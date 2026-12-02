@@ -7,6 +7,8 @@ import { isAPIError } from "better-auth/api"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
+import { audit, enforceRateLimit } from "@/lib/audit"
+import { WINDOW_15_MIN, WINDOW_1_HOUR, clientIp, resetRateLimit } from "@/lib/rate-limit"
 import { PHONE_TAKEN_MESSAGE, SPECIALTIES, isReservedTestEmail, isValidEmail, normalizePhone } from "@/lib/validation"
 
 function apiErrorCode(err: unknown): string | undefined {
@@ -30,6 +32,14 @@ export async function signIn(email: string, password: string) {
   if (!password) return { error: "Ingresa tu contraseña." }
 
   const normalizedEmail = email.trim().toLowerCase()
+  // Por correo (adivinar la contraseña de una cuenta) y por IP (probar muchas
+  // cuentas). Un login correcto reinicia el contador del correo.
+  const limited = await enforceRateLimit([
+    { scope: "login:email", value: normalizedEmail, limit: 8, windowSeconds: WINDOW_15_MIN },
+    { scope: "login:ip", value: await clientIp(), limit: 30, windowSeconds: WINDOW_15_MIN },
+  ])
+  if (limited) return { error: limited }
+
   let result: Awaited<ReturnType<typeof auth.api.signInEmail>>
   try {
     // nextCookies() (en lib/auth.ts) escribe la cookie de sesión.
@@ -40,6 +50,7 @@ export async function signIn(email: string, password: string) {
   } catch (err) {
     if (apiErrorCode(err) === "EMAIL_NOT_VERIFIED") {
       // Solo llega aquí con la contraseña correcta. Better Auth ya mandó un código nuevo.
+      await resetRateLimit("login:email", normalizedEmail)
       redirect(verifyUrl(normalizedEmail))
     }
     if (isAPIError(err)) {
@@ -49,6 +60,8 @@ export async function signIn(email: string, password: string) {
     console.error("signIn:", err)
     return { error: "No se pudo iniciar sesión. Intenta de nuevo." }
   }
+
+  await resetRateLimit("login:email", normalizedEmail)
 
   // Con 2FA activo no hay sesión todavía: Better Auth deja una cookie de desafío
   // (10 min) y el código se pide en /login/verify. Un dispositivo de confianza
@@ -88,6 +101,10 @@ export async function verifyTwoFactorLogin(input: {
   if (input.method === "backup" && !/^[A-Za-z0-9]{5}-?[A-Za-z0-9]{5}$/.test(code)) {
     return { error: "Escribe el código de respaldo completo, por ejemplo abcde-12345." }
   }
+  const limited = await enforceRateLimit([
+    { scope: "two-factor-login:ip", value: await clientIp(), limit: 20, windowSeconds: WINDOW_15_MIN },
+  ])
+  if (limited) return { error: limited }
 
   let userId: string
   try {
@@ -112,6 +129,7 @@ export async function verifyTwoFactorLogin(input: {
       return { expired: true, error: "Demasiados intentos. Vuelve a iniciar sesión." }
     }
     if (errCode === "ACCOUNT_TEMPORARILY_LOCKED") {
+      await audit({ action: "two_factor.locked" })
       return { error: "Demasiados códigos incorrectos. Espera 15 minutos e intenta de nuevo." }
     }
     if (!isAPIError(err)) {
@@ -190,6 +208,11 @@ export async function signUp(data: SignUpData) {
   const invalid = validateSignUp(data)
   if (invalid) return { error: invalid }
 
+  const limited = await enforceRateLimit([
+    { scope: "signup:ip", value: await clientIp(), limit: 5, windowSeconds: WINDOW_1_HOUR },
+  ])
+  if (limited) return { error: limited }
+
   const email = data.email.trim().toLowerCase()
   if (!(await emailDomainAcceptsMail(email))) {
     return { error: "Ese correo no puede recibir mensajes. Revisa que esté bien escrito." }
@@ -262,6 +285,11 @@ export async function verifyEmailCode(
     return { error: "Inicia sesión para recibir un código nuevo." }
   }
   if (!/^\d{6}$/.test(otp)) return { error: "El código tiene 6 dígitos." }
+  const limited = await enforceRateLimit([
+    { scope: "verify-email:email", value: normalizedEmail, limit: 10, windowSeconds: WINDOW_15_MIN },
+    { scope: "verify-email:ip", value: await clientIp(), limit: 20, windowSeconds: WINDOW_15_MIN },
+  ])
+  if (limited) return { error: limited }
 
   try {
     await auth.api.verifyEmailOTP({ body: { email: normalizedEmail, otp }, headers: await headers() })
@@ -289,6 +317,11 @@ export async function resendVerificationCode(
 ): Promise<{ error?: string }> {
   const normalizedEmail = email?.trim().toLowerCase() ?? ""
   if (!isValidEmail(normalizedEmail)) return {}
+  const limited = await enforceRateLimit([
+    { scope: "resend-code:email", value: normalizedEmail, limit: 5, windowSeconds: WINDOW_1_HOUR },
+    { scope: "resend-code:ip", value: await clientIp(), limit: 10, windowSeconds: WINDOW_1_HOUR },
+  ])
+  if (limited) return { error: limited }
 
   const last = await prisma.verification.findFirst({
     where: { identifier: `email-verification-otp-${normalizedEmail}` },
@@ -324,7 +357,14 @@ export async function requestPasswordReset(
   email: string
 ): Promise<{ ok: true }> {
   const trimmed = email?.trim().toLowerCase()
-  if (trimmed) {
+  // Pasado el límite no sale el mail, pero la respuesta es la misma.
+  const limited = trimmed
+    ? await enforceRateLimit([
+        { scope: "password-reset:email", value: trimmed, limit: 3, windowSeconds: WINDOW_1_HOUR },
+        { scope: "password-reset:ip", value: await clientIp(), limit: 10, windowSeconds: WINDOW_1_HOUR },
+      ])
+    : null
+  if (trimmed && !limited) {
     try {
       await auth.api.requestPasswordReset({ body: { email: trimmed } })
     } catch (err) {
@@ -352,6 +392,16 @@ export async function resetPassword(
   if (!token) {
     return { error: "El enlace expiró o no es válido. Solicita uno nuevo." }
   }
+  const limited = await enforceRateLimit([
+    { scope: "password-reset-confirm:ip", value: await clientIp(), limit: 10, windowSeconds: WINDOW_15_MIN },
+  ])
+  if (limited) return { error: limited }
+
+  // De quién es el token, para el registro (Better Auth lo guarda así).
+  const owner = await prisma.verification.findFirst({
+    where: { identifier: `reset-password:${token}` },
+    select: { value: true },
+  })
 
   try {
     await auth.api.resetPassword({ body: { newPassword: password, token } })
@@ -359,6 +409,7 @@ export async function resetPassword(
     if (!isAPIError(err)) console.error("resetPassword:", err)
     return { error: "El enlace expiró o no es válido. Solicita uno nuevo." }
   }
+  await audit({ action: "password.reset", actorId: owner?.value, targetId: owner?.value })
 
   redirect("/login?reset=ok")
 }

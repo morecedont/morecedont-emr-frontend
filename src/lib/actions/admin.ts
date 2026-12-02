@@ -8,6 +8,8 @@ import { isAPIError } from "better-auth/api"
 import { auth } from "@/lib/auth"
 import { sendTwoFactorResetEmail, sendWelcomeEmail } from "@/lib/resend"
 import { countPendingRequests } from "@/lib/data/pending-requests"
+import { audit, enforceRateLimit } from "@/lib/audit"
+import { WINDOW_15_MIN } from "@/lib/rate-limit"
 
 async function getOrigin(): Promise<string> {
   if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL
@@ -35,6 +37,7 @@ export async function approveDoctor(
     where: { id: doctorId },
     data: { status: "active" },
   })
+  await audit({ action: "doctor.approved", actorId: profile.id, targetId: doctorId })
 
   try {
     const origin = await getOrigin()
@@ -71,6 +74,8 @@ export async function rejectDoctor(
       rejection_reason: reason ?? null,
     },
   })
+  // El motivo no se copia al registro: queda en el perfil.
+  await audit({ action: "doctor.rejected", actorId: profile.id, targetId: doctorId })
 
   revalidatePath("/solicitudes")
   revalidateTag(`profile-${doctorId}`, "max")
@@ -93,6 +98,11 @@ export async function resetTwoFactor(
     return { error: "Para tu propia cuenta usa la tarjeta de Mi perfil." }
   }
   if (!adminPassword) return { error: "Ingresa tu contraseña." }
+  const limited = await enforceRateLimit(
+    [{ scope: "password-check:user", value: profile.id, limit: 5, windowSeconds: WINDOW_15_MIN }],
+    { actorId: profile.id, targetId: userId }
+  )
+  if (limited) return { error: limited }
 
   try {
     await auth.api.verifyPassword({ body: { password: adminPassword }, headers: await headers() })
@@ -120,6 +130,7 @@ export async function resetTwoFactor(
     console.error("resetTwoFactor:", err)
     return { error: "No se pudo reiniciar. Intenta de nuevo." }
   }
+  await audit({ action: "two_factor.reset_by_admin", actorId: profile.id, targetId: userId })
 
   try {
     const origin = await getOrigin()

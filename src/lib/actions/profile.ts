@@ -6,6 +6,8 @@ import { isAPIError } from "better-auth/api"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
+import { audit, enforceRateLimit } from "@/lib/audit"
+import { WINDOW_15_MIN } from "@/lib/rate-limit"
 import { Prisma } from "@prisma/client"
 import { PHONE_TAKEN_MESSAGE, SPECIALTIES, normalizePhone } from "@/lib/validation"
 
@@ -82,6 +84,11 @@ export async function changePassword(
   if (!newPassword || newPassword.length < 8) return { error: "La contraseña nueva debe tener al menos 8 caracteres." }
   if (newPassword.length > 72) return { error: "La contraseña nueva puede tener hasta 72 caracteres." }
   if (newPassword === currentPassword) return { error: "La contraseña nueva tiene que ser distinta de la actual." }
+  const limited = await enforceRateLimit(
+    [{ scope: "password-check:user", value: profile.id, limit: 5, windowSeconds: WINDOW_15_MIN }],
+    { actorId: profile.id, targetId: profile.id }
+  )
+  if (limited) return { error: limited }
 
   try {
     // Cierra las otras sesiones abiertas; esta sigue activa.
@@ -94,5 +101,6 @@ export async function changePassword(
     console.error("changePassword:", err)
     return { error: "No se pudo cambiar la contraseña. Intenta de nuevo." }
   }
+  await audit({ action: "password.changed", actorId: profile.id, targetId: profile.id })
   return {}
 }

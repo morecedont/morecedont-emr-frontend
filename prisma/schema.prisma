@@ -1198,6 +1198,34 @@ model twoFactor {
   @@schema("public")
 }
 
+// Límite de intentos de las Server Actions de auth (lib/rate-limit.ts). Una fila
+// por clave ("login:email:...", "login:ip:..."); se reinicia al pasar reset_at.
+model rate_limit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime @map("reset_at") @db.Timestamptz(6)
+
+  @@index([resetAt])
+  @@schema("public")
+}
+
+// Registro de acciones de admin y eventos de seguridad (lib/audit.ts). Sin datos
+// clínicos. Sin FK: la fila queda aunque se borre la cuenta.
+model audit_log {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  targetId  String?  @map("target_id") @db.Uuid
+  metadata  Json?
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([actorId, createdAt])
+  @@index([targetId, createdAt])
+  @@index([action, createdAt])
+  @@schema("public")
+}
+
 model verification {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   identifier String
