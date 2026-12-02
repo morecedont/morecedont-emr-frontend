@@ -6,7 +6,7 @@
 
 El producto está en español y la audiencia principal es Latinoamérica (los enums de moneda incluyen `USD`, `VES`, `EUR`).
 
-Este repositorio es el **frontend** (Next.js App Router) — la base de datos vive en Supabase (PostgreSQL gestionado), incluyendo Auth y Storage. No hay un backend separado: las mutaciones se hacen con **Server Actions** de Next.js que usan Prisma directamente contra Supabase Postgres.
+Este repositorio es el **frontend** (Next.js App Router). Supabase se usa solo como base de datos (PostgreSQL gestionado) y como Storage; la autenticación es **Better Auth** (cuentas y sesiones en tablas propias de `public`, 2FA obligatorio). No hay un backend separado: las mutaciones se hacen con **Server Actions** de Next.js que usan Prisma directamente contra Supabase Postgres.
 
 ## 2. Stack tecnológico
 
@@ -17,7 +17,8 @@ Este repositorio es el **frontend** (Next.js App Router) — la base de datos vi
 | Lenguaje | TypeScript (strict) | `^5` |
 | Estilos | Tailwind CSS v4 (`@tailwindcss/postcss`) | `^4` |
 | ORM | Prisma | `^6.19.2` |
-| Auth + Storage + DB | Supabase (`@supabase/ssr`, `@supabase/supabase-js`) | ssr `^0.10.0`, js `^2.101.0` |
+| Auth | Better Auth (email + contraseña, código por correo, 2FA TOTP) | `1.7.x` |
+| DB + Storage | Supabase (Postgres vía Prisma; Storage con `@supabase/supabase-js` y la service role, solo en el servidor) | js `^2.101.0` |
 | Fechas | `date-fns` (con locale `es`) | `^3.6.0` |
 | Iconos | Material Symbols Outlined (Google Fonts CDN) | — |
 | Tipografía | Inter (body), Manrope (headlines) — `next/font/google` | — |
@@ -61,28 +62,33 @@ morecedont-emr-frontend/
 ├── scripts/bench/                  # Benchmarks de latencia DB (referencia, no producción ni tests)
 ├── prisma/
 │   ├── schema.prisma               # ÚNICO source-of-truth para tipos del cliente Prisma
-│   └── seed.ts                     # No-op: los usuarios se crean vía Supabase Auth
+│   └── seed.ts                     # No-op: las cuentas se crean con el registro (Better Auth)
 ├── prisma.config.ts                # Apunta a prisma/migrations (carpeta no existe)
+├── scripts/
+│   ├── local-db/                   # Postgres local (npm run db:local) y cuentas *@local.test (db:local:seed)
+│   └── e2e/                        # Pruebas de punta a punta de auth (npm run test:e2e, solo base local)
 ├── public/                         # Assets estáticos (logos, hero-section-dental.jpg)
 ├── types/supabase.d.ts             # Tipo Profile mínimo (legacy; preferir tipos de Prisma)
 ├── src/
+│   ├── proxy.ts                    # Filtro de navegación (Next 16): sesión, status del perfil y 2FA
 │   ├── app/
 │   │   ├── layout.tsx              # Root layout: fuentes Inter + Manrope, Material Symbols
 │   │   ├── page.tsx                # Landing pública en `/`
 │   │   ├── globals.css             # Design system (Tailwind v4 + @theme inline)
 │   │   ├── (home)/components/      # Secciones de la landing
 │   │   ├── (auth)/
-│   │   │   ├── login/              # /login
-│   │   │   ├── register/           # /register, /register/pending, /register/rejected
+│   │   │   ├── login/              # /login y /login/verify (código 2FA)
+│   │   │   ├── register/           # /register, /register/verify (código del correo), /register/pending, /register/rejected
+│   │   │   ├── configurar-2fa/     # Configuración obligatoria del 2FA (QR + códigos de respaldo)
 │   │   │   ├── forgot-password/    # Pide el email de recuperación
-│   │   │   ├── reset-password/     # Nueva contraseña (con sesión de recuperación)
-│   │   │   └── auth/confirm/       # Callback del link de recuperación de Supabase
+│   │   │   └── reset-password/     # Nueva contraseña con el token del link
 │   │   ├── (dashboard)/
 │   │   │   ├── layout.tsx          # Carga el perfil y monta DashboardShell; redirige a /login
 │   │   │   ├── components/         # DashboardShell, Sidebar, TopBar
 │   │   │   ├── dashboard/          # /dashboard: stats + recientes + timeline (loading.tsx)
 │   │   │   ├── agenda/             # /agenda: citas + sincronización con Google Calendar
-│   │   │   ├── solicitudes/        # /solicitudes: aprobar/rechazar doctores (solo admin)
+│   │   │   ├── solicitudes/        # /solicitudes: aprobar/rechazar doctores y reiniciar el 2FA de una cuenta (solo admin)
+│   │   │   ├── perfil/             # /perfil: datos, contraseña y 2FA de la cuenta
 │   │   │   ├── patients/
 │   │   │   │   ├── page.tsx        # Listado paginado con filtros y búsqueda (loading.tsx)
 │   │   │   │   ├── components/     # PatientsTable, PatientsFilters, BottomStatsCards, TransferPatientModal, Pagination
@@ -102,27 +108,30 @@ morecedont-emr-frontend/
 │   ├── components/shared/          # Componentes compartidos entre rutas (ver §6)
 │   └── lib/
 │       ├── prisma.ts               # Singleton de PrismaClient
+│       ├── auth.ts                 # Configuración de Better Auth (plugins emailOTP, twoFactor, nextCookies)
 │       ├── session.ts              # getSession(), getProfile() y requireActiveProfile() (perfil cacheado 5 min, ver §5)
-│       ├── storage.ts              # Wrappers server-only de Supabase Storage (signed URLs, delete)
+│       ├── rate-limit.ts           # Límite de intentos de las actions de auth (tabla rate_limit)
+│       ├── audit.ts                # Registro de acciones de admin y eventos de seguridad (tabla audit_log)
+│       ├── storage.ts              # Supabase Storage server-only con la service role (URLs firmadas, subida, borrado)
 │       ├── storage-utils.ts        # Utils puras (path, categoría MIME, formato bytes)
 │       ├── resend.ts               # sendWelcomeEmail (Resend)
-│       ├── supabase/               # client.ts / server.ts / middleware.ts
 │       ├── google/
 │       │   ├── oauth.ts            # Cliente OAuth, scopes, signState/verifyState
 │       │   ├── crypto.ts           # encryptToken/decryptToken con AUTH_SECRET
 │       │   └── calendar.ts         # Conexión y CRUD de eventos de Google Calendar
 │       ├── data/                   # Lecturas cacheadas con unstable_cache (dashboard, clínicas)
 │       ├── actions/                # Server Actions (mutaciones)
-│       │   ├── auth.ts             # signIn, signUp, signOut, requestPasswordReset, updatePassword
-│       │   ├── admin.ts            # approveDoctor (+ email de bienvenida), rejectDoctor
+│       │   ├── auth.ts             # signIn, verifyTwoFactorLogin, signUp, verifyEmailCode, signOut, requestPasswordReset, resetPassword
+│       │   ├── two-factor.ts       # Configurar, regenerar códigos y reiniciar el 2FA de la sesión
+│       │   ├── profile.ts          # updateProfile, changePassword
+│       │   ├── admin.ts            # approveDoctor (+ email de bienvenida), rejectDoctor, resetTwoFactor, getPendingRequestsCount
 │       │   ├── appointments.ts     # CRUD de citas, scheduleNewPatient, syncPendingAppointments
 │       │   ├── google.ts           # disconnectGoogle
-│       │   ├── attachments.ts      # save/get/delete archivos
+│       │   ├── attachments.ts      # createAttachmentUpload (URL firmada), save/get/delete archivos
 │       │   ├── clinics.ts          # search/create/associate clínicas
 │       │   ├── patients.ts         # CRUD paciente, transferencia, historia (draft/confirmar), antecedentes, examen, endo, plan…
 │       │   └── payments.ts         # addPayment
 │       └── constants/endodontics.ts # FILE_SIZES (limas), CANAL_CODES, CanalEntry type
-├── middleware.ts                   # Protege todo excepto landing, auth y recuperación de contraseña
 ├── next.config.ts                  # Config vacía (default Next 16)
 ├── vercel.json                     # Región pdx1
 ├── eslint.config.mjs               # Flat config con next/core-web-vitals + next/typescript
@@ -134,15 +143,15 @@ morecedont-emr-frontend/
 ### Route groups
 
 - `(home)` — landing pública en `/` (no es un segment, solo organiza los componentes).
-- `(auth)` — `/login`, `/register`, `/register/pending`, `/register/rejected`, `/forgot-password`, `/reset-password`, `/auth/confirm`.
+- `(auth)` — `/login`, `/login/verify`, `/register`, `/register/verify`, `/register/pending`, `/register/rejected`, `/configurar-2fa`, `/forgot-password`, `/reset-password`.
 - `(dashboard)` — área autenticada (`/dashboard`, `/agenda`, `/patients`, `/solicitudes`…) con `layout.tsx` que requiere perfil.
-- `api/google/*` — únicos route handlers: el flujo OAuth de Google Calendar.
+- `api/google/*` — únicos route handlers: el flujo OAuth de Google Calendar. Better Auth no tiene handler HTTP (`/api/auth` no existe).
 
 ## 4. Base de datos
 
 ### Convenciones generales
 
-- **PostgreSQL en Supabase**, dos schemas: `auth` (gestionado por Supabase) y `public` (modelo de negocio).
+- **PostgreSQL en Supabase**, dos schemas: `auth` (de Supabase Auth, ya sin uso: las cuentas están en `public`) y `public` (cuentas de Better Auth y modelo de negocio).
 - **PKs UUID** (`@db.Uuid` con `gen_random_uuid()`) en todas las tablas de negocio.
 - **Timestamps:** `created_at` / `updated_at` siempre `Timestamptz(6)` con default `now()`.
 - **Naming snake_case** para columnas y tablas (mapeado tal cual desde el modelo Prisma → DB).
@@ -154,7 +163,11 @@ morecedont-emr-frontend/
 
 | Tabla | Rol |
 |---|---|
-| `profiles` | Extiende `auth.users` 1:1. Campos: `full_name`, `email`, `phone`, `role` (`doctor`/`admin`), `status` (`pending`/`active`/`rejected`, String con default `'pending'`), `license_number`, `specialty`, `rejection_reason`. |
+| `user`, `session`, `account`, `verification` | Tablas de Better Auth. `user.id` = `profiles.id` (UUID). `account.password` guarda el hash bcrypt. `user.two_factor_enabled` marca el 2FA activo. |
+| `two_factor` | Secreto TOTP y códigos de respaldo **cifrados con `BETTER_AUTH_SECRET`**, más el contador de fallos y el bloqueo. |
+| `rate_limit` | Límite de intentos de las actions de auth (clave con hash, contador y vencimiento). |
+| `audit_log` | Acciones de admin y eventos de seguridad (`actor_id`, `action`, `target_id`, `metadata`, `ip`). Sin FK, sin datos clínicos. |
+| `profiles` | Extiende `user` 1:1. Campos: `full_name`, `email`, `phone`, `role` (`doctor`/`admin`), `status` (`pending`/`active`/`rejected`, String con default `'pending'`), `license_number`, `specialty`, `rejection_reason`. |
 | `clinics` | Clínicas creadas por doctores (`created_by` → `profiles.id`). |
 | `doctor_clinics` | M:N doctor↔clínica (PK compuesta). |
 | `patients` | Paciente. `created_by` = quien lo creó; **`current_doctor_id` = doctor dueño actual: es el control de acceso al paciente.** `status` (`patient_status`), `approximate_age`, `referred_by`, `occupation`. |
@@ -197,65 +210,81 @@ morecedont-emr-frontend/
 
 ### Quirks Prisma ↔ Supabase
 
-- `schema.prisma` declara `schemas = ["auth", "public"]` y modela todo el namespace `auth` (users, sessions, MFA, oauth, etc.). **No tocar las tablas de `auth`** — las administra Supabase Auth.
+- `schema.prisma` declara `schemas = ["auth", "public"]` y modela todo el namespace `auth` (users, sessions, MFA, oauth, etc.). **No tocar las tablas de `auth`**: son de Supabase Auth, que ya no se usa.
 - `DATABASE_URL` usa el pooler (`pgbouncer=true`, puerto 6543) y `DIRECT_URL` el puerto 5432 (necesario para introspección/migraciones).
 - Varias tablas tienen RLS activo en producción. Si una query Prisma server-side falla con "permission denied", probablemente sea RLS — usar el `service_role` o ajustar la policy, no deshabilitar RLS.
 
 ## 5. Autenticación
 
-Stack: **Supabase Auth** (cookies via `@supabase/ssr`) + tabla `profiles` con flag `status`.
+Stack: **Better Auth** (`src/lib/auth.ts`) con email y contraseña, código de 6 dígitos por correo para confirmar la cuenta y **2FA obligatorio** (app de autenticación + 10 códigos de respaldo). Más la tabla `profiles` con `status`.
 
-### Clientes Supabase (3 variantes)
+- **Solo desde el servidor.** No hay handler `/api/auth`: Server Actions, páginas y el proxy llaman a `auth.api.*`. Un hook `before` rechaza cualquier llamada HTTP por si algún día se monta el handler. `nextCookies()` (último plugin) escribe las cookies desde las actions.
+- **Contraseñas con bcrypt** (las cuentas migradas desde Supabase Auth entran con la suya). Entre 8 y 72 caracteres.
+- **Límite de intentos propio** (`src/lib/rate-limit.ts`): el limitador de Better Auth solo corre en su handler HTTP, que no existe. Ver "Límite de intentos" abajo.
 
-| Archivo | Cuándo usar |
-|---|---|
-| `src/lib/supabase/client.ts` → `createClient()` | Client Components (browser). Usa `createBrowserClient`. |
-| `src/lib/supabase/server.ts` → `createClient()` (async) | Server Components y Server Actions. Lee/escribe cookies vía `next/headers`. |
-| `src/lib/supabase/middleware.ts` → `createMiddlewareClient(req)` | Sólo desde el `middleware.ts` raíz. |
+### Registro
 
-Todos consumen `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+1. `RegisterForm` → `signUp({ fullName, email, phone, password, licenseNumber, specialty })` (`src/lib/actions/auth.ts`).
+2. `auth.api.signUpEmail` crea `user` + `account`, y se crea `profiles` con `status: "pending"`, `role: "doctor"`. Responde igual si el correo ya existe (al dueño le llega un aviso).
+3. Llega un código de 6 dígitos (plugin `emailOTP`, 10 min, 3 intentos) que se escribe en `/register/verify` (`verifyEmailCode`). Confirmado, entra a `/register/pending`.
 
-### Flujo de registro de doctor
+Estados del perfil:
+- `pending` → el proxy fuerza `/register/pending`.
+- `rejected` → el proxy fuerza `/register/rejected` (con `rejection_reason` opcional).
+- `active` → si no tiene 2FA, solo `/configurar-2fa`; con 2FA, acceso normal.
 
-1. `RegisterForm` (client) → server action `signUp({ fullName, email, phone, password, licenseNumber, specialty })` (`src/lib/actions/auth.ts`).
-2. `supabase.auth.signUp({ email, password })` crea el `auth.users` row.
-3. Inmediatamente se crea `profiles` vía Prisma con `status: "pending"` y `role: "doctor"`.
-4. `redirect("/register/pending")`.
+> El paso pending → active/rejected lo hace un **admin desde `/solicitudes`** (`approveDoctor` / `rejectDoctor` en `src/lib/actions/admin.ts`, ambos verifican `profile.role === "admin"`). Al aprobar se manda el email de bienvenida con Resend (`sendWelcomeEmail`, remitente `noreply@morecedont.online`); si el email falla, la aprobación no se revierte. Rechazar no manda email. El sidebar muestra cuántas solicitudes esperan (`getPendingRequestsCount`).
 
-Estados posibles del perfil:
-- `pending` → middleware fuerza la URL a `/register/pending`.
-- `rejected` → middleware fuerza `/register/rejected` (con `rejection_reason` opcional).
-- `active` (cualquier otro valor) → acceso normal al dashboard.
+### Login y 2FA
 
-> El paso pending → active/rejected lo hace un **admin desde `/solicitudes`** (`approveDoctor` / `rejectDoctor` en `src/lib/actions/admin.ts`, ambos verifican `profile.role === "admin"`). Al aprobar se manda el email de bienvenida con Resend (`sendWelcomeEmail`, remitente `noreply@morecedont.online`); si el email falla, la aprobación no se revierte. Rechazar no manda email.
+- `signIn(email, password)`: con 2FA activo no crea sesión; deja una cookie de desafío (10 min) y lleva a `/login/verify`. Un dispositivo de confianza entra directo.
+- `verifyTwoFactorLogin({ code, method: "totp" | "backup", trustDevice })`: 5 intentos por desafío; 10 fallos seguidos bloquean la cuenta 15 min. "Confiar en este dispositivo" dura 30 días. Cada código de respaldo sirve una vez.
+- `/configurar-2fa` (`src/lib/actions/two-factor.ts`): contraseña → QR → primer código → códigos de respaldo. Es obligatorio para toda cuenta activa.
+- En `/perfil`: generar códigos de respaldo nuevos o cambiar de app/teléfono (borra la configuración y vuelve a `/configurar-2fa`). Ambas piden la contraseña.
+- Si alguien pierde el teléfono y los códigos: un admin usa "Reiniciar 2FA" en `/solicitudes` (`resetTwoFactor`, pide la contraseña del admin). Borra el secreto, los dispositivos de confianza y las sesiones de esa cuenta, y le manda un correo.
+- Cada cambio del 2FA manda un correo al dueño y queda en `audit_log`.
+- `signOut()` → `redirect("/")`.
 
 ### Recuperación de contraseña
 
-`/forgot-password` → `requestPasswordReset` → `supabase.auth.resetPasswordForEmail` con `redirectTo` `${NEXT_PUBLIC_SITE_URL}/auth/confirm` → `/reset-password` → `updatePassword`. Las tres rutas son públicas en el middleware.
+`/forgot-password` → `requestPasswordReset` (respuesta neutra siempre) → correo con link a `/reset-password?token=…` (1 h, un solo uso) → `resetPassword`. El token se gasta con un POST, no al abrir el link. Al cambiarla se cierran todas las sesiones. Las rutas son públicas en el proxy.
 
-### Login / Logout
+### Límite de intentos (`src/lib/rate-limit.ts` + `enforceRateLimit` en `src/lib/audit.ts`)
 
-- `signIn(email, password)` → `signInWithPassword` → `redirect("/dashboard")`.
-- `signOut()` → `redirect("/login")`.
+Tabla `rate_limit`, contador atómico por clave (la clave guarda un hash, no el correo ni la IP). Pasado el límite la action responde "Demasiados intentos. Espera N minutos…" y la primera vez queda en `audit_log`.
 
-### Protección de rutas (`middleware.ts` raíz)
+| Acción | Límite |
+|---|---|
+| Login | 8 por correo y 30 por IP cada 15 min (un login correcto reinicia el del correo) |
+| Código 2FA del login | 20 por IP cada 15 min (más los límites propios de Better Auth) |
+| Registro | 5 por IP por hora |
+| Código del correo | 10 por correo y 20 por IP cada 15 min; reenviar: 5 por correo y 10 por IP por hora, y uno por minuto |
+| Recuperación | 3 por correo y 10 por IP por hora (pasado el límite no sale el correo, pero la respuesta es igual) |
+| Nueva contraseña con token | 10 por IP cada 15 min |
+| Acciones que piden la contraseña (cambiarla, 2FA, reinicio del admin) | 5 por cuenta cada 15 min, compartido |
+| Confirmar el primer código del 2FA | 10 por cuenta cada 15 min |
 
-`matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"]` — el middleware corre sobre todas las páginas.
+### Protección de rutas (`src/proxy.ts`)
 
-Lógica:
-0. Identifica al usuario con `supabase.auth.getClaims()` (valida el JWT localmente, sin round-trip) y lee `profiles.status` con el cliente de Supabase. Sin fila de perfil → se trata como `pending`.
-1. Sin sesión → permite `/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth/confirm`. Cualquier otra ruta redirige a `/login` (incluidas `/register/pending` y `/register/rejected`, que requieren sesión).
-2. Con sesión y `status=pending` → fuerza `/register/pending`.
-3. Con sesión y `status=rejected` → fuerza `/register/rejected`.
-4. Con sesión y status activo → si está en `/login` o `/register`, redirige a `/dashboard`.
+`matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"]`. Corre en Node: lee la sesión con `auth.api.getSession` (solo si hay cookie) y `profiles.status` con Prisma.
 
-Adicionalmente, el layout `(dashboard)/layout.tsx` revalida con `requireActiveProfile()` y redirige a `/login` si no hay perfil. Las páginas server-side individuales hacen su propia verificación de **acceso al recurso** (p. ej. `patients.current_doctor_id === profile.id` antes de servir un paciente; ver §7).
+1. Sin sesión → permite `/`, `/login`, `/login/verify`, `/register`, `/register/verify`, `/forgot-password`, `/reset-password`. El resto redirige a `/login`.
+2. `status=pending` → `/register/pending`. `status=rejected` → `/register/rejected`. Sin fila de perfil cuenta como `pending`.
+3. Activa sin 2FA → solo `/configurar-2fa` (y la landing).
+4. Activa con 2FA → las páginas de login, registro y estado redirigen a `/dashboard`.
+
+Es un filtro de navegación. La autorización real la hacen `requireActiveProfile()` en el layout `(dashboard)/layout.tsx`, en cada página y en cada Server Action, más la verificación de **acceso al recurso** (p. ej. `patients.current_doctor_id === profile.id`; ver §7).
 
 ### Helpers de sesión (`src/lib/session.ts`)
 
-- `getSession()` → devuelve la session de Supabase.
-- `getProfile()` → devuelve el `profiles` row (vía Prisma) con cualquier `status`, o `null`. Solo para `/register/pending`. Valida el usuario con `getUser()` por request y **cachea el perfil 5 min** con `unstable_cache` (tag `profile-<id>`). Cualquier cambio de `status`, `role` o datos del perfil tiene que llamar `revalidateTag(`profile-<id>`, "max")`, o el cambio tarda hasta 5 min en verse.
-- `requireActiveProfile()` → el perfil solo si `status === "active"`; si no, `null`. **Es el helper canónico** para Server Actions, páginas del dashboard y route handlers: una cuenta `pending` o `rejected` no puede llamar actions aunque haga el POST directo. Usar `getProfile()` en su lugar es un bug.
+- `getSession()` → la sesión de Better Auth (validada contra la tabla `session`), deduplicada con React `cache()`.
+- `getProfile()` → el `profiles` row con cualquier `status`, o `null`. Solo para `/register/pending` y similares. **Cachea el perfil 5 min** con `unstable_cache` (tag `profile-<id>`). Cualquier cambio de `status`, `role` o datos del perfil tiene que llamar `revalidateTag(`profile-<id>`, "max")`, o el cambio tarda hasta 5 min en verse.
+- `requireActiveProfile()` → el perfil solo si `status === "active"` **y** la cuenta tiene el 2FA activo; si no, `null`. **Es el helper canónico** para Server Actions, páginas del dashboard y route handlers. Usar `getProfile()` en su lugar es un bug.
+- `requireActiveProfileForTwoFactorSetup()` → cuenta activa con o sin 2FA. **Solo** para las actions que configuran el 2FA.
+
+### Registro de auditoría (`src/lib/audit.ts`)
+
+`audit({ action, actorId, targetId, metadata })` escribe en `audit_log` con la IP. Hoy registra: aprobar y rechazar doctores, reinicio de 2FA por un admin, 2FA activado, códigos nuevos, reinicio propio, cambio y reset de contraseña, bloqueo del 2FA y límite superado. Nunca guardar datos clínicos, contraseñas, códigos ni tokens en `metadata`. Si falla, no corta la acción.
 
 ## 6. Componentes clave
 
@@ -263,7 +292,7 @@ Adicionalmente, el layout `(dashboard)/layout.tsx` revalida con `requireActivePr
 
 | Componente | Props relevantes | Propósito |
 |---|---|---|
-| `FileUploader` | `medicalHistoryId`, `patientId`, `doctorId`, `onUploadComplete(att)` | Drop-zone + `<input type=file multiple>`. Sube directo al bucket `clinical-records` desde el browser, luego llama a `saveAttachment` server action. Valida MIME (jpeg/png/webp/pdf/dicom/.dcm) y tamaño máx **150 MB**. |
+| `FileUploader` | `medicalHistoryId`, `patientId`, `onUploadComplete(att)` | Drop-zone + `<input type=file multiple>`. Pide una URL firmada (`createAttachmentUpload`), sube el archivo a esa URL desde el navegador y lo registra con `saveAttachment`. Valida MIME (jpeg/png/webp/pdf/dicom/.dcm) y tamaño máx **150 MB** (también en el servidor). |
 | `AttachmentViewer` | `attachments: AttachmentRecord[]`, `patientId`, `canDelete`, `onDelete(id)` | Grid responsivo de tarjetas (imagen/PDF/DICOM/otro). Click en "Ver" abre `FilePreviewModal`. "Bajar" descarga via signed URL. "Eliminar" pide confirmación. |
 | `FilePreviewModal` | `isOpen`, `file`, `allFiles`, `onClose`, `onNavigate` | Modal full-screen con navegación prev/next entre archivos previewables. |
 | `PatientFilesGallery` (en `patients/[id]/files/`) | `patient`, `attachments: PatientAttachmentRecord[]`, `patientId` | Galería de **todos** los archivos del paciente, agrupados por historia, con filtros (Todos / Imágenes / PDFs / DICOM). |
@@ -364,13 +393,14 @@ El hook `.claude/hooks/responsive-check.sh` (PostToolUse) valida y **bloquea** l
 
 ## 8. Storage (Supabase Storage)
 
-- **Bucket único:** `clinical-records` (constante `BUCKET` en `src/lib/storage.ts`, también `STORAGE_BUCKET` en `storage-utils.ts`).
-- **Path convention:** `{doctorId}/{patientId}/{historyId}/{timestamp}_{nombre_sanitizado}`. Construido por `buildStoragePath()` (sanitiza a `[a-zA-Z0-9._-]`, lowercase).
-- **Upload:** desde el client, usando `createClient()` (browser) y `supabase.storage.from("clinical-records").upload(path, file, { upsert: false })`. Luego una server action `saveAttachment` registra el row en `attachments` con `file_url = path` (NO la URL pública).
-- **Lectura:** server-only via `getSignedUrl(path)` o `getSignedUrls(paths[])` en `src/lib/storage.ts`. Las signed URLs expiran en **3600 s (1 hora)**.
-- **Borrado:** `deleteStorageFile(path)` + `prisma.attachments.delete()`. Solo el doctor que subió el archivo puede eliminarlo (validación en `deleteAttachment`).
-- **Tipos permitidos:** `image/jpeg`, `image/png`, `image/webp`, `application/pdf`, `application/dicom`, `.dcm` (extensión).
-- **Tamaño máx:** 150 MB por archivo (validado client-side en `FileUploader`).
+- **Bucket único:** `clinical-records`, privado (constante `BUCKET` en `src/lib/storage.ts`, también `STORAGE_BUCKET` en `storage-utils.ts`).
+- **Acceso solo desde el servidor con la service role** (`SUPABASE_SERVICE_ROLE_KEY`, en `src/lib/storage.ts`, que es `server-only`). Con Better Auth no hay sesión de Supabase: las políticas de `storage.objects` con `auth.uid()` ya no aplican, y el control de acceso está en cada Server Action.
+- **Path convention:** `{doctorId}/{patientId}/{historyId}/{timestamp}_{nombre_sanitizado}`. La arma el servidor con `buildStoragePath()` (sanitiza a `[a-zA-Z0-9._-]`, lowercase), siempre con el doctor de la sesión.
+- **Subida en dos pasos:** `createAttachmentUpload` valida que la historia sea de un paciente del doctor (`current_doctor_id`), el tipo y el tamaño, arma la ruta y devuelve una URL firmada de subida (2 h, sin pisar archivos). El navegador sube a esa URL sin claves de Supabase. Después `saveAttachment` comprueba que la ruta sea de su carpeta y que el archivo esté en el bucket, y registra el row en `attachments` con `file_url = path` (NO la URL pública).
+- **Lectura:** server-only via `getSignedUrl(path)` o `getSignedUrls(paths[])`. Las signed URLs expiran en **3600 s (1 hora)**.
+- **Borrado:** `deleteStorageFile(path)` + `prisma.attachments.delete()`. Solo el doctor actual del paciente (validación en `deleteAttachment`).
+- **Tipos permitidos:** `image/jpeg`, `image/png`, `image/webp`, `application/pdf`, `application/dicom`, `application/octet-stream`, `.dcm` (extensión). Lista en `ALLOWED_UPLOAD_TYPES` (`storage-utils.ts`).
+- **Tamaño máx:** 150 MB por archivo (`MAX_UPLOAD_BYTES`; el bucket tiene el mismo límite).
 
 ## 9. Comandos de desarrollo
 
@@ -381,7 +411,15 @@ npm run start    # next start (producción)
 npm run lint     # eslint
 ```
 
-No hay scripts de seed, test ni typecheck dedicado. `tsc --noEmit` puede ejecutarse manualmente.
+Base local y pruebas:
+
+```bash
+npm run db:local       # Postgres local en el puerto 54329 con doc/schema.sql
+npm run db:local:seed  # cuentas *@local.test (admin, doctores activos, pendiente, rechazado)
+npm run test:e2e       # pruebas de auth contra next dev y la base local (ver scripts/e2e/README.md)
+```
+
+No hay typecheck dedicado: `npx tsc --noEmit` a mano.
 
 ### Variables de entorno requeridas
 
@@ -389,12 +427,15 @@ Solo nombres; los valores viven en `.env` (local) y en Vercel. Detalle por entor
 
 - `DATABASE_URL` — conexión pooled (pgbouncer, puerto 6543) a Supabase.
 - `DIRECT_URL` — conexión directa (puerto 5432).
-- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` — públicas por diseño (por eso RLS).
+- `BETTER_AUTH_SECRET` — firma las sesiones y **cifra el 2FA** (`two_factor`). Cambiarlo cierra todas las sesiones y obliga a todas las cuentas a configurar el 2FA de nuevo.
+- `BETTER_AUTH_URL` — URL base de la app para Better Auth.
+- `NEXT_PUBLIC_SUPABASE_URL` — URL del proyecto de Supabase (la usa Storage desde el servidor).
+- `SUPABASE_SERVICE_ROLE_KEY` — Storage desde el servidor (`src/lib/storage.ts`). Nunca en el cliente ni con prefijo `NEXT_PUBLIC_`.
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — ya no se usa en el código (era de Supabase Auth).
 - `NEXT_PUBLIC_SITE_URL` — origen para links de emails y redirects (aprobación, recuperación de contraseña).
 - `AUTH_SECRET` — **no es legacy**: cifra los tokens de Google (`lib/google/crypto.ts`) y firma el `state` de OAuth. Cambiarlo en un entorno invalida todos los calendarios conectados.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` — OAuth de Google Calendar.
 - `RESEND_API_KEY` — envío de emails.
-- `SUPABASE_SERVICE_ROLE_KEY` — presente pero **no usada** en el código.
 - `AUTH_URL` — residual de NextAuth, no se usa.
 
 Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). Entornos: producción `main` → `morecedont.vercel.app`; staging `develop` → `morecedont-staging.vercel.app` (pendiente de crear).
@@ -402,9 +443,9 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 ## 10. Reglas críticas — lo que NUNCA hay que hacer
 
 1. **Nunca correr `prisma migrate ...` ni `prisma db push`** automáticamente. El DDL se aplica manualmente en Supabase desde `doc/schema.sql`. Cualquier cambio de schema requiere edición de `schema.prisma` + SQL escrito + confirmación del usuario.
-2. **Nunca reintroducir NextAuth.** El proyecto migró a Supabase Auth. `AUTH_URL` es residual, pero **`AUTH_SECRET` no**: ver regla 14.
-3. **Nunca tocar tablas del schema `auth`** desde Prisma (users, sessions, mfa_*, oauth_*…). Las administra Supabase.
-4. **Nunca deshabilitar RLS** para resolver un "permission denied". Las tablas de `public` tienen RLS activo en producción. Si necesitás bypass server-side, usar el cliente `service_role` (no implementado aún) o ajustar la policy.
+2. **Nunca reintroducir NextAuth ni Supabase Auth.** La autenticación es Better Auth (`src/lib/auth.ts`). `AUTH_URL` es residual, pero **`AUTH_SECRET` no**: ver regla 14.
+3. **Nunca tocar tablas del schema `auth`** desde Prisma (users, sessions, mfa_*, oauth_*…). Son de Supabase Auth, que ya no se usa; las cuentas están en `public.user`.
+4. **Nunca deshabilitar RLS** para resolver un "permission denied". Las tablas de `public` tienen RLS activo en producción. Prisma entra con el rol de la conexión; Storage, con la service role solo en `src/lib/storage.ts`.
 5. **Nunca subir archivos con URLs públicas.** El bucket `clinical-records` es privado — siempre signed URLs (1 h).
 6. **Nunca guardar URLs absolutas en `attachments.file_url`** — siempre el path relativo del bucket.
 7. **Nunca crear `app/api/*` route handlers para mutaciones.** Usar Server Actions en `src/lib/actions/`. Las únicas rutas API son las de OAuth de Google (`src/app/api/google/*`).
@@ -419,13 +460,17 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 13. **Nunca pasar Decimals de Prisma directo a Client Components** — convertir a `number` o `string` antes (no son JSON-serializables).
 14. **Nunca cambiar `AUTH_SECRET` de un entorno con calendarios conectados** ni guardar tokens de Google sin cifrar: los tokens existentes quedarían ilegibles y cada doctor tendría que reconectar.
 15. **Nunca cambiar `status`, `role` ni datos de un perfil sin `revalidateTag(`profile-<id>`, "max")`.** `getProfile()` cachea 5 min y el middleware/layout seguirían viendo el valor viejo.
+16. **Nunca cambiar `BETTER_AUTH_SECRET`** de un entorno con cuentas: cierra todas las sesiones y deja ilegible el 2FA de todas (cada cuenta tendría que configurarlo de nuevo con ayuda de un admin).
+17. **Nunca saltarse el 2FA ni el límite de intentos.** Las actions usan `requireActiveProfile()` (exige 2FA) y `enforceRateLimit()` en todo lo que reciba una contraseña o un código. Una action nueva de ese tipo lleva su límite.
+18. **Nunca montar el handler HTTP de Better Auth** (`/api/auth/[...all]`) sin revisar el hook `before` de `src/lib/auth.ts` ni el límite de intentos: hoy todo pasa por Server Actions.
+19. **Nunca usar la service role fuera de `src/lib/storage.ts`** ni mandarla al navegador. El navegador sube solo con URLs firmadas por el servidor.
 
 ## 11. Estado actual del proyecto
 
 ### Implementado
 
 - Landing pública (`/`) con todas las secciones (Hero, Problem, WhatIs, Benefits, HowItWorks, ForWhom, FAQ, CTA, Footer).
-- Auth completo: registro de doctor con `pending` status, login, logout, middleware de protección, páginas pending/rejected.
+- Auth con Better Auth: registro con código por correo y `pending` status, login, logout, proxy de protección, páginas pending/rejected, 2FA obligatorio (app + códigos de respaldo, dispositivo de confianza 30 días), reinicio del 2FA por un admin, límite de intentos y registro de auditoría.
 - Dashboard home con stats (`totalPatients`, `recentConsultations`), tabla de pacientes recientes y timeline clínico.
 - Listado de pacientes con búsqueda, filtros (clínica, estado), paginación; tarjetas de stats al pie; transferencia de paciente a otro doctor (`TransferPatientModal`).
 - Wizard de alta de paciente en 6 pasos (Personal → Emergency → MedicalBackground → DentalExam → Endodontics → TreatmentPlan).
@@ -440,7 +485,8 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 - Historias clínicas en borrador (`draft`) con confirmación explícita.
 - Agenda de citas con alta rápida de paciente nuevo y sincronización con Google Calendar (OAuth, tokens cifrados, log de sync, indicador de conexión rota).
 - Recuperación de contraseña por email.
-- Aprobación/rechazo de doctores en `/solicitudes` (admin) con email de bienvenida al aprobar.
+- Aprobación/rechazo de doctores en `/solicitudes` (admin) con email de bienvenida al aprobar, y contador de solicitudes en el sidebar.
+- Mi perfil (`/perfil`): datos, teléfono con código de país, contraseña y 2FA.
 - Caché de perfil y métricas con `unstable_cache` + tags.
 
 ### Pendiente / stub
@@ -449,7 +495,9 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 - `/settings` — solo placeholder.
 - No hay email al rechazar un doctor (sí al aprobar).
 - Staging (`develop` → `morecedont-staging.vercel.app`) y su proyecto de Supabase: pendientes, ver `doc/deploy-handoff.md`.
-- No hay tests ni typecheck en CI.
+- Migrar las cuentas existentes de Supabase Auth (`auth.users`) a las tablas de Better Auth y aplicar el DDL nuevo (`user`, `session`, `account`, `verification`, `two_factor`, `rate_limit`, `audit_log`) en la base de cada entorno.
+- Probar la subida y descarga de archivos contra un proyecto de Supabase real (en local no hay Storage).
+- No hay tests ni typecheck en CI (las pruebas de `scripts/e2e` se corren a mano contra la base local).
 - `prisma/schema.prisma` no tiene el valor `sweet` de `pain_relief` (ver §4).
 
 See DESIGN.md for the full visual design system and component rules.
