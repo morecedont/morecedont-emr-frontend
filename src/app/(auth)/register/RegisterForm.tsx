@@ -2,17 +2,9 @@
 
 import { useTransition, useState } from "react"
 import { signUp, type SignUpData } from "@/lib/actions/auth"
+import { SPECIALTIES, isValidEmail, normalizePhone } from "@/lib/validation"
 
 type FormErrors = Partial<Record<keyof SignUpData | "confirmPassword" | "_server", string>>
-
-const SPECIALTIES = [
-  "Odontología General",
-  "Endodoncia",
-  "Ortodoncia",
-  "Periodoncia",
-  "Cirugía Maxilofacial",
-  "Odontopediatría",
-]
 
 const inputClass =
   "w-full bg-surface-container-lowest border border-outline-variant/30 rounded-lg px-4 py-3 text-base text-on-surface placeholder:text-outline/50 outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:opacity-60"
@@ -20,6 +12,16 @@ const inputClass =
 const labelClass = "block text-sm font-semibold text-on-surface mb-1.5"
 
 const errorClass = "text-xs text-error mt-1.5 flex items-center gap-1"
+
+// Todos los campos son obligatorios: el asterisco lo indica a la vista y
+// aria-required a los lectores de pantalla.
+function Required() {
+  return (
+    <span aria-hidden="true" className="text-error ml-0.5">
+      *
+    </span>
+  )
+}
 
 function FieldError({ msg }: { msg?: string }) {
   if (!msg) return null
@@ -41,14 +43,20 @@ export default function RegisterForm() {
     if (!fields.fullName.trim()) e.fullName = "El nombre completo es requerido."
     if (!fields.email.trim()) {
       e.email = "El correo es requerido."
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)) {
+    } else if (!isValidEmail(fields.email)) {
       e.email = "Ingresa un correo válido."
     }
-    if (!fields.phone.trim()) e.phone = "El teléfono es requerido."
+    if (!fields.phone.trim()) {
+      e.phone = "El teléfono es requerido."
+    } else if (!normalizePhone(fields.phone)) {
+      e.phone = "Incluye el código de país, por ejemplo +58 412 123 4567."
+    }
     if (!fields.password) {
       e.password = "La contraseña es requerida."
     } else if (fields.password.length < 8) {
       e.password = "Mínimo 8 caracteres."
+    } else if (fields.password.length > 72) {
+      e.password = "Máximo 72 caracteres."
     }
     if (!fields.confirmPassword) {
       e.confirmPassword = "Confirma tu contraseña."
@@ -109,11 +117,16 @@ export default function RegisterForm() {
         </div>
       )}
 
+      <p className="text-xs text-on-surface-variant">
+        Todos los campos son obligatorios.
+      </p>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Nombre completo — full width */}
         <div className="md:col-span-2">
           <label htmlFor="fullName" className={labelClass}>
             Nombre completo
+            <Required />
           </label>
           <input
             id="fullName"
@@ -122,6 +135,8 @@ export default function RegisterForm() {
             autoComplete="name"
             placeholder="Dr. Juan Pérez"
             aria-label="Nombre completo"
+            required
+            aria-required="true"
             disabled={isPending}
             className={inputClass}
           />
@@ -132,6 +147,7 @@ export default function RegisterForm() {
         <div>
           <label htmlFor="email" className={labelClass}>
             Correo electrónico
+            <Required />
           </label>
           <input
             id="email"
@@ -140,6 +156,8 @@ export default function RegisterForm() {
             autoComplete="email"
             placeholder="email@ejemplo.com"
             aria-label="Correo electrónico"
+            required
+            aria-required="true"
             disabled={isPending}
             className={inputClass}
           />
@@ -150,6 +168,7 @@ export default function RegisterForm() {
         <div>
           <label htmlFor="phone" className={labelClass}>
             Teléfono
+            <Required />
           </label>
           <input
             id="phone"
@@ -158,6 +177,8 @@ export default function RegisterForm() {
             autoComplete="tel"
             placeholder="+58 000 000 0000"
             aria-label="Teléfono"
+            required
+            aria-required="true"
             disabled={isPending}
             className={inputClass}
           />
@@ -168,6 +189,7 @@ export default function RegisterForm() {
         <div>
           <label htmlFor="password" className={labelClass}>
             Contraseña
+            <Required />
           </label>
           <input
             id="password"
@@ -176,6 +198,8 @@ export default function RegisterForm() {
             autoComplete="new-password"
             placeholder="••••••••"
             aria-label="Contraseña"
+            required
+            aria-required="true"
             disabled={isPending}
             className={inputClass}
           />
@@ -186,6 +210,7 @@ export default function RegisterForm() {
         <div>
           <label htmlFor="confirmPassword" className={labelClass}>
             Confirmar contraseña
+            <Required />
           </label>
           <input
             id="confirmPassword"
@@ -194,6 +219,8 @@ export default function RegisterForm() {
             autoComplete="new-password"
             placeholder="••••••••"
             aria-label="Confirmar contraseña"
+            required
+            aria-required="true"
             disabled={isPending}
             className={inputClass}
           />
@@ -204,6 +231,7 @@ export default function RegisterForm() {
         <div>
           <label htmlFor="licenseNumber" className={labelClass}>
             Número de colegiatura / licencia
+            <Required />
           </label>
           <input
             id="licenseNumber"
@@ -211,6 +239,8 @@ export default function RegisterForm() {
             type="text"
             placeholder="ID-12345678"
             aria-label="Número de colegiatura o licencia"
+            required
+            aria-required="true"
             disabled={isPending}
             className={inputClass}
           />
@@ -221,12 +251,15 @@ export default function RegisterForm() {
         <div>
           <label htmlFor="specialty" className={labelClass}>
             Especialidad
+            <Required />
           </label>
           <div className="relative">
             <select
               id="specialty"
               name="specialty"
               aria-label="Especialidad"
+              required
+              aria-required="true"
               disabled={isPending}
               defaultValue=""
               className={`${inputClass} appearance-none pr-10 cursor-pointer`}
@@ -257,8 +290,9 @@ export default function RegisterForm() {
           info
         </span>
         <p className="text-sm text-on-surface-variant leading-relaxed">
-          Tu solicitud será revisada por nuestro equipo. Recibirás un correo
-          electrónico cuando tu cuenta sea activada.
+          Te enviaremos un código a tu correo para confirmarlo. Después, nuestro
+          equipo revisará tu solicitud y te avisará por correo cuando tu cuenta
+          esté activa.
         </p>
       </div>
 

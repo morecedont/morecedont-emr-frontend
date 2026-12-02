@@ -1,30 +1,39 @@
 "use server"
 
+import { promises as dns } from "node:dns"
 import { redirect } from "next/navigation"
 import { headers } from "next/headers"
 import { isAPIError } from "better-auth/api"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { SPECIALTIES, isReservedTestEmail, isValidEmail, normalizePhone } from "@/lib/validation"
 
 function apiErrorCode(err: unknown): string | undefined {
   return isAPIError(err) ? (err.body as { code?: string } | undefined)?.code : undefined
 }
 
+function verifyUrl(email: string): string {
+  return `/register/verify?email=${encodeURIComponent(email)}`
+}
+
 export async function signIn(email: string, password: string) {
+  if (!email?.trim()) return { error: "Ingresa tu correo." }
+  if (!isValidEmail(email)) return { error: "Ingresa un correo válido." }
+  if (!password) return { error: "Ingresa tu contraseña." }
+
+  const normalizedEmail = email.trim().toLowerCase()
   let userId: string
   try {
     // nextCookies() (en lib/auth.ts) escribe la cookie de sesión.
     const result = await auth.api.signInEmail({
-      body: { email: email.trim(), password },
+      body: { email: normalizedEmail, password },
       headers: await headers(),
     })
     userId = result.user.id
   } catch (err) {
     if (apiErrorCode(err) === "EMAIL_NOT_VERIFIED") {
-      // Solo llega acá con la contraseña correcta. Better Auth ya mandó un link nuevo.
-      return {
-        error: "Confirma tu correo para entrar. Te enviamos un enlace nuevo; revisa tu bandeja de entrada.",
-      }
+      // Solo llega acá con la contraseña correcta. Better Auth ya mandó un código nuevo.
+      redirect(verifyUrl(normalizedEmail))
     }
     if (isAPIError(err)) {
       // Mismo mensaje exista o no el email, para no revelar cuentas.
@@ -57,21 +66,52 @@ export type SignUpData = {
 function validateSignUp(data: SignUpData): string | null {
   if (!data.fullName?.trim()) return "El nombre completo es requerido."
   if (!data.email?.trim()) return "El correo es requerido."
+  if (!isValidEmail(data.email)) return "Ingresa un correo válido."
   if (!data.phone?.trim()) return "El teléfono es requerido."
+  if (!normalizePhone(data.phone)) {
+    return "Incluye el código de país en el teléfono, por ejemplo +58 412 123 4567."
+  }
   if (!data.password || data.password.length < 8) return "La contraseña debe tener al menos 8 caracteres."
   if (data.password.length > 72) return "La contraseña puede tener hasta 72 caracteres."
   if (!data.licenseNumber?.trim() || data.licenseNumber.trim().length < 4) {
     return "El número de licencia debe tener al menos 4 caracteres."
   }
-  if (!data.specialty?.trim()) return "Selecciona una especialidad."
+  if (!(SPECIALTIES as readonly string[]).includes(data.specialty)) return "Selecciona una especialidad."
   return null
 }
 
 /**
+ * ¿El dominio del correo puede recibir mails? Busca registros MX (o A, que según
+ * el estándar también sirve). Si el DNS no contesta a tiempo no se bloquea el
+ * registro: el código por email es la prueba de verdad de que el correo existe.
+ */
+async function emailDomainAcceptsMail(email: string): Promise<boolean> {
+  if (process.env.NODE_ENV !== "production" && isReservedTestEmail(email)) return true
+  const domain = email.split("@")[1]
+  const timeout = new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), 3000))
+  const lookup = (async () => {
+    try {
+      const mx = await dns.resolveMx(domain)
+      if (mx.some((r) => r.exchange && r.exchange !== ".")) return true
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (code !== "ENODATA" && code !== "ENOTFOUND") return true
+    }
+    try {
+      return (await dns.resolve4(domain)).length > 0
+    } catch {
+      return false
+    }
+  })()
+  const result = await Promise.race([lookup, timeout])
+  return result === "timeout" ? true : result
+}
+
+/**
  * Registro de doctor: crea la cuenta con Better Auth y el perfil en "pending".
- * La persona confirma el correo con el link que le llega y después un admin
- * aprueba la cuenta en /solicitudes. Es la única vía de alta: el endpoint HTTP
- * de sign-up está bloqueado (lib/auth.ts).
+ * Llega un código de 6 dígitos al correo, que se escribe en /register/verify;
+ * después un admin aprueba la cuenta en /solicitudes. Es la única vía de alta:
+ * Better Auth no tiene handler HTTP (lib/auth.ts).
  *
  * Responde igual exista o no el correo: con requireEmailVerification, Better Auth
  * devuelve un usuario ficticio si ya existe (y le avisa al dueño por mail).
@@ -81,6 +121,10 @@ export async function signUp(data: SignUpData) {
   if (invalid) return { error: invalid }
 
   const email = data.email.trim().toLowerCase()
+  if (!(await emailDomainAcceptsMail(email))) {
+    return { error: "Ese correo no puede recibir mensajes. Revisa que esté bien escrito." }
+  }
+
   let userId: string
   try {
     const result = await auth.api.signUpEmail({
@@ -106,9 +150,9 @@ export async function signUp(data: SignUpData) {
           id: userId,
           full_name: data.fullName.trim(),
           email,
-          phone: data.phone.trim() || null,
+          phone: normalizePhone(data.phone),
           license_number: data.licenseNumber.trim(),
-          specialty: data.specialty.trim(),
+          specialty: data.specialty,
           role: "doctor",
           status: "pending",
         },
@@ -124,26 +168,66 @@ export async function signUp(data: SignUpData) {
     }
   }
 
-  redirect("/register/check-email")
+  redirect(verifyUrl(email))
 }
 
 /**
- * Confirma el correo con el token del link. Inicia sesión (autoSignInAfterVerification)
- * y el proxy manda a la persona a la pantalla que corresponde a su estado.
+ * Confirma el correo con el código de 6 dígitos. Inicia sesión
+ * (autoSignInAfterVerification) y lleva a /register/pending.
  */
-export async function verifyEmail(token: string): Promise<{ error?: string }> {
-  if (!token) return { error: "El enlace no es válido. Inicia sesión y te enviaremos uno nuevo." }
+export async function verifyEmailCode(
+  email: string,
+  code: string
+): Promise<{ error?: string }> {
+  const normalizedEmail = email?.trim().toLowerCase() ?? ""
+  const otp = code?.replace(/\s/g, "") ?? ""
+  if (!isValidEmail(normalizedEmail)) {
+    return { error: "Inicia sesión para recibir un código nuevo." }
+  }
+  if (!/^\d{6}$/.test(otp)) return { error: "El código tiene 6 dígitos." }
+
   try {
-    await auth.api.verifyEmail({ query: { token }, headers: await headers() })
+    await auth.api.verifyEmailOTP({ body: { email: normalizedEmail, otp }, headers: await headers() })
   } catch (err) {
-    const code = apiErrorCode(err)
-    if (code === "TOKEN_EXPIRED") {
-      return { error: "El enlace venció. Inicia sesión y te enviaremos uno nuevo." }
+    const errCode = apiErrorCode(err)
+    if (errCode === "OTP_EXPIRED") return { error: "El código venció. Pide uno nuevo." }
+    if (errCode === "TOO_MANY_ATTEMPTS") return { error: "Demasiados intentos. Pide un código nuevo." }
+    if (!isAPIError(err)) {
+      console.error("verifyEmailCode:", err)
+      return { error: "No se pudo verificar el código. Intenta de nuevo." }
     }
-    if (!isAPIError(err)) console.error("verifyEmail:", err)
-    return { error: "El enlace no es válido. Inicia sesión y te enviaremos uno nuevo." }
+    return { error: "El código no es correcto." }
   }
   redirect("/register/pending")
+}
+
+const RESEND_CODE_WAIT_SECONDS = 60
+
+/**
+ * Manda un código nuevo. Respuesta neutra (no dice si el correo está registrado)
+ * y como mucho uno por minuto por correo.
+ */
+export async function resendVerificationCode(
+  email: string
+): Promise<{ error?: string }> {
+  const normalizedEmail = email?.trim().toLowerCase() ?? ""
+  if (!isValidEmail(normalizedEmail)) return {}
+
+  const last = await prisma.verification.findFirst({
+    where: { identifier: `email-verification-otp-${normalizedEmail}` },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  })
+  if (last && Date.now() - last.createdAt.getTime() < RESEND_CODE_WAIT_SECONDS * 1000) {
+    return { error: "Espera un minuto antes de pedir otro código." }
+  }
+
+  try {
+    await auth.api.sendVerificationOTP({ body: { email: normalizedEmail, type: "email-verification" } })
+  } catch (err) {
+    console.error("resendVerificationCode:", err)
+  }
+  return {}
 }
 
 export async function signOut() {

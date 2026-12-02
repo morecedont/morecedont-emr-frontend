@@ -26,8 +26,7 @@ export async function proxy(request: NextRequest) {
   const isAccountEmailFlow =
     pathname === "/forgot-password" ||
     pathname === "/reset-password" ||
-    pathname === "/verify-email" ||
-    pathname === "/register/check-email"
+    pathname === "/register/verify"
 
   // Unauthenticated: allow only truly public pages
   if (!userId) {

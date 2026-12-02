@@ -1,17 +1,18 @@
 import Link from "next/link"
-import VerifyEmailForm from "./VerifyEmailForm"
+import VerifyCodeForm from "./VerifyCodeForm"
+import { isValidEmail } from "@/lib/validation"
 
 export const metadata = {
   title: "Confirma tu correo — Morecedont",
 }
 
-export default async function VerifyEmailPage({
+export default async function VerifyEmailCodePage({
   searchParams,
 }: {
-  searchParams: Promise<{ token?: string | string[] }>
+  searchParams: Promise<{ email?: string | string[] }>
 }) {
-  const { token } = await searchParams
-  const verifyToken = typeof token === "string" ? token : ""
+  const { email } = await searchParams
+  const address = typeof email === "string" && isValidEmail(email) ? email.trim().toLowerCase() : ""
 
   return (
     <div className="bg-geometric min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
@@ -40,22 +41,29 @@ export default async function VerifyEmailPage({
         </div>
 
         <div className="glass-card border border-outline-variant/20 rounded-xl p-6 sm:p-8 shadow-2xl">
-          <div className="mb-7">
-            <h2 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
-              Confirma tu correo
-            </h2>
-            <p className="text-on-surface-variant text-sm mt-1.5">
-              Con este paso terminas el registro. Después, un administrador revisará tu solicitud.
-            </p>
-          </div>
-
-          {verifyToken ? (
-            <VerifyEmailForm token={verifyToken} />
+          {address ? (
+            <>
+              <div className="flex flex-col items-center text-center gap-3 mb-7">
+                <span className="material-symbols-filled text-primary text-[40px]">
+                  mark_email_unread
+                </span>
+                <h2 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
+                  Confirma tu correo
+                </h2>
+                <p className="text-sm text-on-surface-variant">
+                  Te enviamos un código de 6 dígitos a{" "}
+                  <span className="font-semibold text-on-surface break-all">{address}</span>.
+                  Escríbelo aquí para terminar el registro.
+                </p>
+              </div>
+              <VerifyCodeForm email={address} />
+            </>
           ) : (
-            <div role="alert" className="flex flex-col items-center text-center gap-3 py-4">
+            <div role="alert" className="flex flex-col items-center text-center gap-3">
               <span className="material-symbols-outlined text-error text-[40px]">link_off</span>
               <p className="text-sm text-on-surface-variant">
-                El enlace no es válido. Inicia sesión y te enviaremos uno nuevo.
+                No sabemos a qué correo enviar el código. Inicia sesión con tu correo y
+                contraseña y te enviaremos uno nuevo.
               </p>
               <Link
                 href="/login"

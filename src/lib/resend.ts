@@ -1,6 +1,7 @@
 import { Resend } from "resend"
 import fs from "fs"
 import path from "path"
+import { isReservedTestEmail } from "@/lib/validation"
 
 const FROM = "Morecedont <noreply@morecedont.online>"
 
@@ -15,7 +16,7 @@ function resend(): Resend {
 // En desarrollo, los correos de prueba (dominios reservados como local.test)
 // no se mandan: el link se muestra en la consola del servidor.
 function isLocalTestAddress(to: string): boolean {
-  return process.env.NODE_ENV !== "production" && /\.(test|example|invalid|localhost)$/i.test(to)
+  return process.env.NODE_ENV !== "production" && isReservedTestEmail(to)
 }
 
 function escapeHtml(value: string): string {
@@ -66,6 +67,7 @@ function renderAccountEmail(opts: {
   title: string
   paragraphs: string[]
   cta?: { label: string; url: string }
+  code?: string
   footnote: string
 }): string {
   const p = opts.paragraphs
@@ -75,11 +77,14 @@ function renderAccountEmail(opts: {
     ? `<p style="margin:24px 0;"><a href="${escapeHtml(opts.cta.url)}" style="display:inline-block;background:#224bdd;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 24px;border-radius:8px;">${escapeHtml(opts.cta.label)}</a></p>
        <p style="margin:0 0 16px;font-size:13px;line-height:1.5;color:#747687;">Si el botón no funciona, copia este enlace en el navegador:<br><span style="color:#224bdd;word-break:break-all;">${escapeHtml(opts.cta.url)}</span></p>`
     : ""
+  const code = opts.code
+    ? `<p style="margin:24px 0;font-family:Manrope,Arial,sans-serif;font-size:32px;font-weight:800;letter-spacing:8px;color:#224bdd;">${escapeHtml(opts.code)}</p>`
+    : ""
   return `<!doctype html><html lang="es"><body style="margin:0;padding:24px;background:#eaeef9;font-family:Inter,Arial,sans-serif;">
 <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;">
 <p style="margin:0 0 24px;font-family:Manrope,Arial,sans-serif;font-weight:800;font-size:20px;color:#224bdd;">Morecedont</p>
 <h1 style="margin:0 0 16px;font-family:Manrope,Arial,sans-serif;font-size:22px;color:#171c23;">${escapeHtml(opts.title)}</h1>
-${p}${cta}
+${p}${code}${cta}
 <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#747687;">${escapeHtml(opts.footnote)}</p>
 </div></body></html>`
 }
@@ -93,17 +98,16 @@ async function sendAccountEmail(to: string, subject: string, html: string, link?
   if (error) throw new Error(error.message)
 }
 
-export async function sendVerificationEmail(opts: { to: string; name: string; url: string }) {
+export async function sendVerificationCodeEmail(opts: { to: string; code: string }) {
   const html = renderAccountEmail({
-    title: "Confirma tu correo",
+    title: "Tu código de verificación",
     paragraphs: [
-      `Hola, ${opts.name}.`,
-      "Para terminar tu registro en Morecedont, confirma que este correo es tuyo. Después, un administrador revisará tu solicitud.",
+      "Para terminar tu registro en Morecedont, escribe este código en la pantalla de verificación:",
     ],
-    cta: { label: "Confirmar mi correo", url: opts.url },
-    footnote: "El enlace vence en 24 horas. Si no te registraste en Morecedont, ignora este mensaje.",
+    code: opts.code,
+    footnote: "El código vence en 10 minutos. Si no te registraste en Morecedont, ignora este mensaje.",
   })
-  await sendAccountEmail(opts.to, "Confirma tu correo en Morecedont", html, opts.url)
+  await sendAccountEmail(opts.to, `${opts.code} es tu código de Morecedont`, html, `código ${opts.code}`)
 }
 
 export async function sendPasswordResetEmail(opts: { to: string; name: string; url: string }) {

@@ -3,13 +3,14 @@ import { betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
 import { nextCookies } from "better-auth/next-js"
 import { APIError, createAuthMiddleware } from "better-auth/api"
+import { emailOTP } from "better-auth/plugins"
 import { after } from "next/server"
 import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
 import {
   sendExistingAccountEmail,
   sendPasswordResetEmail,
-  sendVerificationEmail,
+  sendVerificationCodeEmail,
 } from "@/lib/resend"
 
 // Mismo costo que usa Supabase Auth. Las contraseñas se guardan con bcrypt para
@@ -70,15 +71,12 @@ export const auth = betterAuth({
     },
   },
   emailVerification: {
+    // El envío lo hace el plugin emailOTP (overrideDefaultEmailVerification): en
+    // vez de un link, llega un código de 6 dígitos que se escribe en /register/verify.
     sendOnSignUp: true,
-    // Si intenta entrar sin haber confirmado, se le manda un link nuevo.
+    // Si intenta entrar sin haber confirmado, se le manda un código nuevo.
     sendOnSignIn: true,
     autoSignInAfterVerification: true,
-    expiresIn: 60 * 60 * 24,
-    sendVerificationEmail: async ({ user, token }) => {
-      const url = `${siteUrl()}/verify-email?token=${encodeURIComponent(token)}`
-      sendLater("sendVerificationEmail", () => sendVerificationEmail({ to: user.email, name: user.name, url }))
-    },
   },
   advanced: {
     database: {
@@ -87,17 +85,35 @@ export const auth = betterAuth({
     },
   },
   hooks: {
-    // El alta de cuentas solo pasa por la Server Action signUp, que crea el perfil
-    // en "pending" para que lo apruebe un admin. Si algún día se monta el handler
-    // HTTP de Better Auth (/api/auth/*), /sign-up/email no tiene que quedar abierto.
-    // Las llamadas internas (auth.api.*) no traen ctx.request; las HTTP sí.
+    // Better Auth se usa solo desde el servidor (Server Actions, proxy, páginas):
+    // no hay handler /api/auth. Si algún día se monta, ningún endpoint queda abierto
+    // por accidente (alta sin perfil, login por código, etc.): hay que habilitar
+    // a propósito los que se necesiten. Las llamadas internas (auth.api.*) no
+    // traen ctx.request; las HTTP sí.
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === "/sign-up/email" && ctx.request) {
-        throw new APIError("FORBIDDEN", { message: "Sign up is not available" })
+      if (ctx.request) {
+        throw new APIError("FORBIDDEN", { message: "Not available" })
       }
     }),
   },
   // nextCookies tiene que ir último: escribe las cookies de sesión cuando
   // auth.api.* se llama desde una Server Action.
-  plugins: [nextCookies()],
+  plugins: [
+    emailOTP({
+      overrideDefaultEmailVerification: true,
+      otpLength: 6,
+      expiresIn: 10 * 60,
+      // Tres intentos por código; después hay que pedir uno nuevo.
+      allowedAttempts: 3,
+      storeOTP: "hashed",
+      // Solo se usa para confirmar el correo. El login y la recuperación siguen
+      // siendo con contraseña y link (no hay handler HTTP para los otros tipos).
+      disableSignUp: true,
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        if (type !== "email-verification") return
+        sendLater("sendVerificationOTP", () => sendVerificationCodeEmail({ to: email, code: otp }))
+      },
+    }),
+    nextCookies(),
+  ],
 })
