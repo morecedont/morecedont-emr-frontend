@@ -3,16 +3,11 @@
 import { redirect } from "next/navigation"
 import { headers } from "next/headers"
 import { isAPIError } from "better-auth/api"
-import { createClient } from "@/lib/supabase/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
-async function getOrigin(): Promise<string> {
-  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL
-  const h = await headers()
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000"
-  const proto = h.get("x-forwarded-proto") ?? "http"
-  return `${proto}://${host}`
+function apiErrorCode(err: unknown): string | undefined {
+  return isAPIError(err) ? (err.body as { code?: string } | undefined)?.code : undefined
 }
 
 export async function signIn(email: string, password: string) {
@@ -25,6 +20,12 @@ export async function signIn(email: string, password: string) {
     })
     userId = result.user.id
   } catch (err) {
+    if (apiErrorCode(err) === "EMAIL_NOT_VERIFIED") {
+      // Solo llega acá con la contraseña correcta. Better Auth ya mandó un link nuevo.
+      return {
+        error: "Confirma tu correo para entrar. Te enviamos un enlace nuevo; revisa tu bandeja de entrada.",
+      }
+    }
     if (isAPIError(err)) {
       // Mismo mensaje exista o no el email, para no revelar cuentas.
       return { error: "Correo o contraseña incorrectos" }
@@ -68,8 +69,12 @@ function validateSignUp(data: SignUpData): string | null {
 
 /**
  * Registro de doctor: crea la cuenta con Better Auth y el perfil en "pending".
- * La cuenta no entra al dashboard hasta que un admin la aprueba en /solicitudes.
- * Es la única vía de alta: el endpoint HTTP de sign-up está bloqueado (lib/auth.ts).
+ * La persona confirma el correo con el link que le llega y después un admin
+ * aprueba la cuenta en /solicitudes. Es la única vía de alta: el endpoint HTTP
+ * de sign-up está bloqueado (lib/auth.ts).
+ *
+ * Responde igual exista o no el correo: con requireEmailVerification, Better Auth
+ * devuelve un usuario ficticio si ya existe (y le avisa al dueño por mail).
  */
 export async function signUp(data: SignUpData) {
   const invalid = validateSignUp(data)
@@ -78,51 +83,66 @@ export async function signUp(data: SignUpData) {
   const email = data.email.trim().toLowerCase()
   let userId: string
   try {
-    // Deja la sesión iniciada (nextCookies), para mostrar /register/pending.
     const result = await auth.api.signUpEmail({
       body: { name: data.fullName.trim(), email, password: data.password },
       headers: await headers(),
     })
     userId = result.user.id
   } catch (err) {
-    if (isAPIError(err)) {
-      const code = (err.body as { code?: string } | undefined)?.code
-      if (code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" || code === "USER_ALREADY_EXISTS") {
-        return {
-          error: "No pudimos crear la cuenta con ese correo. Si ya tienes una, inicia sesión o recupera tu contraseña.",
-        }
-      }
-      if (code === "INVALID_EMAIL") return { error: "Ingresa un correo válido." }
-      if (code === "PASSWORD_TOO_SHORT") return { error: "La contraseña debe tener al menos 8 caracteres." }
-      if (code === "PASSWORD_TOO_LONG") return { error: "La contraseña puede tener hasta 72 caracteres." }
-    }
+    const code = apiErrorCode(err)
+    if (code === "INVALID_EMAIL") return { error: "Ingresa un correo válido." }
+    if (code === "PASSWORD_TOO_SHORT") return { error: "La contraseña debe tener al menos 8 caracteres." }
+    if (code === "PASSWORD_TOO_LONG") return { error: "La contraseña puede tener hasta 72 caracteres." }
     console.error("signUp:", err)
     return { error: "No se pudo crear la cuenta. Intenta de nuevo." }
   }
 
-  try {
-    await prisma.profiles.create({
-      data: {
-        id: userId,
-        full_name: data.fullName.trim(),
-        email,
-        phone: data.phone.trim() || null,
-        license_number: data.licenseNumber.trim(),
-        specialty: data.specialty.trim(),
-        role: "doctor",
-        status: "pending",
-      },
-    })
-  } catch (err) {
-    console.error("signUp profile:", err)
-    // Sin perfil la cuenta quedaría a medias: se borra (cascade a sesión y cuenta)
-    // para que la persona pueda volver a registrarse con el mismo correo.
-    await prisma.user.delete({ where: { id: userId } }).catch((e) => {
-      console.error("signUp cleanup:", e)
-    })
-    return { error: "No se pudo crear la cuenta. Intenta de nuevo." }
+  // Si el correo ya existía, el id es ficticio y no hay fila: misma respuesta.
+  const created = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } })
+  if (created) {
+    try {
+      await prisma.profiles.create({
+        data: {
+          id: userId,
+          full_name: data.fullName.trim(),
+          email,
+          phone: data.phone.trim() || null,
+          license_number: data.licenseNumber.trim(),
+          specialty: data.specialty.trim(),
+          role: "doctor",
+          status: "pending",
+        },
+      })
+    } catch (err) {
+      console.error("signUp profile:", err)
+      // Sin perfil la cuenta quedaría a medias: se borra (cascade a sesión y cuenta)
+      // para que la persona pueda volver a registrarse con el mismo correo.
+      await prisma.user.delete({ where: { id: userId } }).catch((e) => {
+        console.error("signUp cleanup:", e)
+      })
+      return { error: "No se pudo crear la cuenta. Intenta de nuevo." }
+    }
   }
 
+  redirect("/register/check-email")
+}
+
+/**
+ * Confirma el correo con el token del link. Inicia sesión (autoSignInAfterVerification)
+ * y el proxy manda a la persona a la pantalla que corresponde a su estado.
+ */
+export async function verifyEmail(token: string): Promise<{ error?: string }> {
+  if (!token) return { error: "El enlace no es válido. Inicia sesión y te enviaremos uno nuevo." }
+  try {
+    await auth.api.verifyEmail({ query: { token }, headers: await headers() })
+  } catch (err) {
+    const code = apiErrorCode(err)
+    if (code === "TOKEN_EXPIRED") {
+      return { error: "El enlace venció. Inicia sesión y te enviaremos uno nuevo." }
+    }
+    if (!isAPIError(err)) console.error("verifyEmail:", err)
+    return { error: "El enlace no es válido. Inicia sesión y te enviaremos uno nuevo." }
+  }
   redirect("/register/pending")
 }
 
@@ -136,20 +156,16 @@ export async function signOut() {
 }
 
 /**
- * Envía el email de recuperación. Respuesta neutra siempre: no revela
- * si el email está o no registrado (evita enumeración de usuarios).
+ * Envía el email de recuperación. Respuesta neutra siempre: no revela si el
+ * correo está registrado. El tiempo de respuesta tampoco (el mail sale con after()).
  */
 export async function requestPasswordReset(
   email: string
 ): Promise<{ ok: true }> {
-  const trimmed = email.trim()
+  const trimmed = email?.trim().toLowerCase()
   if (trimmed) {
     try {
-      const supabase = await createClient()
-      const origin = await getOrigin()
-      await supabase.auth.resetPasswordForEmail(trimmed, {
-        redirectTo: `${origin}/auth/confirm`,
-      })
+      await auth.api.requestPasswordReset({ body: { email: trimmed } })
     } catch (err) {
       // No propagamos: la respuesta debe ser indistinguible.
       console.error("requestPasswordReset:", err)
@@ -159,30 +175,29 @@ export async function requestPasswordReset(
 }
 
 /**
- * Establece la nueva contraseña. Requiere una sesión de recovery activa
- * (la deja el route handler /auth/confirm tras validar el token del email).
+ * Guarda la contraseña nueva con el token del link de recuperación. El token
+ * sirve una sola vez y vence en 1 hora; al cambiarla se cierran todas las sesiones.
  */
-export async function updatePassword(
+export async function resetPassword(
+  token: string,
   password: string
 ): Promise<{ error?: string }> {
   if (!password || password.length < 8) {
     return { error: "La contraseña debe tener al menos 8 caracteres" }
   }
-
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) {
-    return {
-      error: "El enlace expiró o no es válido. Solicitá uno nuevo.",
-    }
+  if (password.length > 72) {
+    return { error: "La contraseña puede tener hasta 72 caracteres" }
+  }
+  if (!token) {
+    return { error: "El enlace expiró o no es válido. Solicita uno nuevo." }
   }
 
-  const { error } = await supabase.auth.updateUser({ password })
-  if (error) {
-    return { error: error.message }
+  try {
+    await auth.api.resetPassword({ body: { newPassword: password, token } })
+  } catch (err) {
+    if (!isAPIError(err)) console.error("resetPassword:", err)
+    return { error: "El enlace expiró o no es válido. Solicita uno nuevo." }
   }
 
-  redirect("/dashboard")
+  redirect("/login?reset=ok")
 }

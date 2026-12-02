@@ -9,7 +9,8 @@ export default async function SolicitudesPage() {
   if (profile.role !== "admin") notFound()
 
   const pending = await prisma.profiles.findMany({
-    where: { status: "pending", role: "doctor" },
+    // Solo las que ya confirmaron el correo: las otras todavía no terminaron el registro.
+    where: { status: "pending", role: "doctor", user: { emailVerified: true } },
     orderBy: { created_at: "asc" },
     select: {
       id: true,

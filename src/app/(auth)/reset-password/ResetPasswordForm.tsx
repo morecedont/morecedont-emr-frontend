@@ -1,9 +1,9 @@
 "use client"
 
 import { useState, useTransition } from "react"
-import { updatePassword } from "@/lib/actions/auth"
+import { resetPassword } from "@/lib/actions/auth"
 
-export default function ResetPasswordForm() {
+export default function ResetPasswordForm({ token }: { token: string }) {
   const [isPending, startTransition] = useTransition()
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -19,17 +19,21 @@ export default function ResetPasswordForm() {
       setError("La contraseña debe tener al menos 8 caracteres")
       return
     }
+    if (password.length > 72) {
+      setError("La contraseña puede tener hasta 72 caracteres")
+      return
+    }
     if (password !== confirm) {
       setError("Las contraseñas no coinciden")
       return
     }
 
     startTransition(async () => {
-      const result = await updatePassword(password)
+      const result = await resetPassword(token, password)
       if (result?.error) {
         setError(result.error)
       }
-      // En éxito la action hace redirect("/dashboard").
+      // En éxito la action hace redirect("/login?reset=ok").
     })
   }
 
@@ -97,7 +101,7 @@ export default function ResetPasswordForm() {
             required
             minLength={8}
             autoComplete="new-password"
-            placeholder="Repetí la contraseña"
+            placeholder="Repite la contraseña"
             aria-label="Repetir contraseña"
             disabled={isPending}
             className="block w-full pl-10 pr-4 py-3 bg-surface-container-lowest border border-outline-variant/30 rounded-lg text-base text-on-surface placeholder:text-outline/60 outline-none transition-all duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60"

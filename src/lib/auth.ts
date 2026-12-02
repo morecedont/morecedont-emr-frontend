@@ -3,13 +3,36 @@ import { betterAuth } from "better-auth"
 import { prismaAdapter } from "better-auth/adapters/prisma"
 import { nextCookies } from "better-auth/next-js"
 import { APIError, createAuthMiddleware } from "better-auth/api"
+import { after } from "next/server"
 import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
+import {
+  sendExistingAccountEmail,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "@/lib/resend"
 
 // Mismo costo que usa Supabase Auth. Las contraseñas se guardan con bcrypt para
 // que las cuentas migradas desde auth.users entren con su contraseña de siempre
 // (Better Auth usa scrypt por defecto).
 const BCRYPT_COST = 10
+
+function siteUrl(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "")
+}
+
+// Los mails salen con after(): la respuesta no espera a Resend. Así tarda lo mismo
+// exista o no la cuenta (no se puede saber qué correos están registrados midiendo
+// el tiempo), y un fallo de Resend no rompe el flujo.
+function sendLater(label: string, send: () => Promise<void>) {
+  after(async () => {
+    try {
+      await send()
+    } catch (err) {
+      console.error(`${label}:`, err)
+    }
+  })
+}
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
@@ -21,6 +44,40 @@ export const auth = betterAuth({
     password: {
       hash: (password) => bcrypt.hash(password, BCRYPT_COST),
       verify: ({ hash, password }) => bcrypt.compare(password, hash),
+    },
+    // Sin el correo confirmado no se puede iniciar sesión. Además, con esto el
+    // registro responde igual exista o no el correo (ver signUp).
+    requireEmailVerification: true,
+    // Los links apuntan a páginas propias con un botón: el token se consume con
+    // una Server Action (POST), no al abrir el link, así los antivirus de correo
+    // que abren links no lo gastan.
+    sendResetPassword: async ({ user, token }) => {
+      const url = `${siteUrl()}/reset-password?token=${encodeURIComponent(token)}`
+      sendLater("sendResetPassword", () => sendPasswordResetEmail({ to: user.email, name: user.name, url }))
+    },
+    resetPasswordTokenExpiresIn: 60 * 60,
+    // Al cambiar la contraseña se cierran todas las sesiones abiertas.
+    revokeSessionsOnPasswordReset: true,
+    onExistingUserSignUp: async ({ user }) => {
+      sendLater("onExistingUserSignUp", () =>
+        sendExistingAccountEmail({
+          to: user.email,
+          name: user.name,
+          loginUrl: `${siteUrl()}/login`,
+          resetUrl: `${siteUrl()}/forgot-password`,
+        })
+      )
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    // Si intenta entrar sin haber confirmado, se le manda un link nuevo.
+    sendOnSignIn: true,
+    autoSignInAfterVerification: true,
+    expiresIn: 60 * 60 * 24,
+    sendVerificationEmail: async ({ user, token }) => {
+      const url = `${siteUrl()}/verify-email?token=${encodeURIComponent(token)}`
+      sendLater("sendVerificationEmail", () => sendVerificationEmail({ to: user.email, name: user.name, url }))
     },
   },
   advanced: {

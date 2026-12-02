@@ -22,11 +22,12 @@ export async function proxy(request: NextRequest) {
   const isRegisterPage = pathname === "/register"
   const isPendingPage = pathname.startsWith("/register/pending")
   const isRejectedPage = pathname.startsWith("/register/rejected")
-  // Flujo de recuperación de contraseña (accesible sin sesión).
-  const isPasswordRecovery =
+  // Recuperación de contraseña y confirmación del correo (accesibles sin sesión).
+  const isAccountEmailFlow =
     pathname === "/forgot-password" ||
     pathname === "/reset-password" ||
-    pathname === "/auth/confirm"
+    pathname === "/verify-email" ||
+    pathname === "/register/check-email"
 
   // Unauthenticated: allow only truly public pages
   if (!userId) {
@@ -34,7 +35,7 @@ export async function proxy(request: NextRequest) {
       !isHomePage &&
       !isLoginPage &&
       !isRegisterPage &&
-      !isPasswordRecovery
+      !isAccountEmailFlow
     ) {
       // /register/pending and /register/rejected require an active session
       return NextResponse.redirect(new URL("/login", request.nextUrl))

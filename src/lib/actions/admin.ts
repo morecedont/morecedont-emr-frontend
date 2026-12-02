@@ -20,9 +20,13 @@ export async function approveDoctor(
   const profile = await requireActiveProfile()
   if (!profile || profile.role !== "admin") return { error: "No autorizado" }
 
-  const doctor = await prisma.profiles.findUnique({ where: { id: doctorId } })
+  const doctor = await prisma.profiles.findUnique({
+    where: { id: doctorId },
+    include: { user: { select: { emailVerified: true } } },
+  })
   if (!doctor) return { error: "Doctor no encontrado" }
   if (doctor.status === "active") return { error: "El doctor ya está activo" }
+  if (!doctor.user.emailVerified) return { error: "El doctor todavía no confirmó su correo" }
 
   await prisma.profiles.update({
     where: { id: doctorId },
