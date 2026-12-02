@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
+import { PENDING_REQUESTS_WHERE } from "@/lib/data/pending-requests"
 import { Prisma } from "@prisma/client"
 import SolicitudCard from "./components/SolicitudCard"
 import TwoFactorResetRow from "./components/TwoFactorResetRow"
@@ -35,8 +36,7 @@ export default async function SolicitudesPage({
       : []
 
   const pending = await prisma.profiles.findMany({
-    // Solo las que ya confirmaron el correo: las otras todavía no terminaron el registro.
-    where: { status: "pending", role: "doctor", user: { emailVerified: true } },
+    where: PENDING_REQUESTS_WHERE,
     orderBy: { created_at: "asc" },
     select: {
       id: true,

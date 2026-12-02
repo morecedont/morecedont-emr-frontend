@@ -7,6 +7,7 @@ import { requireActiveProfile } from "@/lib/session"
 import { isAPIError } from "better-auth/api"
 import { auth } from "@/lib/auth"
 import { sendTwoFactorResetEmail, sendWelcomeEmail } from "@/lib/resend"
+import { countPendingRequests } from "@/lib/data/pending-requests"
 
 async function getOrigin(): Promise<string> {
   if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL
@@ -130,4 +131,11 @@ export async function resetTwoFactor(
 
   revalidatePath("/solicitudes")
   return {}
+}
+
+/** Contador del sidebar: solicitudes que esperan aprobación. 0 si no es admin. */
+export async function getPendingRequestsCount(): Promise<number> {
+  const profile = await requireActiveProfile()
+  if (!profile || profile.role !== "admin") return 0
+  return countPendingRequests()
 }
