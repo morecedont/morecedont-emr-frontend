@@ -74,7 +74,7 @@ async function main() {
   buffer = []
   let t0 = performance.now()
   await prisma.doctor_patients.count({ where: { doctor_id: doctorId } })
-  let wall = performance.now() - t0
+  const wall = performance.now() - t0
   console.log(`count() wall=${wall.toFixed(0)}ms, ${buffer.length} statements:`)
   for (const q of buffer) {
     const short = q.query.length > 50 ? q.query.slice(0, 50) + "…" : q.query

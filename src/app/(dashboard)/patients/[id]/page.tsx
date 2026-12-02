@@ -22,6 +22,11 @@ function calcAge(dob: Date | null | undefined): number | null {
   return age
 }
 
+// Paciente activo si su última historia es de los últimos ~6 meses (180 días)
+function isRecentHistory(createdAt: Date): boolean {
+  return createdAt >= new Date(Date.now() - 6 * 30 * 24 * 60 * 60 * 1000)
+}
+
 function deriveStatus(createdAt: Date, dbStatus: string): "active" | "completed" | "paused" | "draft" {
   if (dbStatus === "draft") return "draft"
   const sixMonthsAgo = new Date()
@@ -107,9 +112,7 @@ export default async function PatientPage({
 
   // Derive header data
   const latestHistory = patient.medical_histories[0] ?? null
-  const isActive = latestHistory
-    ? latestHistory.created_at >= new Date(Date.now() - 6 * 30 * 24 * 60 * 60 * 1000)
-    : false
+  const isActive = latestHistory ? isRecentHistory(latestHistory.created_at) : false
 
   const headerData: PatientHeaderData = {
     id: patient.id,

@@ -180,7 +180,7 @@ export default async function EditHistoryPage({
       <EditHistoryWizard
         historyId={historyId}
         patientId={id}
-        doctorId={history.doctor_id}
+        doctorId={profile.id}
         currency={history.currency}
         medicalBackground={medicalBackground}
         dentalExam={dentalExam}
