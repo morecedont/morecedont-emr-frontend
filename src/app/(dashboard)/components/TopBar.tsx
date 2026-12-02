@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { useFormStatus } from "react-dom"
@@ -163,6 +164,17 @@ export default function TopBar({
                   <p className="text-[10px] text-secondary">
                     {doctorRole ?? "Doctor"}
                   </p>
+                </div>
+                <div className="px-1 pt-1">
+                  <Link
+                    href="/perfil"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-on-surface hover:bg-surface-container-low transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">account_circle</span>
+                    Mi perfil
+                  </Link>
                 </div>
                 <form action={signOut} className="px-1 pb-1 pt-1">
                   <LogoutSubmitButton />

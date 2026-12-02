@@ -758,6 +758,7 @@ model profiles {
   license_number                String?
   specialty                     String?
   rejection_reason              String?
+  phone_verified_at             DateTime?             @db.Timestamptz(6)
   clinics                       clinics[]
   doctor_clinics                doctor_clinics[]
   medical_histories             medical_histories[]
