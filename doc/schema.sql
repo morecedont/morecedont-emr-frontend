@@ -810,6 +810,10 @@ VALUES ('assets', 'assets', true, NULL, NULL)
 ON CONFLICT (id) DO NOTHING;
 
 -- ============ Storage: políticas ============
+-- Con Better Auth nadie entra a Storage como "authenticated" (no hay sesiones de
+-- Supabase): el servidor usa la service role (lib/storage.ts), que no pasa por
+-- estas políticas, y el navegador solo sube con URLs firmadas por el servidor.
+-- Se dejan porque no abren nada; el control de acceso está en las Server Actions.
 CREATE POLICY "doctor_delete_own_files" ON "storage"."objects" AS PERMISSIVE FOR DELETE TO authenticated
   USING (((bucket_id = 'clinical-records'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));
 CREATE POLICY "doctor_read_own_files" ON "storage"."objects" AS PERMISSIVE FOR SELECT TO authenticated

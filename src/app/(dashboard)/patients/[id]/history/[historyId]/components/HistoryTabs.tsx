@@ -96,7 +96,6 @@ export default function HistoryTabs({ data }: { data: HistoryTabsData }) {
           <AttachmentsTab
             historyId={data.historyId}
             patientId={data.patientId}
-            doctorId={data.doctorId}
             canDelete={true}
           />
         )}

@@ -2,7 +2,13 @@
 
 import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
-import { deleteStorageFile, getSignedUrls } from "@/lib/storage"
+import {
+  createSignedUploadUrl,
+  deleteStorageFile,
+  getSignedUrls,
+  storageFileExists,
+} from "@/lib/storage"
+import { MAX_UPLOAD_BYTES, buildStoragePath, isAllowedUpload } from "@/lib/storage-utils"
 import { revalidatePath } from "next/cache"
 
 export type AttachmentRecord = {
@@ -15,7 +21,41 @@ export type AttachmentRecord = {
   description?: string | null
 }
 
-// Save attachment metadata to DB after client uploads to storage
+/**
+ * Paso 1 de la subida: valida que la historia sea de un paciente del doctor de la
+ * sesión, arma la ruta en su carpeta y devuelve una URL firmada para subir ese
+ * archivo desde el navegador. Después se llama a saveAttachment con la ruta.
+ */
+export async function createAttachmentUpload(data: {
+  medicalHistoryId: string
+  fileName: string
+  fileType: string
+  fileSize: number
+}): Promise<{ upload?: { path: string; signedUrl: string }; error?: string }> {
+  const profile = await requireActiveProfile()
+  if (!profile) return { error: "No autorizado" }
+
+  if (!data.fileName || typeof data.fileSize !== "number" || data.fileSize <= 0) {
+    return { error: "Archivo no válido" }
+  }
+  if (data.fileSize > MAX_UPLOAD_BYTES) return { error: "Supera el límite de 150 MB" }
+  if (!isAllowedUpload(data.fileType ?? "", data.fileName)) return { error: "Tipo de archivo no permitido" }
+
+  const history = await prisma.medical_histories.findUnique({
+    where: { id: data.medicalHistoryId },
+    select: { id: true, patient_id: true, patients: { select: { current_doctor_id: true } } },
+  })
+  if (!history || history.patients.current_doctor_id !== profile.id) {
+    return { error: "No autorizado" }
+  }
+
+  const path = buildStoragePath(profile.id, history.patient_id, history.id, data.fileName)
+  const signedUrl = await createSignedUploadUrl(path)
+  if (!signedUrl) return { error: "No se pudo preparar la subida. Intenta de nuevo." }
+  return { upload: { path, signedUrl } }
+}
+
+// Paso 2: registra el archivo en la base, una vez que llegó al bucket.
 export async function saveAttachment(data: {
   medicalHistoryId: string
   patientId: string
@@ -47,6 +87,9 @@ export async function saveAttachment(data: {
     fileName.includes("/")
   ) {
     return { error: "No autorizado" }
+  }
+  if (!(await storageFileExists(data.fileUrl))) {
+    return { error: "El archivo no terminó de subirse. Intenta de nuevo." }
   }
 
   const attachment = await prisma.attachments.create({

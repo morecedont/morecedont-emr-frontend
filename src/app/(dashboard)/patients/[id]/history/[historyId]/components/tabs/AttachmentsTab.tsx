@@ -11,14 +11,12 @@ import {
 interface AttachmentsTabProps {
   historyId: string
   patientId: string
-  doctorId: string
   canDelete: boolean
 }
 
 export default function AttachmentsTab({
   historyId,
   patientId,
-  doctorId,
   canDelete,
 }: AttachmentsTabProps) {
   const [attachments, setAttachments] = useState<AttachmentRecord[]>([])
@@ -58,7 +56,6 @@ export default function AttachmentsTab({
         <FileUploader
           medicalHistoryId={historyId}
           patientId={patientId}
-          doctorId={doctorId}
           onUploadComplete={handleUploadComplete}
         />
       )}

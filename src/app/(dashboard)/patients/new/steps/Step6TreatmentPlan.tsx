@@ -13,7 +13,6 @@ const labelCls = "block text-xs font-semibold text-on-surface-variant mb-1"
 interface Step6Props {
   medicalHistoryId: string
   patientId: string
-  doctorId: string
   currency: string
   initialItems?: ItemRow[]
   initialPayments?: PaymentRow[]
@@ -24,7 +23,7 @@ interface Step6Props {
 export type ItemRow = { description: string; cost: string }
 export type PaymentRow = { date: string; toothUnit: string; clinicalActivity: string; cost: string; payment: string }
 
-export default function Step6TreatmentPlan({ medicalHistoryId, patientId, doctorId, currency, initialItems, initialPayments, onComplete, onBack }: Step6Props) {
+export default function Step6TreatmentPlan({ medicalHistoryId, patientId, currency, initialItems, initialPayments, onComplete, onBack }: Step6Props) {
   const router = useRouter()
   const [items, setItems] = useState<ItemRow[]>(initialItems ?? [{ description: "", cost: "" }])
   const [payments, setPayments] = useState<PaymentRow[]>(initialPayments ?? [{ date: "", toothUnit: "", clinicalActivity: "", cost: "", payment: "" }])
@@ -253,7 +252,6 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, doctor
           <FileUploader
             medicalHistoryId={medicalHistoryId}
             patientId={patientId}
-            doctorId={doctorId}
             onUploadComplete={(att) => setUploadedFiles((prev) => [...prev, att])}
           />
           {uploadedFiles.length > 0 && (
