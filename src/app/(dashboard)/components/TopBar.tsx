@@ -102,8 +102,8 @@ export default function TopBar({
             <span className="material-symbols-outlined">menu</span>
             {pendingRequests > 0 && (
               <span aria-hidden="true" className="absolute top-2 right-2 flex h-2.5 w-2.5">
-                <span className="absolute inset-0 rounded-full bg-error/60 animate-ping motion-reduce:animate-none" />
-                <span className="relative h-2.5 w-2.5 rounded-full bg-error" />
+                <span className="absolute inset-0 rounded-full bg-teal-accent/40 animate-ping motion-reduce:animate-none" />
+                <span className="relative h-2.5 w-2.5 rounded-full bg-teal-accent" />
               </span>
             )}
           </button>
