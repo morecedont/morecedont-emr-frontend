@@ -9,7 +9,6 @@ type Props = {
   email: string
   emailVerified: boolean
   phone: string
-  phoneVerified: boolean
   licenseNumber: string
   specialty: string
 }
@@ -24,12 +23,12 @@ const labelRowClass = "flex items-center justify-between gap-2 min-h-6 mb-2"
 function Badge({ ok, okLabel, pendingLabel }: { ok: boolean; okLabel: string; pendingLabel: string }) {
   return ok ? (
     <span className="inline-flex items-center gap-1 h-5 rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-green-100 text-green-700">
-      <span aria-hidden="true" className="material-symbols-outlined text-[12px]">verified</span>
+      <span aria-hidden="true" className="material-symbols-outlined text-[12px]! leading-none">verified</span>
       {okLabel}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1 h-5 rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-amber-100 text-amber-700">
-      <span aria-hidden="true" className="material-symbols-outlined text-[12px]">schedule</span>
+      <span aria-hidden="true" className="material-symbols-outlined text-[12px]! leading-none">schedule</span>
       {pendingLabel}
     </span>
   )
@@ -81,11 +80,7 @@ export default function ProfileForm(props: Props) {
         setServerError(result.error)
         return
       }
-      setSaved(
-        result.phoneChanged
-          ? "Guardamos tus datos. Verifica tu teléfono nuevo para confirmarlo."
-          : "Guardamos tus datos."
-      )
+      setSaved("Guardamos tus datos.")
     })
   }
 
@@ -141,7 +136,6 @@ export default function ProfileForm(props: Props) {
               <label htmlFor="phone" className={labelClass}>
                 Teléfono
               </label>
-              <Badge ok={props.phoneVerified} okLabel="Verificado" pendingLabel="Sin verificar" />
             </div>
             <input className="w-full text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all disabled:opacity-60"
               id="phone"
@@ -153,16 +147,10 @@ export default function ProfileForm(props: Props) {
               required
               aria-required="true"
               aria-invalid={!!errors.phone}
-              aria-describedby={errors.phone ? "phone-error" : "phone-help"}
+              aria-describedby={errors.phone ? "phone-error" : undefined}
               disabled={isPending}
             />
-            {errors.phone ? (
-              <FieldError id="phone-error" msg={errors.phone} />
-            ) : (
-              <p id="phone-help" className="text-xs text-secondary mt-1">
-                Si lo cambias, tendrás que verificarlo de nuevo.
-              </p>
-            )}
+            <FieldError id="phone-error" msg={errors.phone} />
           </div>
 
           <div>

@@ -32,7 +32,7 @@ export async function signIn(email: string, password: string) {
     userId = result.user.id
   } catch (err) {
     if (apiErrorCode(err) === "EMAIL_NOT_VERIFIED") {
-      // Solo llega acá con la contraseña correcta. Better Auth ya mandó un código nuevo.
+      // Solo llega aquí con la contraseña correcta. Better Auth ya mandó un código nuevo.
       redirect(verifyUrl(normalizedEmail))
     }
     if (isAPIError(err)) {

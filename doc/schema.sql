@@ -288,10 +288,6 @@ CREATE TABLE "profiles" (
     "license_number" TEXT,
     "specialty" TEXT,
     "rejection_reason" TEXT,
-    -- Cuándo se verificó "phone" con un código por WhatsApp. NULL = sin verificar.
-    -- Cambiar el teléfono lo vuelve a NULL. En una base existente:
-    -- ALTER TABLE "profiles" ADD COLUMN "phone_verified_at" TIMESTAMPTZ(6);
-    "phone_verified_at" TIMESTAMPTZ(6),
 
     CONSTRAINT "profiles_pkey" PRIMARY KEY ("id")
 );

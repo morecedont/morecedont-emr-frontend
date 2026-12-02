@@ -2,7 +2,6 @@ import { redirect } from "next/navigation"
 import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
 import ProfileForm from "./components/ProfileForm"
-import PhoneVerificationCard from "./components/PhoneVerificationCard"
 import PasswordCard from "./components/PasswordCard"
 
 export const metadata = {
@@ -36,17 +35,12 @@ export default async function ProfilePage() {
             email={profile.email}
             emailVerified={user?.emailVerified ?? false}
             phone={profile.phone ?? ""}
-            phoneVerified={!!profile.phone_verified_at}
             licenseNumber={profile.license_number ?? ""}
             specialty={profile.specialty ?? ""}
           />
         </div>
 
         <aside className="space-y-6 min-w-0">
-          <PhoneVerificationCard
-            phone={profile.phone ?? ""}
-            phoneVerified={!!profile.phone_verified_at}
-          />
           <PasswordCard />
         </aside>
       </div>

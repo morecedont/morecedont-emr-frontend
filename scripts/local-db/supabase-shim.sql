@@ -3,7 +3,7 @@
 --
 -- doc/schema.sql asume lo que trae un proyecto de Supabase: los schemas extensions,
 -- auth y storage, la función auth.uid(), los roles anon/authenticated/service_role y
--- las tablas storage.buckets y storage.objects. Acá se crean vacíos para que el DDL
+-- las tablas storage.buckets y storage.objects. Aquí se crean vacíos para que el DDL
 -- corra igual. La app local se conecta como superusuario, así que RLS no la limita.
 
 CREATE SCHEMA IF NOT EXISTS extensions;
