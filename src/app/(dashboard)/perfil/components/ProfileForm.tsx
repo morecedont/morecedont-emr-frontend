@@ -16,17 +16,20 @@ type Props = {
 
 type FieldErrors = Partial<Record<keyof ProfileUpdate, string>>
 
-const labelClass = "block text-xs font-bold text-secondary uppercase tracking-wider mb-2"
+const labelClass = "block text-xs font-bold text-secondary uppercase tracking-wider"
+// Fila de la etiqueta con alto fijo: con o sin badge, los inputs de una misma
+// fila de la grilla quedan alineados.
+const labelRowClass = "flex items-center justify-between gap-2 min-h-6 mb-2"
 
 function Badge({ ok, okLabel, pendingLabel }: { ok: boolean; okLabel: string; pendingLabel: string }) {
   return ok ? (
-    <span className="inline-flex items-center gap-1 rounded-full text-xs font-bold uppercase tracking-wider px-3 py-1 bg-green-100 text-green-700">
-      <span className="material-symbols-outlined text-[14px]">verified</span>
+    <span className="inline-flex items-center gap-1 h-5 rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-green-100 text-green-700">
+      <span aria-hidden="true" className="material-symbols-outlined text-[12px]">verified</span>
       {okLabel}
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded-full text-xs font-bold uppercase tracking-wider px-3 py-1 bg-amber-100 text-amber-700">
-      <span className="material-symbols-outlined text-[14px]">schedule</span>
+    <span className="inline-flex items-center gap-1 h-5 rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-amber-100 text-amber-700">
+      <span aria-hidden="true" className="material-symbols-outlined text-[12px]">schedule</span>
       {pendingLabel}
     </span>
   )
@@ -97,9 +100,11 @@ export default function ProfileForm(props: Props) {
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="md:col-span-2">
-            <label htmlFor="fullName" className={labelClass}>
-              Nombre completo
-            </label>
+            <div className={labelRowClass}>
+              <label htmlFor="fullName" className={labelClass}>
+                Nombre completo
+              </label>
+            </div>
             <input className="w-full text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all disabled:opacity-60"
               id="fullName"
               name="fullName"
@@ -117,8 +122,8 @@ export default function ProfileForm(props: Props) {
           </div>
 
           <div className="md:col-span-2 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <span className="block text-xs font-bold text-secondary uppercase tracking-wider">
+            <div className={labelRowClass}>
+              <span className={labelClass}>
                 Correo electrónico
               </span>
               <Badge ok={props.emailVerified} okLabel="Verificado" pendingLabel="Sin verificar" />
@@ -132,8 +137,8 @@ export default function ProfileForm(props: Props) {
           </div>
 
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <label htmlFor="phone" className="block text-xs font-bold text-secondary uppercase tracking-wider">
+            <div className={labelRowClass}>
+              <label htmlFor="phone" className={labelClass}>
                 Teléfono
               </label>
               <Badge ok={props.phoneVerified} okLabel="Verificado" pendingLabel="Sin verificar" />
@@ -161,9 +166,11 @@ export default function ProfileForm(props: Props) {
           </div>
 
           <div>
-            <label htmlFor="licenseNumber" className={labelClass}>
-              Número de colegiatura / licencia
-            </label>
+            <div className={labelRowClass}>
+              <label htmlFor="licenseNumber" className={labelClass}>
+                Número de colegiatura / licencia
+              </label>
+            </div>
             <input className="w-full text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all disabled:opacity-60"
               id="licenseNumber"
               name="licenseNumber"
@@ -180,9 +187,11 @@ export default function ProfileForm(props: Props) {
           </div>
 
           <div className="md:col-span-2">
-            <label htmlFor="specialty" className={labelClass}>
-              Especialidad
-            </label>
+            <div className={labelRowClass}>
+              <label htmlFor="specialty" className={labelClass}>
+                Especialidad
+              </label>
+            </div>
             <div className="relative">
               <select
                 id="specialty"
