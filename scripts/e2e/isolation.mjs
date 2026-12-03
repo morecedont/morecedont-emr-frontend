@@ -158,7 +158,7 @@ check("el A transfiere al paciente al B", !r.blocked && (await one(`select curre
 check("después: el B entra a la ficha", allowed(await get(b, PAGES.ficha)))
 check("después: el B entra a la historia", allowed(await get(b, PAGES.historia)))
 // El A entra a la ficha solo por la historia que creó: ve esa, en modo lectura, y
-// nada de lo que agregue el B (arreglo del PR #22).
+// nada de lo que agregue el B.
 const H4 = (await one(`insert into medical_histories (patient_id, doctor_id, status) values ($1, $2, 'active') returning id`, [P, B])).id
 await q(`insert into treatment_items (medical_history_id, item_number, description) values ($1, 1, 'Tratamiento nuevo del B')`, [H4])
 await q(`insert into attachments (medical_history_id, file_url, description) values ($1, $2, 'radiografia-del-B')`, [H4, `${B}/${P}/${H4}/2_rx-del-b.png`])
@@ -171,14 +171,10 @@ const leaks = {
   botonEditar: fichaA.html.includes(`/patients/${P}/edit`),
   botonNuevaHistoria: fichaA.html.includes(`/patients/${P}/history/new`),
 }
-if (leaks.historiaDelB && leaks.botonEditar && !fichaA.html.includes("lo atiende otro doctor")) {
-  console.log("⚠ ficha del doctor anterior: todavía ve todo lo del paciente. Se arregla con el PR #22; cuando entre, este aviso pasa a ser una prueba.")
-} else {
-  check("después: el A ve su historia en la ficha", fichaA.html.includes(H))
-  check("después: el A no ve lo que agregó el B", !leaks.historiaDelB && !leaks.tratamientoDelB && !leaks.archivoDelB, JSON.stringify(leaks))
-  check("después: la ficha del A no ofrece editar ni crear", !leaks.botonEditar && !leaks.botonNuevaHistoria, JSON.stringify(leaks))
-  check("después: la ficha le explica por qué", fichaA.html.includes("lo atiende otro doctor"))
-}
+check("después: el A ve su historia en la ficha", fichaA.html.includes(H))
+check("después: el A no ve lo que agregó el B", !leaks.historiaDelB && !leaks.tratamientoDelB && !leaks.archivoDelB, JSON.stringify(leaks))
+check("después: la ficha del A no ofrece editar ni crear", !leaks.botonEditar && !leaks.botonNuevaHistoria, JSON.stringify(leaks))
+check("después: la ficha le explica por qué", fichaA.html.includes("lo atiende otro doctor"))
 const fichaB = await get(b, PAGES.ficha)
 check("después: el B ve todas las historias, los archivos y puede editar", fichaB.html.includes(H) && fichaB.html.includes(H4) && fichaB.html.includes("radiografia-del-B") && fichaB.html.includes(`/patients/${P}/edit`))
 check("después: el A ya no edita la ficha", denied(await get(a, PAGES.editar)))
@@ -196,17 +192,13 @@ check("después: el A no puede devolvérselo", r.blocked && (await one(`select c
 r = await run(b, PAGES.editar, "updatePatient", [P, { ...patientData, fullName: NAME, occupation: "Editado por B" }])
 check("después: el B sí edita la ficha", !r.blocked, r.error)
 
-// Pagos después de la transferencia: cobra el doctor actual (arreglo del PR #19).
+// Pagos después de la transferencia: cobra el doctor actual.
 const payA = await run(a, PAGES.historia, "addPayment", [H, payment])
 const afterA = await payments()
 const payB = await run(b, PAGES.historia, "addPayment", [H, payment])
 const afterB = await payments()
-if (!payA.blocked && payB.blocked) {
-  console.log("⚠ pagos después de la transferencia: todavía cobra el creador de la historia. Se arregla con el PR #19; cuando entre, este aviso pasa a ser una prueba.")
-} else {
-  check("después: el A ya no registra pagos", payA.blocked && afterA === 0, payA.error)
-  check("después: el B sí registra pagos", !payB.blocked && afterB === 1, payB.error)
-}
+check("después: el A ya no registra pagos", payA.blocked && afterA === 0, payA.error)
+check("después: el B sí registra pagos", !payB.blocked && afterB === 1, payB.error)
 
 await cleanup()
 await resetTestAccounts(DOCTOR, DOCTORA)
