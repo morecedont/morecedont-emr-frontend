@@ -50,6 +50,8 @@ interface TreatmentHistoryListProps {
   totalPages: number
   totalCount: number
   pageSize: number
+  /** false para el doctor anterior de un paciente transferido: solo lectura. */
+  canEdit?: boolean
 }
 
 export default function TreatmentHistoryList({
@@ -60,6 +62,7 @@ export default function TreatmentHistoryList({
   totalPages,
   totalCount,
   pageSize,
+  canEdit = true,
 }: TreatmentHistoryListProps) {
   const hasDrafts = draftHistories.length > 0
   const hasActiveHistories = histories.length > 0
@@ -117,14 +120,18 @@ export default function TreatmentHistoryList({
         <div className="bg-white rounded-xl border border-outline-variant/10 p-10 flex flex-col items-center gap-3 text-center">
           <span className="material-symbols-outlined text-outline text-5xl">medical_information</span>
           <p className="font-bold text-on-surface">No hay historias clínicas registradas</p>
-          <p className="text-sm text-secondary">Crea la primera historia para este paciente.</p>
-          <Link
-            href={`/patients/${patientId}/history/new`}
-            className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors"
-          >
-            <span className="material-symbols-outlined text-[16px]">add</span>
-            Crear primera historia clínica
-          </Link>
+          {canEdit && (
+            <>
+              <p className="text-sm text-secondary">Crea la primera historia para este paciente.</p>
+              <Link
+                href={`/patients/${patientId}/history/new`}
+                className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[16px]">add</span>
+                Crear primera historia clínica
+              </Link>
+            </>
+          )}
         </div>
       ) : !hasActiveHistories && hasDrafts ? (
         <div className="bg-white rounded-xl border border-outline-variant/10 p-6 flex flex-col items-center gap-2 text-center">

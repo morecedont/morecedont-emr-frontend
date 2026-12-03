@@ -58,6 +58,11 @@ export default async function PatientPage({
     select: { current_doctor_id: true },
   })
   if (!ownership) notFound()
+  // Después de una transferencia, el doctor anterior entra solo por las historias
+  // que creó: ve esas y sus archivos, en modo lectura. Lo que agregue el doctor
+  // actual no se le muestra.
+  const isCurrentDoctor = ownership.current_doctor_id === profile.id
+  const ownHistoriesOnly = isCurrentDoctor ? {} : { doctor_id: profile.id }
 
   await cleanupOrphanedDrafts(id)
 
@@ -67,7 +72,7 @@ export default async function PatientPage({
       where: { id },
       include: {
         medical_histories: {
-          where: { status: "active" },
+          where: { status: "active", ...ownHistoriesOnly },
           orderBy: { created_at: "desc" },
           skip: (currentHistoryPage - 1) * HISTORY_PAGE_SIZE,
           take: HISTORY_PAGE_SIZE,
@@ -80,7 +85,7 @@ export default async function PatientPage({
       },
     }),
     prisma.medical_histories.count({
-      where: { patient_id: id, status: "active" },
+      where: { patient_id: id, status: "active", ...ownHistoriesOnly },
     }),
     prisma.medical_histories.findMany({
       where: { patient_id: id, doctor_id: profile.id, status: "draft" },
@@ -93,7 +98,7 @@ export default async function PatientPage({
     prisma.attachments.findMany({
       relationLoadStrategy: "join",
       where: {
-        medical_histories: { patient_id: id },
+        medical_histories: { patient_id: id, ...ownHistoriesOnly },
       },
       include: {
         medical_histories: {
@@ -201,7 +206,12 @@ export default async function PatientPage({
       </div>
 
       <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
-        <PatientProfileHeader patient={headerData} />
+        <PatientProfileHeader patient={headerData} canEdit={isCurrentDoctor} />
+        {!isCurrentDoctor && (
+          <p className="rounded-xl bg-surface-container px-4 py-3 text-sm text-on-surface-variant">
+            Este paciente ahora lo atiende otro doctor. Ves solo las historias que creaste, sin poder editarlas.
+          </p>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: 2/3 */}
@@ -214,19 +224,21 @@ export default async function PatientPage({
               totalPages={totalHistoryPages}
               totalCount={totalActiveCount}
               pageSize={HISTORY_PAGE_SIZE}
+              canEdit={isCurrentDoctor}
             />
             <PatientAlertsDocuments alerts={alertData} attachments={attachments} patientId={id} />
           </div>
 
           {/* Right: 1/3 */}
           <div className="space-y-4">
-            <PersonalInfoCard patient={personalInfo} />
+            <PersonalInfoCard patient={personalInfo} canEdit={isCurrentDoctor} />
             <EmergencyContactCard patient={emergencyInfo} />
             <ClinicalInfoCard
               info={clinicalInfo}
               patientId={id}
               doctorId={profile.id}
               hasHistory={!!latestHistory}
+              canEdit={isCurrentDoctor}
             />
           </div>
         </div>
