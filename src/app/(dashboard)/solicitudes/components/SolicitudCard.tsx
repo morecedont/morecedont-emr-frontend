@@ -113,7 +113,7 @@ export default function SolicitudCard({
             <input
               type="text"
               className="w-full text-base border border-outline-variant rounded-lg px-3 py-2.5 text-sm text-on-surface bg-surface-container placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary"
-              placeholder="Motivo del rechazo (opcional)"
+              placeholder="Motivo del rechazo (opcional, le llega por correo)"
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
               disabled={busy}

@@ -4,7 +4,7 @@ Llaman a las Server Actions por HTTP, igual que el navegador, contra `next dev` 
 
 - `two-factor.mjs`: 2FA obligatorio, login con código, dispositivo de confianza, códigos de respaldo y límite por desafío.
 - `rate-limit.mjs`: límite de intentos de login, recuperación y acciones con contraseña, y su registro en `audit_log`.
-- `admin.mjs`: contador de solicitudes y reinicio del 2FA de otra cuenta desde `/solicitudes`.
+- `admin.mjs`: contador de solicitudes, reinicio del 2FA de otra cuenta y rechazo de solicitudes (correo al doctor, solo si confirmó su correo) desde `/solicitudes`.
 - `uploads.mjs`: controles del servidor antes de firmar una subida. La subida real a Supabase Storage no se prueba aquí.
 - `headers.mjs`: headers de seguridad (CSP, HSTS, `X-Frame-Options` y otros) en una página pública y en una con sesión.
 - `signup.mjs`: el registro no revela qué correos tienen cuenta. Con un correo ya registrado, el formulario, la pantalla de verificación y "reenviar código" responden igual que con uno nuevo, y el aviso le llega solo al dueño.

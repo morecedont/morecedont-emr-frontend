@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
 import { isAPIError } from "better-auth/api"
 import { auth, siteUrl } from "@/lib/auth"
-import { sendTwoFactorResetEmail, sendWelcomeEmail } from "@/lib/resend"
+import { sendRejectionEmail, sendTwoFactorResetEmail, sendWelcomeEmail } from "@/lib/resend"
 import { countPendingRequests } from "@/lib/data/pending-requests"
 import { audit, enforceRateLimit } from "@/lib/audit"
 import { WINDOW_15_MIN } from "@/lib/rate-limit"
@@ -59,18 +59,38 @@ export async function rejectDoctor(
   const profile = await requireActiveProfile()
   if (!profile || profile.role !== "admin") return { error: "No autorizado" }
 
-  const doctor = await prisma.profiles.findUnique({ where: { id: doctorId } })
+  const doctor = await prisma.profiles.findUnique({
+    where: { id: doctorId },
+    include: { user: { select: { emailVerified: true } } },
+  })
   if (!doctor) return { error: "Doctor no encontrado" }
+  if (doctor.status === "rejected") return { error: "La solicitud ya está rechazada" }
+  const rejectionReason = reason?.trim() || null
 
   await prisma.profiles.update({
     where: { id: doctorId },
     data: {
       status: "rejected",
-      rejection_reason: reason ?? null,
+      rejection_reason: rejectionReason,
     },
   })
   // El motivo no se copia al registro: queda en el perfil.
   await audit({ action: "doctor.rejected", actorId: profile.id, targetId: doctorId })
+
+  // Solo a correos confirmados: si nadie lo confirmó, puede ser de otra persona
+  // y no tiene que recibir el motivo. Si el envío falla, el rechazo se mantiene.
+  if (doctor.user.emailVerified) {
+    try {
+      await sendRejectionEmail({
+        to: doctor.email,
+        name: doctor.full_name,
+        reason: rejectionReason,
+        loginUrl: `${siteUrl()}/login`,
+      })
+    } catch (err) {
+      console.error("rejectDoctor — email error:", err)
+    }
+  }
 
   revalidatePath("/solicitudes")
   // updateTag (no revalidateTag "max"): el cambio de status tiene que verse en la

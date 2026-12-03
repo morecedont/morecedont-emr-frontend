@@ -123,6 +123,21 @@ export async function sendPasswordResetEmail(opts: { to: string; name: string; u
   await sendAccountEmail(opts.to, "Restablece tu contraseña de Morecedont", html, opts.url)
 }
 
+// Un admin rechazó la solicitud de acceso. El motivo va solo si el admin lo escribió.
+export async function sendRejectionEmail(opts: { to: string; name: string; reason?: string | null; loginUrl: string }) {
+  const html = renderAccountEmail({
+    title: "Tu solicitud no fue aprobada",
+    paragraphs: [
+      `Hola, ${opts.name}.`,
+      "Revisamos tu solicitud de acceso a Morecedont y por ahora no la pudimos aprobar.",
+      ...(opts.reason ? [`Motivo: ${opts.reason}`] : []),
+    ],
+    cta: { label: "Ver mi solicitud", url: opts.loginUrl },
+    footnote: "Recibes este correo porque solicitaste una cuenta en Morecedont con esta dirección.",
+  })
+  await sendAccountEmail(opts.to, "Tu solicitud en Morecedont no fue aprobada", html, opts.loginUrl)
+}
+
 // Alguien intentó registrarse con un correo que ya tiene cuenta. El formulario
 // responde igual que con un correo nuevo; el aviso le llega solo al dueño.
 export async function sendExistingAccountEmail(opts: { to: string; name: string; loginUrl: string; resetUrl: string }) {

@@ -1,8 +1,9 @@
-// Admin: contador de solicitudes, reinicio del 2FA de otra cuenta y audit_log.
+// Admin: contador de solicitudes, reinicio del 2FA de otra cuenta, rechazo de solicitudes y audit_log.
 import {
   DOCTOR, DOCTORA, PASSWORD, action, check, createTempAdmin, deleteTempAdmin, finish, get,
   jar, loginWithNewTwoFactor, mailsTo, q, resetTestAccounts, userId, warmUp,
 } from "./lib.mjs"
+import fs from "node:fs"
 
 await resetTestAccounts(DOCTOR, DOCTORA)
 await warmUp("/login", "/configurar-2fa", "/register")
@@ -53,6 +54,36 @@ check(
   audits.some((a) => a.action === "two_factor.reset_by_admin"),
   audits.map((a) => a.action).join(",")
 )
+
+// Rechazo de solicitudes: correo al doctor, solo si confirmó su correo.
+const REJ = "rechazo-e2e@local.test", REJ_UNVERIFIED = "rechazo-sin-confirmar@local.test"
+const REASON = "Falta el número de colegiado"
+const register = (email, phone) => action(jar(), "/register", "signUp", [{
+  fullName: "Rechazo de Prueba", email, phone, password: PASSWORD, licenseNumber: "E2E-0003", specialty: "Odontología General",
+}])
+await q(`delete from "user" where email = any($1)`, [[REJ, REJ_UNVERIFIED]])
+await q(`delete from rate_limit`)
+await register(REJ, "+584129990021")
+await register(REJ_UNVERIFIED, "+584129990022")
+await q(`update "user" set email_verified=true where email=$1`, [REJ])
+const rejId = await userId(REJ), rejUnverifiedId = await userId(REJ_UNVERIFIED)
+
+r = await action(doctor.j, "/solicitudes", "rejectDoctor", [rejId, REASON])
+check("un doctor no puede rechazar", r.error === "No autorizado", r.error)
+const rejMails = await mailsTo(REJ, "no fue aprobada")
+r = await action(admin.j, "/solicitudes", "rejectDoctor", [rejId, `  ${REASON}  `])
+const rejected = (await q(`select status, rejection_reason from profiles where id=$1`, [rejId]))[0]
+check("rechaza y guarda el motivo sin espacios", !r.error && rejected.status === "rejected" && rejected.rejection_reason === REASON, r.error ?? JSON.stringify(rejected))
+if (rejMails !== null) {
+  check("al doctor le llega el correo de rechazo", (await mailsTo(REJ, "no fue aprobada")) === rejMails + 1)
+  r = await action(admin.j, "/solicitudes", "rejectDoctor", [rejId, REASON])
+  check("rechazar dos veces no manda otro correo", !!r.error && (await mailsTo(REJ, "no fue aprobada")) === rejMails + 1, r.error)
+  r = await action(admin.j, "/solicitudes", "rejectDoctor", [rejUnverifiedId])
+  check("sin correo confirmado: se rechaza pero no se manda", !r.error && (await mailsTo(REJ_UNVERIFIED, "no fue aprobada")) === 0, r.error)
+  check("el motivo no queda en el log del servidor", !fs.readFileSync(process.env.E2E_DEV_LOG, "utf8").includes(REASON))
+}
+await q(`delete from audit_log where target_id = any($1::uuid[])`, [[rejId, rejUnverifiedId]])
+await q(`delete from "user" where email = any($1)`, [[REJ, REJ_UNVERIFIED]])
 
 await deleteTempAdmin()
 await resetTestAccounts(DOCTOR, DOCTORA)

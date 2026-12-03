@@ -235,7 +235,7 @@ Estados del perfil:
 - `rejected` → el proxy fuerza `/register/rejected` (con `rejection_reason` opcional).
 - `active` → si no tiene 2FA, solo `/configurar-2fa`; con 2FA, acceso normal.
 
-> El paso pending → active/rejected lo hace un **admin desde `/solicitudes`** (`approveDoctor` / `rejectDoctor` en `src/lib/actions/admin.ts`, ambos verifican `profile.role === "admin"`). Al aprobar se manda el email de bienvenida con Resend (`sendWelcomeEmail`, remitente `noreply@morecedont.online`); si el email falla, la aprobación no se revierte. Rechazar no manda email. El sidebar muestra cuántas solicitudes esperan (`getPendingRequestsCount`).
+> El paso pending → active/rejected lo hace un **admin desde `/solicitudes`** (`approveDoctor` / `rejectDoctor` en `src/lib/actions/admin.ts`, ambos verifican `profile.role === "admin"`). Al aprobar se manda el email de bienvenida con Resend (`sendWelcomeEmail`, remitente `noreply@morecedont.online`); si el email falla, la aprobación no se revierte. Al rechazar se manda `sendRejectionEmail`, con el motivo si el admin escribió uno, solo si el doctor confirmó su correo; si falla, el rechazo no se revierte, y una solicitud ya rechazada no se puede volver a rechazar. El sidebar muestra cuántas solicitudes esperan (`getPendingRequestsCount`).
 
 ### Login y 2FA
 
@@ -501,7 +501,6 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 
 - `/clinics` y `/clinics/new` — solo placeholder pages.
 - `/settings` — solo placeholder.
-- No hay email al rechazar un doctor (sí al aprobar).
 - Staging (`develop` → `morecedont-staging.vercel.app`) y su proyecto de Supabase: pendientes, ver `doc/deploy-handoff.md`.
 - Migrar las cuentas existentes de Supabase Auth (`auth.users`) a las tablas de Better Auth y aplicar el DDL nuevo (`user`, `session`, `account`, `verification`, `two_factor`, `rate_limit`, `audit_log`) en la base de cada entorno.
 - Probar la subida y descarga de archivos contra un proyecto de Supabase real (en local no hay Storage).
