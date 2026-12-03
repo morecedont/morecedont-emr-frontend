@@ -4,7 +4,13 @@ export const metadata = {
   title: "Iniciar sesión — Morecedont",
 }
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reset?: string | string[] }>
+}) {
+  const { reset } = await searchParams
+
   return (
     <div className="bg-geometric min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
       {/* Decorative blobs */}
@@ -47,6 +53,15 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {reset === "ok" && (
+            <div
+              role="status"
+              className="flex items-center gap-2 px-3 py-2.5 mb-5 bg-primary-fixed rounded-lg text-on-primary-fixed text-sm"
+            >
+              <span className="material-symbols-outlined text-[16px] shrink-0">check_circle</span>
+              <span>Listo, tu contraseña cambió. Inicia sesión con la nueva.</span>
+            </div>
+          )}
           <LoginForm />
 
           {/* Divider */}

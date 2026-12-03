@@ -1,0 +1,84 @@
+# CI de cada PR y de cada push a develop y main.
+#
+# Todo corre contra una base Postgres LOCAL del runner (scripts/local-db, con cuentas
+# *@local.test inventadas). No usa secretos del repo ni se conecta a Supabase,
+# staging o producción. El secreto de Better Auth se genera en cada corrida.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, tipos, build y pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:54329/morecedont
+      DIRECT_URL: postgresql://postgres:postgres@localhost:54329/morecedont
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      # Acciones fijadas por commit: una etiqueta se puede mover, un SHA no.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Secreto de Better Auth solo para esta corrida
+        # Enmascarado: aunque no sirve fuera de esta corrida, no tiene que verse en el log.
+        run: |
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          echo "BETTER_AUTH_SECRET=$secret" >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - run: npx prisma generate
+
+      - name: Lint
+        run: npm run lint
+      - name: Tipos
+        run: npx tsc --noEmit
+      - name: Pruebas unitarias
+        run: npm run test:unit
+
+      - name: Base local
+        run: |
+          npm run db:local > db.log 2>&1 &
+          for i in $(seq 1 60); do grep -q "Postgres local listo" db.log && break; sleep 2; done
+          grep -q "Postgres local listo" db.log || { cat db.log; exit 1; }
+          npm run db:local:seed
+
+      - name: Build
+        run: npm run build
+
+      - name: Migración de cuentas
+        run: npm run test:migrate-accounts
+
+      - name: Pruebas de punta a punta de auth
+        env:
+          E2E_BASE_URL: http://localhost:3000
+          E2E_DEV_LOG: dev.log
+        run: |
+          npx next dev -p 3000 > dev.log 2>&1 &
+          for i in $(seq 1 60); do grep -q "Ready" dev.log && break; sleep 2; done
+          npm run test:e2e
+
+      - name: Log de next dev si algo falló
+        if: failure()
+        # Solo cuentas inventadas de la base local: no hay datos reales en este log.
+        run: tail -n 200 dev.log || true

@@ -1,4 +1,4 @@
-import Link from "next/link"
+// Links a la app con <a>, no <Link>: así Analytics no sigue a la app (ver LandingAnalytics.tsx).
 
 export default function CTASection() {
   return (
@@ -19,12 +19,12 @@ export default function CTASection() {
           Organización, seguridad y profesionalismo.
         </p>
         <div className="flex flex-col sm:flex-row gap-4 sm:gap-6 justify-center items-stretch sm:items-center">
-          <Link
+          <a
             href="/register"
             className="inline-flex items-center justify-center h-11 sm:h-auto px-8 sm:px-10 py-2.5 sm:py-5 bg-primary-container text-on-primary-container font-extrabold rounded-lg shadow-2xl hover:scale-105 transition-all text-base sm:text-lg"
           >
             Solicitar acceso gratuito
-          </Link>
+          </a>
           <a
             href="mailto:soporte@morecedont.online"
             className="inline-flex items-center justify-center h-11 sm:h-auto px-8 sm:px-10 py-2.5 sm:py-5 border-2 border-white/40 text-white font-extrabold rounded-lg hover:bg-white/10 transition-all text-base sm:text-lg"

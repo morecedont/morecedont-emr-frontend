@@ -1,0 +1,30 @@
+# Pruebas de punta a punta de auth
+
+Llaman a las Server Actions por HTTP, igual que el navegador, contra `next dev` y una base **local**. Cubren:
+
+- `two-factor.mjs`: 2FA obligatorio, login con código, dispositivo de confianza, códigos de respaldo y límite por desafío.
+- `rate-limit.mjs`: límite de intentos de login, recuperación y acciones con contraseña, y su registro en `audit_log`.
+- `admin.mjs`: contador de solicitudes y reinicio del 2FA de otra cuenta desde `/solicitudes`.
+- `uploads.mjs`: controles del servidor antes de firmar una subida. La subida real a Supabase Storage no se prueba aquí.
+- `headers.mjs`: headers de seguridad (CSP, HSTS, `X-Frame-Options` y otros) en una página pública y en una con sesión.
+- `signup.mjs`: el registro no revela qué correos tienen cuenta. Con un correo ya registrado, el formulario, la pantalla de verificación y "reenviar código" responden igual que con uno nuevo, y el aviso le llega solo al dueño.
+
+**Solo local.** Borran filas de `rate_limit` y `audit_log`, crean y borran un admin temporal y cambian el 2FA de las cuentas de prueba. `lib.mjs` corta si la base o la app no están en `localhost`.
+
+## Qué necesitas
+
+1. La base local: `npm run db:local` (Postgres en el puerto 54329 con `doc/schema.sql`) y `npm run db:local:seed` (cuentas `*@local.test`).
+2. La app corriendo con `npm run dev`, con `BETTER_AUTH_URL` y `NEXT_PUBLIC_SITE_URL` apuntando a esa misma URL.
+
+## Cómo correrlas
+
+```bash
+E2E_BASE_URL=http://localhost:3000 \
+E2E_DEV_LOG=ruta/al/log-de-next-dev.txt \
+npm run test:e2e
+```
+
+- `E2E_DATABASE_URL` y `E2E_PASSWORD`: otra base local u otra contraseña, si no usas las del seed.
+- `E2E_DEV_LOG` es opcional: es la salida de `next dev` redirigida a un archivo. En desarrollo los correos a `@local.test` no se mandan, se escriben ahí, y con el log las pruebas también revisan que salgan.
+
+Cada script imprime una línea por control (✓ o ✗) y termina con código 1 si alguno falla. Al terminar deja las cuentas sin 2FA, como estaban.

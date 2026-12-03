@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { useFormStatus } from "react-dom"
@@ -47,12 +48,15 @@ interface TopBarProps {
   onMenuClick: () => void
   doctorName: string
   doctorRole: string | null
+  /** Solicitudes esperando aprobación: en mobile el sidebar está cerrado, así que el botón de menú lo avisa. */
+  pendingRequests: number
 }
 
 export default function TopBar({
   onMenuClick,
   doctorName,
   doctorRole,
+  pendingRequests,
 }: TopBarProps) {
   const pathname = usePathname()
   const title = getPageTitle(pathname)
@@ -87,11 +91,21 @@ export default function TopBar({
         {/* Left: hamburger + title */}
         <div className="flex items-center gap-3 shrink-0">
           <button
-            className="lg:hidden flex items-center justify-center w-10 h-10 text-on-surface-variant rounded-lg hover:bg-surface-container transition-colors"
+            className="lg:hidden relative flex items-center justify-center w-11 h-11 text-on-surface-variant rounded-lg hover:bg-surface-container transition-colors"
             onClick={onMenuClick}
-            aria-label="Abrir menú"
+            aria-label={
+              pendingRequests > 0
+                ? `Abrir menú (${pendingRequests} ${pendingRequests === 1 ? "solicitud pendiente" : "solicitudes pendientes"})`
+                : "Abrir menú"
+            }
           >
             <span className="material-symbols-outlined">menu</span>
+            {pendingRequests > 0 && (
+              <span aria-hidden="true" className="absolute top-2 right-2 flex h-2.5 w-2.5">
+                <span className="absolute inset-0 rounded-full bg-teal-accent/40 animate-ping motion-reduce:animate-none" />
+                <span className="relative h-2.5 w-2.5 rounded-full bg-teal-accent" />
+              </span>
+            )}
           </button>
           <h2 className="font-headline font-bold text-on-surface tracking-tight text-base sm:text-lg">
             {title}
@@ -103,10 +117,9 @@ export default function TopBar({
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px] pointer-events-none">
             search
           </span>
-          <input
+          <input className="w-full bg-surface-container-low border-none rounded-full py-2 pl-10 pr-4 text-base focus:ring-2 focus:ring-primary/20 transition-all outline-none"
             type="text"
             placeholder="Buscar registros..."
-            className="w-full bg-surface-container-low border-none rounded-full py-2 pl-10 pr-4 text-base focus:ring-2 focus:ring-primary/20 transition-all outline-none"
           />
         </div>
 
@@ -154,7 +167,7 @@ export default function TopBar({
                 id="user-account-menu"
                 role="menu"
                 aria-labelledby="user-menu-trigger"
-                className="absolute right-0 top-full z-40 mt-2 min-w-[220px] rounded-xl border border-outline-variant/20 bg-surface-container-lowest py-1 shadow-lg"
+                className="absolute right-0 top-full z-40 mt-2 min-w-56 rounded-xl border border-outline-variant/20 bg-surface-container-lowest py-1 shadow-lg"
               >
                 <div className="border-b border-outline-variant/15 px-3 py-2 md:hidden">
                   <p className="text-xs font-bold text-on-surface leading-tight">
@@ -163,6 +176,17 @@ export default function TopBar({
                   <p className="text-[10px] text-secondary">
                     {doctorRole ?? "Doctor"}
                   </p>
+                </div>
+                <div className="px-1 pt-1">
+                  <Link
+                    href="/perfil"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-on-surface hover:bg-surface-container-low transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">account_circle</span>
+                    Mi perfil
+                  </Link>
                 </div>
                 <form action={signOut} className="px-1 pb-1 pt-1">
                   <LogoutSubmitButton />

@@ -451,7 +451,6 @@ model users {
   sessions                    sessions[]
   webauthn_challenges         webauthn_challenges[]
   webauthn_credentials        webauthn_credentials[]
-  profiles                    profiles?
 
   @@index([instance_id])
   @@index([is_anonymous])
@@ -752,7 +751,8 @@ model profiles {
   id                            String                @id @db.Uuid
   full_name                     String
   email                         String                @unique
-  phone                         String?
+  /// E.164 (+584121234567). Uno por cuenta: índice único profiles_phone_key.
+  phone                         String?               @unique
   role                          user_role             @default(doctor)
   created_at                    DateTime              @default(now()) @db.Timestamptz(6)
   status                        String                @default("pending")
@@ -768,7 +768,7 @@ model profiles {
   transfers_received            patient_transfers[]   @relation("patient_transfers_to_doctor")
   appointments                  appointments[]
   doctor_google_tokens          doctor_google_tokens?
-  users                         users                 @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user                          user                  @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@schema("public")
 }
@@ -1115,5 +1115,126 @@ enum user_role {
   doctor
   admin
 
+  @@schema("public")
+}
+
+// ─── Better Auth (login nuevo, reemplaza a Supabase Auth) ─────────────────────
+// Campos de Better Auth 1.7 en camelCase (los usa su adapter de Prisma), columnas
+// en snake_case como el resto de la base. Los IDs son UUID para conservar los de
+// Supabase Auth al migrar: user.id === profiles.id. Ver doc/schema.sql.
+
+model user {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false) @map("email_verified")
+  // 2FA (plugin twoFactor). Obligatorio para cuentas activas: ver proxy.ts y requireActiveProfile().
+  twoFactorEnabled Boolean? @default(false) @map("two_factor_enabled")
+  image         String?
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sessions      session[]
+  accounts      account[]
+  profile       profiles?
+  twoFactors    twoFactor[]
+
+  @@map("user")
+  @@schema("public")
+}
+
+model session {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id") @db.Uuid
+  user      user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+  @@schema("public")
+}
+
+model account {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id") @db.Uuid
+  user                  user      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(6)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("account")
+  @@schema("public")
+}
+
+// Secreto TOTP y códigos de respaldo de cada cuenta (plugin twoFactor de Better Auth).
+// secret y backup_codes van cifrados con BETTER_AUTH_SECRET: si cambia, nadie puede
+// entrar con su app y todos tienen que volver a configurar el 2FA.
+model twoFactor {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  secret                  String
+  backupCodes             String    @map("backup_codes")
+  userId                  String    @map("user_id") @db.Uuid
+  user                    user      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0) @map("failed_verification_count")
+  lockedUntil             DateTime? @map("locked_until") @db.Timestamptz(6)
+
+  @@index([secret])
+  @@index([userId])
+  @@map("two_factor")
+  @@schema("public")
+}
+
+// Límite de intentos de las Server Actions de auth (lib/rate-limit.ts). Una fila
+// por clave ("login:email:...", "login:ip:..."); se reinicia al pasar reset_at.
+model rate_limit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime @map("reset_at") @db.Timestamptz(6)
+
+  @@index([resetAt])
+  @@schema("public")
+}
+
+// Registro de acciones de admin y eventos de seguridad (lib/audit.ts). Sin datos
+// clínicos. Sin FK: la fila queda aunque se borre la cuenta.
+model audit_log {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  targetId  String?  @map("target_id") @db.Uuid
+  metadata  Json?
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([actorId, createdAt])
+  @@index([targetId, createdAt])
+  @@index([action, createdAt])
+  @@schema("public")
+}
+
+model verification {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([identifier])
+  @@map("verification")
   @@schema("public")
 }

@@ -1,6 +1,7 @@
 "use client"
 
-import Link from "next/link"
+// Links a la app con <a>, no <Link>: así Analytics no sigue a la app (ver LandingAnalytics.tsx).
+
 import { useState, useEffect } from "react"
 
 interface NavbarProps {
@@ -64,27 +65,27 @@ export default function Navbar({ isAuthenticated, userStatus }: NavbarProps) {
         <div className="hidden md:flex items-center gap-3">
           {!isAuthenticated && (
             <>
-              <Link
+              <a
                 href="/login"
                 className="inline-flex items-center justify-center h-11 px-5 text-primary border border-primary font-semibold rounded-lg hover:bg-surface-container-low transition-all text-sm"
               >
                 Iniciar sesión
-              </Link>
-              <Link
+              </a>
+              <a
                 href="/register"
                 className="inline-flex items-center justify-center h-11 px-5 bg-primary text-on-primary font-semibold rounded-lg hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-95 text-sm"
               >
                 Solicitar acceso
-              </Link>
+              </a>
             </>
           )}
           {isAuthenticated && userStatus === "active" && (
-            <Link
+            <a
               href="/dashboard"
               className="inline-flex items-center justify-center h-11 px-5 bg-primary text-on-primary font-semibold rounded-lg hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-95 text-sm"
             >
               Ir al dashboard
-            </Link>
+            </a>
           )}
           {isAuthenticated && userStatus === "pending" && (
             <button
@@ -95,12 +96,12 @@ export default function Navbar({ isAuthenticated, userStatus }: NavbarProps) {
             </button>
           )}
           {isAuthenticated && userStatus === "rejected" && (
-            <Link
+            <a
               href="/register/rejected"
               className="inline-flex items-center justify-center h-11 px-5 text-primary border border-primary font-semibold rounded-lg hover:bg-surface-container-low transition-all text-sm"
             >
               Ver estado
-            </Link>
+            </a>
           )}
         </div>
 
@@ -152,30 +153,30 @@ export default function Navbar({ isAuthenticated, userStatus }: NavbarProps) {
           <div className="flex flex-col gap-3 pt-3 mt-2 border-t border-outline-variant/20">
             {!isAuthenticated && (
               <>
-                <Link
+                <a
                   href="/login"
                   onClick={closeMenu}
                   className="flex items-center justify-center h-11 px-5 text-primary border border-primary font-semibold rounded-lg hover:bg-surface-container-low transition-all"
                 >
                   Iniciar sesión
-                </Link>
-                <Link
+                </a>
+                <a
                   href="/register"
                   onClick={closeMenu}
                   className="flex items-center justify-center h-11 px-5 bg-primary text-on-primary font-semibold rounded-lg"
                 >
                   Solicitar acceso
-                </Link>
+                </a>
               </>
             )}
             {isAuthenticated && userStatus === "active" && (
-              <Link
+              <a
                 href="/dashboard"
                 onClick={closeMenu}
                 className="flex items-center justify-center h-11 px-5 bg-primary text-on-primary font-semibold rounded-lg"
               >
                 Ir al dashboard
-              </Link>
+              </a>
             )}
             {isAuthenticated && userStatus === "pending" && (
               <button
@@ -186,13 +187,13 @@ export default function Navbar({ isAuthenticated, userStatus }: NavbarProps) {
               </button>
             )}
             {isAuthenticated && userStatus === "rejected" && (
-              <Link
+              <a
                 href="/register/rejected"
                 onClick={closeMenu}
                 className="flex items-center justify-center h-11 px-5 text-primary border border-primary font-semibold rounded-lg"
               >
                 Ver estado
-              </Link>
+              </a>
             )}
           </div>
         </div>

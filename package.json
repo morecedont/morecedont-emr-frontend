@@ -6,16 +6,23 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:local": "node scripts/local-db/start.mjs",
+    "db:local:seed": "node scripts/local-db/seed-test-users.mjs",
+    "test:e2e": "node scripts/e2e/two-factor.mjs && node scripts/e2e/rate-limit.mjs && node scripts/e2e/admin.mjs && node scripts/e2e/uploads.mjs && node scripts/e2e/headers.mjs && node scripts/e2e/signup.mjs",
+    "test:migrate-accounts": "node scripts/migrate-accounts/test-local.mjs",
+    "test:unit": "node --test \"scripts/unit/*.test.ts\""
   },
   "dependencies": {
     "@prisma/client": "^6.19.2",
-    "@supabase/ssr": "^0.10.0",
     "@supabase/supabase-js": "^2.101.0",
+    "bcryptjs": "3.0.3",
+    "better-auth": "1.7.29",
     "date-fns": "^3.6.0",
     "googleapis": "^171.4.0",
     "next": "16.4.6",
     "prisma": "^6.19.2",
+    "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resend": "^6.12.4"
@@ -26,8 +33,10 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "embedded-postgres": "17.12.0-beta.19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",

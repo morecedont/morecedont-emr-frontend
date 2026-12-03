@@ -422,6 +422,12 @@ CREATE INDEX "idx_patients_current_doctor" ON "patients"("current_doctor_id");
 -- CreateIndex
 CREATE UNIQUE INDEX "profiles_email_key" ON "profiles"("email");
 
+-- Un teléfono por cuenta. La app lo guarda en E.164 (+584121234567). NULL se
+-- puede repetir. En una base con datos, antes de crearlo hay que normalizar los
+-- teléfonos viejos y resolver los repetidos (si no, el CREATE falla).
+-- CreateIndex
+CREATE UNIQUE INDEX "profiles_phone_key" ON "profiles"("phone");
+
 -- CreateIndex
 CREATE INDEX "idx_tooth_records_exam" ON "tooth_records"("dental_exam_id");
 
@@ -503,8 +509,7 @@ ALTER TABLE "patients" ADD CONSTRAINT "patients_created_by_fkey" FOREIGN KEY ("c
 -- AddForeignKey
 ALTER TABLE "patients" ADD CONSTRAINT "patients_current_doctor_id_fkey" FOREIGN KEY ("current_doctor_id") REFERENCES "profiles"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
 
--- AddForeignKey
-ALTER TABLE "profiles" ADD CONSTRAINT "profiles_id_fkey" FOREIGN KEY ("id") REFERENCES "auth"."users"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+-- profiles_id_fkey va en la sección de Better Auth: apunta a "user", que se crea más abajo.
 
 -- AddForeignKey
 ALTER TABLE "tooth_records" ADD CONSTRAINT "tooth_records_dental_exam_id_fkey" FOREIGN KEY ("dental_exam_id") REFERENCES "dental_exams"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
@@ -677,6 +682,126 @@ CREATE POLICY "owner_treatment_payments" ON "public"."treatment_payments" AS PER
      JOIN patients p ON ((p.id = mh.patient_id)))
   WHERE ((mh.id = treatment_payments.medical_history_id) AND (p.current_doctor_id = auth.uid())))));
 
+-- ============ Better Auth (login nuevo, reemplaza a Supabase Auth) ============
+-- Tablas de Better Auth 1.7, con columnas snake_case (ver prisma/schema.prisma).
+-- Los IDs son UUID para conservar los de Supabase Auth al migrar: "user".id = profiles.id.
+-- RLS activo y SIN políticas: nadie las lee por la API REST de Supabase (anon ni
+-- authenticated). La app las usa por Prisma como dueña de las tablas.
+CREATE TABLE "user" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "name" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "email_verified" BOOLEAN NOT NULL DEFAULT false,
+    "two_factor_enabled" BOOLEAN DEFAULT false,
+    "image" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    CONSTRAINT "user_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX "user_email_key" ON "user"("email");
+
+CREATE TABLE "session" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "expires_at" TIMESTAMPTZ(6) NOT NULL,
+    "token" TEXT NOT NULL,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    "ip_address" TEXT,
+    "user_agent" TEXT,
+    "user_id" UUID NOT NULL,
+    CONSTRAINT "session_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "session_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX "session_token_key" ON "session"("token");
+CREATE INDEX "session_user_id_idx" ON "session"("user_id");
+
+CREATE TABLE "account" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "account_id" TEXT NOT NULL,
+    "provider_id" TEXT NOT NULL,
+    "user_id" UUID NOT NULL,
+    "access_token" TEXT,
+    "refresh_token" TEXT,
+    "id_token" TEXT,
+    "access_token_expires_at" TIMESTAMPTZ(6),
+    "refresh_token_expires_at" TIMESTAMPTZ(6),
+    "scope" TEXT,
+    "password" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    CONSTRAINT "account_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "account_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX "account_user_id_idx" ON "account"("user_id");
+
+CREATE TABLE "verification" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "identifier" TEXT NOT NULL,
+    "value" TEXT NOT NULL,
+    "expires_at" TIMESTAMPTZ(6) NOT NULL,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    CONSTRAINT "verification_pkey" PRIMARY KEY ("id")
+);
+CREATE INDEX "verification_identifier_idx" ON "verification"("identifier");
+
+-- 2FA obligatorio (plugin twoFactor). secret y backup_codes van cifrados con
+-- BETTER_AUTH_SECRET: si cambia, todas las cuentas tienen que volver a configurarlo.
+-- En una base que ya tiene "user": ALTER TABLE "user" ADD COLUMN "two_factor_enabled" BOOLEAN DEFAULT false;
+CREATE TABLE "two_factor" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "secret" TEXT NOT NULL,
+    "backup_codes" TEXT NOT NULL,
+    "user_id" UUID NOT NULL,
+    "verified" BOOLEAN DEFAULT true,
+    "failed_verification_count" INTEGER DEFAULT 0,
+    "locked_until" TIMESTAMPTZ(6),
+    CONSTRAINT "two_factor_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "two_factor_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX "two_factor_secret_idx" ON "two_factor"("secret");
+CREATE INDEX "two_factor_user_id_idx" ON "two_factor"("user_id");
+
+-- Límite de intentos de login, registro, códigos y contraseñas (lib/rate-limit.ts).
+-- Solo lo usa el servidor; las filas vencidas se reemplazan al volver a usarse.
+CREATE TABLE "rate_limit" (
+    "key" TEXT NOT NULL,
+    "count" INTEGER NOT NULL DEFAULT 0,
+    "reset_at" TIMESTAMPTZ(6) NOT NULL,
+    CONSTRAINT "rate_limit_pkey" PRIMARY KEY ("key")
+);
+CREATE INDEX "rate_limit_reset_at_idx" ON "rate_limit"("reset_at");
+
+-- Registro de acciones de admin y eventos de seguridad (lib/audit.ts). Sin datos
+-- clínicos ni contraseñas. Sin FK para que la fila quede aunque se borre la cuenta.
+CREATE TABLE "audit_log" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "actor_id" UUID,
+    "action" TEXT NOT NULL,
+    "target_id" UUID,
+    "metadata" JSONB,
+    "ip" TEXT,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    CONSTRAINT "audit_log_pkey" PRIMARY KEY ("id")
+);
+CREATE INDEX "audit_log_actor_id_created_at_idx" ON "audit_log"("actor_id", "created_at");
+CREATE INDEX "audit_log_target_id_created_at_idx" ON "audit_log"("target_id", "created_at");
+CREATE INDEX "audit_log_action_created_at_idx" ON "audit_log"("action", "created_at");
+
+ALTER TABLE "user" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "session" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "account" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "verification" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "two_factor" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "rate_limit" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "audit_log" ENABLE ROW LEVEL SECURITY;
+
+-- El perfil cuelga de la cuenta de Better Auth (antes, de auth.users de Supabase).
+-- En una base que ya tiene datos (staging, producción) no se aplica esta sección:
+-- se corre scripts/migrate-accounts/2-migrate.sql, que crea estas tablas, copia las
+-- cuentas de auth.users a "user" y recién después cambia profiles_id_fkey.
+ALTER TABLE "profiles" ADD CONSTRAINT "profiles_id_fkey" FOREIGN KEY ("id") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+
 -- ============ Storage: buckets ============
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('clinical-records', 'clinical-records', false, 157286400, '{image/jpeg,image/png,image/webp,application/pdf,application/dicom,application/octet-stream}'::text[])
@@ -686,6 +811,10 @@ VALUES ('assets', 'assets', true, NULL, NULL)
 ON CONFLICT (id) DO NOTHING;
 
 -- ============ Storage: políticas ============
+-- Con Better Auth nadie entra a Storage como "authenticated" (no hay sesiones de
+-- Supabase): el servidor usa la service role (lib/storage.ts), que no pasa por
+-- estas políticas, y el navegador solo sube con URLs firmadas por el servidor.
+-- Se dejan porque no abren nada; el control de acceso está en las Server Actions.
 CREATE POLICY "doctor_delete_own_files" ON "storage"."objects" AS PERMISSIVE FOR DELETE TO authenticated
   USING (((bucket_id = 'clinical-records'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)));
 CREATE POLICY "doctor_read_own_files" ON "storage"."objects" AS PERMISSIVE FOR SELECT TO authenticated

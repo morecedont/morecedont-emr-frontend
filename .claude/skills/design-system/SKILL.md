@@ -152,10 +152,45 @@ className="w-full text-base bg-surface-container-lowest border border-outline-va
 className="w-full text-base bg-surface-container-lowest border border-error/50 rounded-lg px-3 py-2.5 text-error focus:outline-none focus:ring-2 focus:ring-error/20 focus:border-error transition-all"
 ```
 
-**Select:**
+**Select: usar `Select` de `@/components/shared/Select`, no `<select>` nativo.**
+La lista nativa la dibuja el sistema operativo (fondo blanco, resaltado azul del sistema) y no se puede pintar con los tokens. `Select` dibuja la lista con el estilo de Morecedont y se maneja igual que un select: flechas, Enter, Escape, búsqueda por las primeras letras (sin importar tildes), y se cierra al tocar fuera.
+
 ```tsx
-className="w-full text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all appearance-none"
+import Select from "@/components/shared/Select"
+
+<label htmlFor="specialty" className="...">Especialidad</label>
+<Select
+  id="specialty"                 // el <label htmlFor> apunta al botón
+  name="specialty"               // input oculto: el valor llega al FormData
+  options={SPECIALTIES.map((s) => ({ value: s, label: s }))}
+  defaultValue={profile.specialty} // o value + onChange si es controlado
+  placeholder="Seleccionar especialidad"
+  invalid={!!errors.specialty}
+  describedBy={errors.specialty ? "specialty-error" : undefined}
+  className="w-full bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+/>
 ```
+
+- `className` lleva las mismas clases del input del formulario (borde fantasma, fondo, padding, ancho). El componente ya pone `text-base`, el chevron y el foco mientras está abierto.
+- `triggerLabel` en una opción muestra una versión corta en el botón cerrado (ejemplo: `PhoneInput` muestra "VE +58" y la lista dice "Venezuela (+58)").
+- `panelClassName` cambia el ancho de la lista cuando el botón es angosto (`w-72` en el código de país). Por defecto, el ancho del botón.
+- Listas largas (más de unas 15 opciones): `searchable` agrega un buscador arriba (`searchPlaceholder` para su texto). Busca sin importar tildes, primero lo que empieza con lo escrito, y también por `keywords` de cada opción (en países: "+58", "58", "VE").
+- `group` en cada opción muestra un título al cambiar de grupo (por ejemplo "Más usados" y "Todos los países"). Mientras se busca, los títulos se ocultan.
+- Sin `<label>` visible, pasar `ariaLabel`.
+
+Cómo se ve la lista (no cambiar sin actualizar esta sección):
+
+| Parte | Clases |
+|------|--------|
+| Panel | `rounded-xl bg-surface-container-lowest p-1 shadow-xl shadow-secondary/15 ring-1 ring-outline-variant/20 max-h-72 overflow-y-auto` (sombra ambiental y borde fantasma de `DESIGN.md`) |
+| Opción | `min-h-11 rounded-lg px-3 py-2 text-base text-on-surface` |
+| Opción activa (hover o teclado) | `bg-surface-container-low` |
+| Opción elegida | `bg-primary-fixed/60 text-primary font-semibold` + ícono `check` |
+| Elegida y activa | `bg-primary-fixed` |
+| Buscador | `h-11 rounded-lg bg-surface-container-low pl-10 text-base` + ícono `search` en `text-outline` |
+| Título de grupo | `px-3 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-secondary` |
+
+Se abre hacia arriba si abajo no entra. Los `<select>` nativos que ya existen (pacientes, agenda, endodoncia) se pasan a `Select` cuando se toque cada pantalla.
 
 **Textarea:**
 ```tsx
@@ -360,6 +395,7 @@ Si el diff toca UI, revisalo contra esta lista. Si algo falla, no hay commit has
 - [ ] Colores solo con tokens (sin hex, `rgb()` ni colores de Tailwind sueltos como `bg-blue-500`). Las excepciones documentadas son los badges verde y ámbar de la sección 4.
 - [ ] Sin `style={{}}` y sin `w-[Npx]`.
 - [ ] Botones con las variantes de la sección 3 y `h-11` como mínimo. Inputs con las clases de la sección 5, incluido `text-base`.
+- [ ] Listas desplegables nuevas con `Select` (sección 5), no con `<select>` nativo.
 - [ ] Sin divisores de 1px para separar secciones ("No-Line" en `DESIGN.md`): se separa con fondo o espacio. Excepción: las filas de tabla de la sección 7.
 - [ ] Tipografía: `font-headline` en títulos y escala de la sección 2. Texto principal `text-on-surface`, nunca negro puro.
 - [ ] Mobile-first según `responsive-mobile-first` y sus `patrones.md`. Las tablas tienen versión en tarjetas para mobile.

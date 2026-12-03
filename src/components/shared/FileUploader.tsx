@@ -1,19 +1,26 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { createClient } from "@/lib/supabase/client"
-import { buildStoragePath, getFileCategory, formatFileSize } from "@/lib/storage-utils"
-import { saveAttachment, type AttachmentRecord } from "@/lib/actions/attachments"
+import { MAX_UPLOAD_BYTES, getFileCategory, formatFileSize, isAllowedUpload } from "@/lib/storage-utils"
+import {
+  createAttachmentUpload,
+  saveAttachment,
+  type AttachmentRecord,
+} from "@/lib/actions/attachments"
 
-const MAX_SIZE = 150 * 1024 * 1024 // 150 MB
-const ALLOWED_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "application/pdf",
-  "application/dicom",
-  "application/octet-stream",
-]
+// Sube el archivo a la URL firmada que devolvió el servidor (misma forma que
+// uploadToSignedUrl de Supabase). El navegador no usa claves de Supabase.
+async function uploadToSignedUrl(signedUrl: string, file: File, contentType: string): Promise<boolean> {
+  const body = new FormData()
+  body.append("cacheControl", "3600")
+  body.append("", new Blob([file], { type: contentType }), file.name)
+  try {
+    const res = await fetch(signedUrl, { method: "PUT", body, headers: { "x-upsert": "false" } })
+    return res.ok
+  } catch {
+    return false
+  }
+}
 
 type FileState = {
   file: File
@@ -25,14 +32,12 @@ type FileState = {
 interface FileUploaderProps {
   medicalHistoryId: string
   patientId: string
-  doctorId: string
   onUploadComplete: (attachment: AttachmentRecord) => void
 }
 
 export default function FileUploader({
   medicalHistoryId,
   patientId,
-  doctorId,
   onUploadComplete,
 }: FileUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -62,9 +67,7 @@ export default function FileUploader({
       const file = files[i]
       const idx = startIndex + i
 
-      const isDicom = file.name.toLowerCase().endsWith(".dcm")
-
-      if (file.size > MAX_SIZE) {
+      if (file.size > MAX_UPLOAD_BYTES) {
         setFileStatus(idx, {
           status: "error",
           error: `Supera el límite de 150 MB`,
@@ -72,7 +75,7 @@ export default function FileUploader({
         continue
       }
 
-      if (!ALLOWED_TYPES.includes(file.type) && !isDicom) {
+      if (!isAllowedUpload(file.type, file.name)) {
         setFileStatus(idx, {
           status: "error",
           error: "Tipo de archivo no permitido",
@@ -82,19 +85,21 @@ export default function FileUploader({
 
       setFileStatus(idx, { status: "uploading", progress: 10 })
 
-      const path = buildStoragePath(doctorId, patientId, medicalHistoryId, file.name)
-      const supabase = createClient()
+      const contentType = file.type || "application/octet-stream"
+      const prepared = await createAttachmentUpload({
+        medicalHistoryId,
+        fileName: file.name,
+        fileType: contentType,
+        fileSize: file.size,
+      })
+      if (!prepared.upload) {
+        setFileStatus(idx, { status: "error", error: prepared.error ?? "No se pudo subir el archivo" })
+        continue
+      }
+      const { path, signedUrl } = prepared.upload
 
-      const { error: uploadError } = await supabase.storage
-        .from("clinical-records")
-        .upload(path, file, {
-          cacheControl: "3600",
-          upsert: false,
-          contentType: file.type || "application/octet-stream",
-        })
-
-      if (uploadError) {
-        setFileStatus(idx, { status: "error", error: uploadError.message })
+      if (!(await uploadToSignedUrl(signedUrl, file, contentType))) {
+        setFileStatus(idx, { status: "error", error: "No se pudo subir el archivo. Intenta de nuevo." })
         continue
       }
 
@@ -105,7 +110,7 @@ export default function FileUploader({
         patientId,
         fileUrl: path,
         fileName: file.name,
-        fileType: file.type || "application/octet-stream",
+        fileType: contentType,
         fileSize: file.size,
         category: getFileCategory(file.type, file.name),
       })

@@ -1,10 +1,18 @@
+import Link from "next/link"
 import ResetPasswordForm from "./ResetPasswordForm"
 
 export const metadata = {
   title: "Nueva contraseña — Morecedont",
 }
 
-export default function ResetPasswordPage() {
+export default async function ResetPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string | string[] }>
+}) {
+  const { token } = await searchParams
+  const resetToken = typeof token === "string" ? token : ""
+
   return (
     <div className="bg-geometric min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
       <div
@@ -41,7 +49,22 @@ export default function ResetPasswordPage() {
             </p>
           </div>
 
-          <ResetPasswordForm />
+          {resetToken ? (
+            <ResetPasswordForm token={resetToken} />
+          ) : (
+            <div role="alert" className="flex flex-col items-center text-center gap-3 py-4">
+              <span className="material-symbols-outlined text-error text-[40px]">link_off</span>
+              <p className="text-sm text-on-surface-variant">
+                El enlace no es válido. Para cambiar tu contraseña, pide un enlace nuevo.
+              </p>
+              <Link
+                href="/forgot-password"
+                className="mt-2 inline-flex items-center h-11 text-sm text-primary font-bold hover:underline"
+              >
+                Pedir un enlace nuevo
+              </Link>
+            </div>
+          )}
         </div>
       </main>
     </div>
