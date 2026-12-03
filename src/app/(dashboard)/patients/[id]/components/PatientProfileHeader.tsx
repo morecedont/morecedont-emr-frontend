@@ -17,9 +17,11 @@ export type PatientHeaderData = {
 
 interface PatientProfileHeaderProps {
   patient: PatientHeaderData
+  /** false para el doctor anterior de un paciente transferido: solo lectura. */
+  canEdit?: boolean
 }
 
-export default function PatientProfileHeader({ patient }: PatientProfileHeaderProps) {
+export default function PatientProfileHeader({ patient, canEdit = true }: PatientProfileHeaderProps) {
   const [showTransfer, setShowTransfer] = useState(false)
 
   return (
@@ -65,6 +67,7 @@ export default function PatientProfileHeader({ patient }: PatientProfileHeaderPr
           </div>
         </div>
 
+        {canEdit && (
         <div className="flex items-center gap-3 shrink-0">
           <button
             onClick={() => setShowTransfer(true)}
@@ -81,6 +84,7 @@ export default function PatientProfileHeader({ patient }: PatientProfileHeaderPr
             <span className="hidden sm:inline">Nueva historia clínica</span>
           </Link>
         </div>
+        )}
       </section>
 
       {showTransfer && (

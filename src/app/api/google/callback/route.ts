@@ -3,12 +3,15 @@
 // los tokens cifrados en doctor_google_tokens.
 
 import { NextResponse } from "next/server"
+import { cookies } from "next/headers"
 import { requireActiveProfile } from "@/lib/session"
 import {
   exchangeCode,
   verifyState,
   getGoogleEmail,
   grantedCalendarScope,
+  STATE_COOKIE,
+  STATE_COOKIE_PATH,
 } from "@/lib/google/oauth"
 import { encryptToken } from "@/lib/google/crypto"
 import { prisma } from "@/lib/prisma"
@@ -20,30 +23,36 @@ export async function GET(request: Request) {
   const code = url.searchParams.get("code")
   const state = url.searchParams.get("state")
   const oauthError = url.searchParams.get("error")
+  const cookieNonce = (await cookies()).get(STATE_COOKIE)?.value
+
+  // Toda respuesta borra la cookie del nonce: cada state sirve una sola vez.
+  const redirect = (path: string) => {
+    const response = NextResponse.redirect(new URL(path, origin))
+    response.cookies.set(STATE_COOKIE, "", { path: STATE_COOKIE_PATH, maxAge: 0 })
+    return response
+  }
 
   const profile = await requireActiveProfile()
   if (!profile) {
-    return NextResponse.redirect(new URL("/login", origin))
+    return redirect("/login")
   }
 
-  if (oauthError || !code || !state || !verifyState(state, profile.id)) {
-    return NextResponse.redirect(new URL("/agenda?google=error", origin))
+  if (oauthError || !code || !state || !verifyState(state, profile.id, cookieNonce)) {
+    return redirect("/agenda?google=error")
   }
 
   try {
     const tokens = await exchangeCode(code)
     if (!tokens.access_token || !tokens.refresh_token) {
       // Sin refresh_token no podemos renovar acceso a futuro.
-      return NextResponse.redirect(new URL("/agenda?google=error", origin))
+      return redirect("/agenda?google=error")
     }
 
     // Google puede devolver tokens SIN el scope de calendario si el usuario no
     // aprobó ese permiso. Guardar igual dejaría la integración "conectada" pero
     // cada sync fallaría con "insufficient scopes". Lo cortamos acá.
     if (!grantedCalendarScope(tokens.scope)) {
-      return NextResponse.redirect(
-        new URL("/agenda?google=scope_missing", origin)
-      )
+      return redirect("/agenda?google=scope_missing")
     }
 
     const expiry = tokens.expiry_date
@@ -78,9 +87,9 @@ export async function GET(request: Request) {
       console.error("backfill on connect:", err)
     }
 
-    return NextResponse.redirect(new URL("/agenda?google=connected", origin))
+    return redirect("/agenda?google=connected")
   } catch (err) {
     console.error("google oauth callback:", err)
-    return NextResponse.redirect(new URL("/agenda?google=error", origin))
+    return redirect("/agenda?google=error")
   }
 }
