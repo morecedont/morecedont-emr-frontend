@@ -505,7 +505,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 - Staging (`develop` → `morecedont-staging.vercel.app`) y su proyecto de Supabase: pendientes, ver `doc/deploy-handoff.md`.
 - Migrar las cuentas existentes de Supabase Auth (`auth.users`) a las tablas de Better Auth y aplicar el DDL nuevo (`user`, `session`, `account`, `verification`, `two_factor`, `rate_limit`, `audit_log`) en la base de cada entorno.
 - Probar la subida y descarga de archivos contra un proyecto de Supabase real (en local no hay Storage).
-- No hay tests ni typecheck en CI (las pruebas de `scripts/e2e` se corren a mano contra la base local).
+- CI en GitHub Actions (`.github/workflows/ci.yml`) en cada PR y en cada push a `develop` y `main`: lint, tipos, `test:unit`, build, `test:migrate-accounts` y `test:e2e`, contra la base local del runner, sin secretos del repo. Hay pruebas de auth, de la migración de cuentas y de la IP; las pantallas clínicas (pacientes, historias, agenda) todavía no tienen pruebas.
 - `prisma/schema.prisma` no tiene el valor `sweet` de `pain_relief` (ver §4).
 
 See DESIGN.md for the full visual design system and component rules.
