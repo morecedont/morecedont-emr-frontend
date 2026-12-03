@@ -1,6 +1,7 @@
 import "server-only"
 import { createHash } from "node:crypto"
 import { headers } from "next/headers"
+import { ipFromHeaders } from "@/lib/client-ip"
 import { prisma } from "@/lib/prisma"
 
 // Límite de intentos para las Server Actions de auth. El limitador de Better Auth
@@ -101,12 +102,7 @@ export async function resetRateLimit(scope: string, value: string): Promise<void
   }
 }
 
-/**
- * IP de quien llama. En Vercel, x-forwarded-for la pone la plataforma (el primer
- * valor es el cliente) y x-real-ip también. En local puede no haber ninguna.
- */
+/** IP de quien llama. Qué header se usa según el hosting: ver lib/client-ip.ts. */
 export async function clientIp(): Promise<string> {
-  const h = await headers()
-  const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim()
-  return forwarded || h.get("x-real-ip")?.trim() || "local"
+  return ipFromHeaders(await headers(), process.env)
 }
