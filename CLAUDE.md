@@ -280,7 +280,7 @@ Es un filtro de navegación. La autorización real la hacen `requireActiveProfil
 ### Helpers de sesión (`src/lib/session.ts`)
 
 - `getSession()` → la sesión de Better Auth (validada contra la tabla `session`), deduplicada con React `cache()`.
-- `getProfile()` → el `profiles` row con cualquier `status`, o `null`. Solo para `/register/pending` y similares. **Cachea el perfil 5 min** con `unstable_cache` (tag `profile-<id>`). Cualquier cambio de `status`, `role` o datos del perfil tiene que llamar `revalidateTag(`profile-<id>`, "max")`, o el cambio tarda hasta 5 min en verse.
+- `getProfile()` → el `profiles` row con cualquier `status`, o `null`. Solo para `/register/pending` y similares. **Cachea el perfil 5 min** con `unstable_cache` (tag `profile-<id>`). Cualquier cambio de `status`, `role` o datos del perfil tiene que llamar `updateTag(`profile-<id>`)` desde la Server Action (o `revalidateTag(`profile-<id>`, { expire: 0 })` fuera de una action). Con `revalidateTag(..., "max")` la primera lectura devuelve el perfil viejo y el layout puede mandar a `/login` a una cuenta recién aprobada.
 - `requireActiveProfile()` → el perfil solo si `status === "active"` **y** la cuenta tiene el 2FA activo; si no, `null`. **Es el helper canónico** para Server Actions, páginas del dashboard y route handlers. Usar `getProfile()` en su lugar es un bug.
 - `requireActiveProfileForTwoFactorSetup()` → cuenta activa con o sin 2FA. **Solo** para las actions que configuran el 2FA.
 
@@ -465,7 +465,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 12. **Nunca crear un paciente sin `current_doctor_id` = el doctor de la sesión,** ni transferirlo fuera de `transferPatient` (que valida dueño y destino y registra en `patient_transfers` dentro de una transacción).
 13. **Nunca pasar Decimals de Prisma directo a Client Components** — convertir a `number` o `string` antes (no son JSON-serializables).
 14. **Nunca cambiar `AUTH_SECRET` de un entorno con calendarios conectados** ni guardar tokens de Google sin cifrar: los tokens existentes quedarían ilegibles y cada doctor tendría que reconectar.
-15. **Nunca cambiar `status`, `role` ni datos de un perfil sin `revalidateTag(`profile-<id>`, "max")`.** `getProfile()` cachea 5 min y el middleware/layout seguirían viendo el valor viejo.
+15. **Nunca cambiar `status`, `role` ni datos de un perfil sin `updateTag(`profile-<id>`)`.** `getProfile()` cachea 5 min y el middleware/layout seguirían viendo el valor viejo.
 16. **Nunca cambiar `BETTER_AUTH_SECRET`** de un entorno con cuentas: cierra todas las sesiones y deja ilegible el 2FA de todas (cada cuenta tendría que configurarlo de nuevo con ayuda de un admin).
 17. **Nunca saltarse el 2FA ni el límite de intentos.** Las actions usan `requireActiveProfile()` (exige 2FA) y `enforceRateLimit()` en todo lo que reciba una contraseña o un código. Una action nueva de ese tipo lleva su límite.
 18. **Nunca montar el handler HTTP de Better Auth** (`/api/auth/[...all]`) sin revisar el hook `before` de `src/lib/auth.ts` ni el límite de intentos: hoy todo pasa por Server Actions.

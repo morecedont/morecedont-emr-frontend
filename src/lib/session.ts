@@ -23,7 +23,7 @@ const getUser = cache(async () => {
 })
 
 // Prisma fetch cached 5 min per user ID across requests.
-// Invalidate with revalidateTag(`profile-<id>`) when admin approves/rejects.
+// Invalidate with updateTag(`profile-<id>`) when admin approves/rejects.
 function fetchProfileFromDB(userId: string) {
   return unstable_cache(
     () => prisma.profiles.findUnique({ where: { id: userId } }),

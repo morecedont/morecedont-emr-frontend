@@ -3,13 +3,31 @@
 
 import { NextResponse } from "next/server"
 import { requireActiveProfile } from "@/lib/session"
-import { getAuthUrl, signState } from "@/lib/google/oauth"
+import {
+  getAuthUrl,
+  createState,
+  STATE_COOKIE,
+  STATE_COOKIE_PATH,
+  STATE_TTL_SECONDS,
+} from "@/lib/google/oauth"
 
 export async function GET(request: Request) {
-  const origin = new URL(request.url).origin
+  const url = new URL(request.url)
   const profile = await requireActiveProfile()
   if (!profile) {
-    return NextResponse.redirect(new URL("/login", origin))
+    return NextResponse.redirect(new URL("/login", url.origin))
   }
-  return NextResponse.redirect(getAuthUrl(signState(profile.id)))
+
+  const { state, nonce } = createState(profile.id)
+  const response = NextResponse.redirect(getAuthUrl(state))
+  // sameSite "lax": la vuelta desde Google es una navegación GET de primer nivel,
+  // así que la cookie viaja. Solo se manda al callback.
+  response.cookies.set(STATE_COOKIE, nonce, {
+    httpOnly: true,
+    secure: url.protocol === "https:",
+    sameSite: "lax",
+    path: STATE_COOKIE_PATH,
+    maxAge: STATE_TTL_SECONDS,
+  })
+  return response
 }

@@ -1,6 +1,6 @@
 "use server"
 
-import { revalidatePath, revalidateTag } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
 import { headers } from "next/headers"
 import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
@@ -45,7 +45,10 @@ export async function approveDoctor(
   }
 
   revalidatePath("/solicitudes")
-  revalidateTag(`profile-${doctorId}`, "max")
+  // updateTag (no revalidateTag "max"): el cambio de status tiene que verse en la
+  // próxima request del doctor. Con "max" la primera lectura devolvía el perfil
+  // viejo y el layout lo mandaba a /login una vez antes de dejarlo entrar.
+  updateTag(`profile-${doctorId}`)
   return {}
 }
 
@@ -70,7 +73,10 @@ export async function rejectDoctor(
   await audit({ action: "doctor.rejected", actorId: profile.id, targetId: doctorId })
 
   revalidatePath("/solicitudes")
-  revalidateTag(`profile-${doctorId}`, "max")
+  // updateTag (no revalidateTag "max"): el cambio de status tiene que verse en la
+  // próxima request del doctor. Con "max" la primera lectura devolvía el perfil
+  // viejo y el layout lo mandaba a /login una vez antes de dejarlo entrar.
+  updateTag(`profile-${doctorId}`)
   return {}
 }
 
