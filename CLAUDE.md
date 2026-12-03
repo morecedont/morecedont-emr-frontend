@@ -66,7 +66,8 @@ morecedont-emr-frontend/
 ├── prisma.config.ts                # Apunta a prisma/migrations (carpeta no existe)
 ├── scripts/
 │   ├── local-db/                   # Postgres local (npm run db:local) y cuentas *@local.test (db:local:seed)
-│   └── e2e/                        # Pruebas de punta a punta de auth (npm run test:e2e, solo base local)
+│   ├── e2e/                        # Pruebas de punta a punta de auth (npm run test:e2e, solo base local)
+│   └── migrate-accounts/           # SQL para pasar las cuentas de Supabase Auth a Better Auth (lo aplica una persona)
 ├── public/                         # Assets estáticos (logos, hero-section-dental.jpg)
 ├── types/supabase.d.ts             # Tipo Profile mínimo (legacy; preferir tipos de Prisma)
 ├── src/
@@ -205,6 +206,7 @@ morecedont-emr-frontend/
 - **No existe carpeta `prisma/migrations/`** y `prisma/seed.ts` es un no-op.
 - **El DDL canónico vive en `doc/schema.sql`** y se aplica manualmente en Supabase (SQL Editor) cuando se modifica.
 - `prisma.config.ts` apunta a `prisma/migrations` para futuro uso, pero **hoy las migraciones se gestionan manualmente**.
+- **Migración de cuentas a Better Auth** (staging y producción): `scripts/migrate-accounts/` (precheck, migración en una transacción y rollback). En una base con datos se corre eso, no la sección de Better Auth de `doc/schema.sql`. Ver su README.
 - `npm run build` ejecuta `prisma generate && next build` — sólo regenera el cliente, **no aplica DDL**.
 - **NUNCA correr `prisma migrate dev`, `prisma migrate deploy`, `prisma db push` ni `prisma db pull` automáticamente.** Si necesitás un cambio de schema: editá `prisma/schema.prisma`, escribí el SQL equivalente, y pedí confirmación al usuario antes de tocar la base.
 
@@ -417,6 +419,7 @@ Base local y pruebas:
 npm run db:local       # Postgres local en el puerto 54329 con doc/schema.sql
 npm run db:local:seed  # cuentas *@local.test (admin, doctores activos, pendiente, rechazado)
 npm run test:e2e       # pruebas de auth contra next dev y la base local (ver scripts/e2e/README.md)
+npm run test:migrate-accounts  # prueba la migración de cuentas en una base local de prueba
 ```
 
 No hay typecheck dedicado: `npx tsc --noEmit` a mano.

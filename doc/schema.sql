@@ -797,8 +797,9 @@ ALTER TABLE "rate_limit" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "audit_log" ENABLE ROW LEVEL SECURITY;
 
 -- El perfil cuelga de la cuenta de Better Auth (antes, de auth.users de Supabase).
--- En una base que ya tiene datos, este cambio va en el script de migración, después
--- de copiar las cuentas a "user": DROP CONSTRAINT profiles_id_fkey y este ADD.
+-- En una base que ya tiene datos (staging, producción) no se aplica esta sección:
+-- se corre scripts/migrate-accounts/2-migrate.sql, que crea estas tablas, copia las
+-- cuentas de auth.users a "user" y recién después cambia profiles_id_fkey.
 ALTER TABLE "profiles" ADD CONSTRAINT "profiles_id_fkey" FOREIGN KEY ("id") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
 
 -- ============ Storage: buckets ============

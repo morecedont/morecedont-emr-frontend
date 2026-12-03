@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS auth.users (
   email text,
   encrypted_password text,
   email_confirmed_at timestamptz,
+  deleted_at timestamptz,
+  banned_until timestamptz,
   created_at timestamptz DEFAULT now(),
   updated_at timestamptz DEFAULT now()
 );

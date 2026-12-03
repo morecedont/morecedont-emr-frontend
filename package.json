@@ -9,7 +9,8 @@
     "lint": "eslint",
     "db:local": "node scripts/local-db/start.mjs",
     "db:local:seed": "node scripts/local-db/seed-test-users.mjs",
-    "test:e2e": "node scripts/e2e/two-factor.mjs && node scripts/e2e/rate-limit.mjs && node scripts/e2e/admin.mjs && node scripts/e2e/uploads.mjs"
+    "test:e2e": "node scripts/e2e/two-factor.mjs && node scripts/e2e/rate-limit.mjs && node scripts/e2e/admin.mjs && node scripts/e2e/uploads.mjs",
+    "test:migrate-accounts": "node scripts/migrate-accounts/test-local.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.2",
