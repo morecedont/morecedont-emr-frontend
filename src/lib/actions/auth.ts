@@ -8,8 +8,25 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { audit, enforceRateLimit } from "@/lib/audit"
-import { WINDOW_15_MIN, WINDOW_1_HOUR, clientIp, resetRateLimit } from "@/lib/rate-limit"
+import {
+  WINDOW_15_MIN,
+  WINDOW_1_HOUR,
+  clientIp,
+  consumeRateLimit,
+  resetRateLimit,
+  type RateLimitRule,
+} from "@/lib/rate-limit"
 import { PHONE_TAKEN_MESSAGE, SPECIALTIES, isReservedTestEmail, isValidEmail, normalizePhone } from "@/lib/validation"
+
+// Un código nuevo como mucho por minuto y por correo. La espera se cuenta en
+// rate_limit y no mirando la tabla verification: signUp la marca exista o no el
+// correo, así "reenviar código" responde igual en los dos casos (si mirara los
+// códigos guardados, un correo con cuenta, que no recibe código, se delataría).
+const RESEND_CODE_WAIT_SECONDS = 60
+const RESEND_CODE_WAIT_MESSAGE = "Espera un minuto antes de pedir otro código."
+function resendCodeWait(email: string): RateLimitRule {
+  return { scope: "resend-code:wait", value: email, limit: 1, windowSeconds: RESEND_CODE_WAIT_SECONDS }
+}
 
 function apiErrorCode(err: unknown): string | undefined {
   return isAPIError(err) ? (err.body as { code?: string } | undefined)?.code : undefined
@@ -51,6 +68,7 @@ export async function signIn(email: string, password: string) {
     if (apiErrorCode(err) === "EMAIL_NOT_VERIFIED") {
       // Solo llega aquí con la contraseña correcta. Better Auth ya mandó un código nuevo.
       await resetRateLimit("login:email", normalizedEmail)
+      await consumeRateLimit([resendCodeWait(normalizedEmail)])
       redirect(verifyUrl(normalizedEmail))
     }
     if (isAPIError(err)) {
@@ -239,6 +257,8 @@ export async function signUp(data: SignUpData) {
     console.error("signUp:", err)
     return { error: "No se pudo crear la cuenta. Intenta de nuevo." }
   }
+  // Empieza la espera para reenviar el código, con cuenta nueva o ya existente.
+  await consumeRateLimit([resendCodeWait(email)])
 
   // Si el correo ya existía, el id es ficticio y no hay fila: misma respuesta.
   const created = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } })
@@ -306,8 +326,6 @@ export async function verifyEmailCode(
   redirect("/register/pending")
 }
 
-const RESEND_CODE_WAIT_SECONDS = 60
-
 /**
  * Manda un código nuevo. Respuesta neutra (no dice si el correo está registrado)
  * y como mucho uno por minuto por correo.
@@ -323,14 +341,16 @@ export async function resendVerificationCode(
   ])
   if (limited) return { error: limited }
 
-  const last = await prisma.verification.findFirst({
-    where: { identifier: `email-verification-otp-${normalizedEmail}` },
-    orderBy: { createdAt: "desc" },
-    select: { createdAt: true },
+  const wait = await consumeRateLimit([resendCodeWait(normalizedEmail)])
+  if (wait.limited) return { error: RESEND_CODE_WAIT_MESSAGE }
+
+  // A una cuenta ya verificada no se le manda código: no le sirve y la confunde.
+  // La respuesta es la misma, así que no delata si el correo tiene cuenta.
+  const verified = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    select: { emailVerified: true },
   })
-  if (last && Date.now() - last.createdAt.getTime() < RESEND_CODE_WAIT_SECONDS * 1000) {
-    return { error: "Espera un minuto antes de pedir otro código." }
-  }
+  if (verified?.emailVerified) return {}
 
   try {
     await auth.api.sendVerificationOTP({ body: { email: normalizedEmail, type: "email-verification" } })
