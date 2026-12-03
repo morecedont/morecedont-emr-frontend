@@ -133,7 +133,7 @@ morecedont-emr-frontend/
 │       │   ├── patients.ts         # CRUD paciente, transferencia, historia (draft/confirmar), antecedentes, examen, endo, plan…
 │       │   └── payments.ts         # addPayment
 │       └── constants/endodontics.ts # FILE_SIZES (limas), CANAL_CODES, CanalEntry type
-├── next.config.ts                  # Config vacía (default Next 16)
+├── next.config.ts                  # Headers de seguridad (CSP, HSTS, X-Frame-Options…) y logging de Server Actions apagado
 ├── vercel.json                     # Región pdx1
 ├── eslint.config.mjs               # Flat config con next/core-web-vitals + next/typescript
 ├── postcss.config.mjs              # Solo @tailwindcss/postcss
@@ -470,6 +470,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 17. **Nunca saltarse el 2FA ni el límite de intentos.** Las actions usan `requireActiveProfile()` (exige 2FA) y `enforceRateLimit()` en todo lo que reciba una contraseña o un código. Una action nueva de ese tipo lleva su límite.
 18. **Nunca montar el handler HTTP de Better Auth** (`/api/auth/[...all]`) sin revisar el hook `before` de `src/lib/auth.ts` ni el límite de intentos: hoy todo pasa por Server Actions.
 19. **Nunca usar la service role fuera de `src/lib/storage.ts`** ni mandarla al navegador. El navegador sube solo con URLs firmadas por el servidor.
+20. **Nunca abrir la CSP de `next.config.ts` con comodines** (`*`, `https:`) ni sacar `frame-ancestors 'none'`. Un script, fuente, imagen o iframe de otro dominio se agrega con su origen exacto en la directiva que corresponde. Los orígenes de Supabase salen de `NEXT_PUBLIC_SUPABASE_URL` en el momento del build, así que esa variable tiene que estar disponible al compilar. `npm run test:e2e` revisa los headers.
 
 ## 11. Estado actual del proyecto
 

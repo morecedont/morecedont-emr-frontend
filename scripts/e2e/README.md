@@ -6,6 +6,7 @@ Llaman a las Server Actions por HTTP, igual que el navegador, contra `next dev` 
 - `rate-limit.mjs`: límite de intentos de login, recuperación y acciones con contraseña, y su registro en `audit_log`.
 - `admin.mjs`: contador de solicitudes y reinicio del 2FA de otra cuenta desde `/solicitudes`.
 - `uploads.mjs`: controles del servidor antes de firmar una subida. La subida real a Supabase Storage no se prueba aquí.
+- `headers.mjs`: headers de seguridad (CSP, HSTS, `X-Frame-Options` y otros) en una página pública y en una con sesión.
 
 **Solo local.** Borran filas de `rate_limit` y `audit_log`, crean y borran un admin temporal y cambian el 2FA de las cuentas de prueba. `lib.mjs` corta si la base o la app no están en `localhost`.
 
