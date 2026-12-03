@@ -15,7 +15,14 @@ export type PersonalInfo = {
   address: string | null
 }
 
-export default function PersonalInfoCard({ patient }: { patient: PersonalInfo }) {
+export default function PersonalInfoCard({
+  patient,
+  canEdit = true,
+}: {
+  patient: PersonalInfo
+  /** false para el doctor anterior de un paciente transferido: solo lectura. */
+  canEdit?: boolean
+}) {
   const dob = patient.dateOfBirth
     ? format(new Date(patient.dateOfBirth), "dd/MM/yyyy", { locale: es })
     : "—"
@@ -24,12 +31,14 @@ export default function PersonalInfoCard({ patient }: { patient: PersonalInfo })
     <div className="bg-white rounded-xl border border-outline-variant/10 p-5">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-bold text-on-surface">Información personal</h3>
-        <Link
-          href={`/patients/${patient.id}/edit`}
-          className="text-xs font-semibold text-sidebar-active hover:underline"
-        >
-          Editar
-        </Link>
+        {canEdit && (
+          <Link
+            href={`/patients/${patient.id}/edit`}
+            className="text-xs font-semibold text-sidebar-active hover:underline"
+          >
+            Editar
+          </Link>
+        )}
       </div>
       <div className="space-y-3">
         <div>

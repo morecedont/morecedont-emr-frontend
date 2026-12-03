@@ -21,11 +21,14 @@ export default function ClinicalInfoCard({
   patientId,
   doctorId,
   hasHistory,
+  canEdit = true,
 }: {
   info: ClinicalInfo
   patientId: string
   doctorId: string
   hasHistory: boolean
+  /** false para el doctor anterior de un paciente transferido: solo lectura. */
+  canEdit?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [selectedClinic, setSelectedClinic] = useState<SelectedClinic | null>(
@@ -66,7 +69,7 @@ export default function ClinicalInfoCard({
     <div className="bg-white rounded-xl border border-outline-variant/10 p-5">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-bold text-on-surface">Información clínica</h3>
-        {hasHistory && !editing && (
+        {canEdit && hasHistory && !editing && (
           <button
             type="button"
             onClick={() => setEditing(true)}
