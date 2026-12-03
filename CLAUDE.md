@@ -471,6 +471,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 18. **Nunca montar el handler HTTP de Better Auth** (`/api/auth/[...all]`) sin revisar el hook `before` de `src/lib/auth.ts` ni el límite de intentos: hoy todo pasa por Server Actions.
 19. **Nunca usar la service role fuera de `src/lib/storage.ts`** ni mandarla al navegador. El navegador sube solo con URLs firmadas por el servidor.
 20. **Nunca abrir la CSP de `next.config.ts` con comodines** (`*`, `https:`) ni sacar `frame-ancestors 'none'`. Un script, fuente, imagen o iframe de otro dominio se agrega con su origen exacto en la directiva que corresponde. Los orígenes de Supabase salen de `NEXT_PUBLIC_SUPABASE_URL` en el momento del build, así que esa variable tiene que estar disponible al compilar. `npm run test:e2e` revisa los headers.
+21. **Nunca cargar Google Analytics (ni otro tracker) fuera de la landing.** Manda a terceros la URL completa: ids de pacientes, tokens de recuperación, correos. Vive en `src/app/(home)/components/LandingAnalytics.tsx`, y los links de la landing hacia la app son `<a>`, no `<Link>`, para que no siga cargado en la app.
 
 ## 11. Estado actual del proyecto
 

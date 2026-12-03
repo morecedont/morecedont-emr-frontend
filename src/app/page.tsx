@@ -9,6 +9,7 @@ import ForWhomSection from "./(home)/components/ForWhomSection"
 import FAQSection from "./(home)/components/FAQSection"
 import CTASection from "./(home)/components/CTASection"
 import Footer from "./(home)/components/Footer"
+import LandingAnalytics from "./(home)/components/LandingAnalytics"
 
 export default async function HomePage() {
   const userId = await getSessionUserId()
@@ -35,6 +36,7 @@ export default async function HomePage() {
         <CTASection />
       </main>
       <Footer />
+      <LandingAnalytics />
     </>
   )
 }
