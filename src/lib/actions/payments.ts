@@ -17,8 +17,11 @@ export async function addPayment(
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
+  // Cobra el doctor actual del paciente, no quien creó la historia: después de una
+  // transferencia el doctor anterior ya no puede registrar pagos (CLAUDE.md, regla 11).
   const history = await prisma.medical_histories.findFirst({
-    where: { id: medicalHistoryId, doctor_id: profile.id },
+    where: { id: medicalHistoryId, patients: { current_doctor_id: profile.id } },
+    select: { id: true },
   })
   if (!history) return { error: "No autorizado" }
 
