@@ -26,7 +26,10 @@ export default function AppointmentPill({
   return (
     <button
       type="button"
-      onClick={() => onClick?.(appointment)}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick?.(appointment)
+      }}
       title={`${time} · ${appointment.patient.full_name}`}
       className={`w-full h-7 truncate text-left bg-teal-surface text-teal-accent px-2 rounded-md text-[10px] font-bold border border-teal-border border-l-4 ${
         BORDER_BY_STATUS[appointment.status]
