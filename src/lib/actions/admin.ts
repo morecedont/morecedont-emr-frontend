@@ -5,19 +5,11 @@ import { headers } from "next/headers"
 import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
 import { isAPIError } from "better-auth/api"
-import { auth } from "@/lib/auth"
+import { auth, siteUrl } from "@/lib/auth"
 import { sendTwoFactorResetEmail, sendWelcomeEmail } from "@/lib/resend"
 import { countPendingRequests } from "@/lib/data/pending-requests"
 import { audit, enforceRateLimit } from "@/lib/audit"
 import { WINDOW_15_MIN } from "@/lib/rate-limit"
-
-async function getOrigin(): Promise<string> {
-  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL
-  const h = await headers()
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000"
-  const proto = h.get("x-forwarded-proto") ?? "http"
-  return `${proto}://${host}`
-}
 
 export async function approveDoctor(
   doctorId: string
@@ -40,7 +32,7 @@ export async function approveDoctor(
   await audit({ action: "doctor.approved", actorId: profile.id, targetId: doctorId })
 
   try {
-    const origin = await getOrigin()
+    const origin = siteUrl()
     await sendWelcomeEmail({
       to: doctor.email,
       doctorName: doctor.full_name,
@@ -133,7 +125,7 @@ export async function resetTwoFactor(
   await audit({ action: "two_factor.reset_by_admin", actorId: profile.id, targetId: userId })
 
   try {
-    const origin = await getOrigin()
+    const origin = siteUrl()
     await sendTwoFactorResetEmail({ to: target.email, name: target.full_name, loginUrl: `${origin}/login` })
   } catch (err) {
     console.error("resetTwoFactor — email error:", err)

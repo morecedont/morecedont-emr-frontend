@@ -18,8 +18,26 @@ import {
 // (Better Auth usa scrypt por defecto).
 const BCRYPT_COST = 10
 
+/**
+ * Origen de los links de los correos (recuperación, bienvenida, 2FA). Sale siempre
+ * de la configuración, nunca del header Host del pedido: con Host, alguien podría
+ * hacer que el link de recuperación apunte a otro dominio. En producción, si falta
+ * NEXT_PUBLIC_SITE_URL (o BETTER_AUTH_URL), falla en vez de inventar uno: el correo
+ * no sale y queda el error en el log.
+ */
 export function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(/\/$/, "")
+  const configured = (process.env.NEXT_PUBLIC_SITE_URL || process.env.BETTER_AUTH_URL || "").trim()
+  if (!configured) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Falta NEXT_PUBLIC_SITE_URL: los links de los correos no tienen a dónde apuntar")
+    }
+    return "http://localhost:3000"
+  }
+  const url = new URL(configured)
+  if (process.env.NODE_ENV === "production" && url.protocol !== "https:" && url.hostname !== "localhost") {
+    throw new Error("NEXT_PUBLIC_SITE_URL tiene que ser https en producción")
+  }
+  return url.origin
 }
 
 // Los mails salen con after(): la respuesta no espera a Resend. Así tarda lo mismo

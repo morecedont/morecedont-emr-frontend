@@ -12,7 +12,7 @@ Este repositorio es el **frontend** (Next.js App Router). Supabase se usa solo c
 
 | Capa | Tecnología | Versión |
 |---|---|---|
-| Framework | Next.js (App Router) | `16.2.1` |
+| Framework | Next.js (App Router) | `16.4.6` |
 | Runtime React | React + React DOM | `19.2.4` |
 | Lenguaje | TypeScript (strict) | `^5` |
 | Estilos | Tailwind CSS v4 (`@tailwindcss/postcss`) | `^4` |
@@ -253,7 +253,7 @@ Estados del perfil:
 
 ### Límite de intentos (`src/lib/rate-limit.ts` + `enforceRateLimit` en `src/lib/audit.ts`)
 
-Tabla `rate_limit`, contador atómico por clave (la clave guarda un hash, no el correo ni la IP). Pasado el límite la action responde "Demasiados intentos. Espera N minutos…" y la primera vez queda en `audit_log`.
+Tabla `rate_limit`, contador atómico por clave (la clave guarda un hash, no el correo ni la IP). La IP sale de `src/lib/client-ip.ts`, que solo confía en lo que pone el hosting (ver `TRUSTED_PROXY_HOPS` y `CLIENT_IP_HEADER` en §9). Pasado el límite la action responde "Demasiados intentos. Espera N minutos…" y la primera vez queda en `audit_log`.
 
 | Acción | Límite |
 |---|---|
@@ -420,6 +420,7 @@ npm run db:local       # Postgres local en el puerto 54329 con doc/schema.sql
 npm run db:local:seed  # cuentas *@local.test (admin, doctores activos, pendiente, rechazado)
 npm run test:e2e       # pruebas de auth contra next dev y la base local (ver scripts/e2e/README.md)
 npm run test:migrate-accounts  # prueba la migración de cuentas en una base local de prueba
+npm run test:unit      # pruebas unitarias sin base ni app (scripts/unit, node --test)
 ```
 
 No hay typecheck dedicado: `npx tsc --noEmit` a mano.
@@ -435,7 +436,9 @@ Solo nombres; los valores viven en `.env` (local) y en Vercel. Detalle por entor
 - `NEXT_PUBLIC_SUPABASE_URL` — URL del proyecto de Supabase (la usa Storage desde el servidor).
 - `SUPABASE_SERVICE_ROLE_KEY` — Storage desde el servidor (`src/lib/storage.ts`). Nunca en el cliente ni con prefijo `NEXT_PUBLIC_`.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — ya no se usa en el código (era de Supabase Auth).
-- `NEXT_PUBLIC_SITE_URL` — origen para links de emails y redirects (aprobación, recuperación de contraseña).
+- `NEXT_PUBLIC_SITE_URL` — origen de los links de los correos (`siteUrl()` en `src/lib/auth.ts`). **Obligatoria en producción y con https**: sin ella los correos no salen. Nunca armar links con el header `Host`.
+- `TRUSTED_PROXY_HOPS` — fuera de Vercel: cuántos proxies propios agregan su IP al final de `x-forwarded-for` (1 por defecto). En Vercel no se usa.
+- `CLIENT_IP_HEADER` — opcional: header donde el hosting deja la IP real (por ejemplo `cf-connecting-ip`). Manda sobre `x-forwarded-for`.
 - `AUTH_SECRET` — **no es legacy**: cifra los tokens de Google (`lib/google/crypto.ts`) y firma el `state` de OAuth. Cambiarlo en un entorno invalida todos los calendarios conectados.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` — OAuth de Google Calendar.
 - `RESEND_API_KEY` — envío de emails.
