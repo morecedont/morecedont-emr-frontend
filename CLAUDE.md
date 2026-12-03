@@ -254,7 +254,7 @@ Adicionalmente, el layout `(dashboard)/layout.tsx` revalida con `requireActivePr
 ### Helpers de sesión (`src/lib/session.ts`)
 
 - `getSession()` → devuelve la session de Supabase.
-- `getProfile()` → devuelve el `profiles` row (vía Prisma) con cualquier `status`, o `null`. Solo para `/register/pending`. Valida el usuario con `getUser()` por request y **cachea el perfil 5 min** con `unstable_cache` (tag `profile-<id>`). Cualquier cambio de `status`, `role` o datos del perfil tiene que llamar `revalidateTag(`profile-<id>`, "max")`, o el cambio tarda hasta 5 min en verse.
+- `getProfile()` → devuelve el `profiles` row (vía Prisma) con cualquier `status`, o `null`. Solo para `/register/pending`. Valida el usuario con `getUser()` por request y **cachea el perfil 5 min** con `unstable_cache` (tag `profile-<id>`). Cualquier cambio de `status`, `role` o datos del perfil tiene que llamar `updateTag(`profile-<id>`)` desde la Server Action (o `revalidateTag(`profile-<id>`, { expire: 0 })` fuera de una action). Con `revalidateTag(..., "max")` la primera lectura devuelve el perfil viejo y el layout puede mandar a `/login` a una cuenta recién aprobada.
 - `requireActiveProfile()` → el perfil solo si `status === "active"`; si no, `null`. **Es el helper canónico** para Server Actions, páginas del dashboard y route handlers: una cuenta `pending` o `rejected` no puede llamar actions aunque haga el POST directo. Usar `getProfile()` en su lugar es un bug.
 
 ## 6. Componentes clave
@@ -418,7 +418,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 12. **Nunca crear un paciente sin `current_doctor_id` = el doctor de la sesión,** ni transferirlo fuera de `transferPatient` (que valida dueño y destino y registra en `patient_transfers` dentro de una transacción).
 13. **Nunca pasar Decimals de Prisma directo a Client Components** — convertir a `number` o `string` antes (no son JSON-serializables).
 14. **Nunca cambiar `AUTH_SECRET` de un entorno con calendarios conectados** ni guardar tokens de Google sin cifrar: los tokens existentes quedarían ilegibles y cada doctor tendría que reconectar.
-15. **Nunca cambiar `status`, `role` ni datos de un perfil sin `revalidateTag(`profile-<id>`, "max")`.** `getProfile()` cachea 5 min y el middleware/layout seguirían viendo el valor viejo.
+15. **Nunca cambiar `status`, `role` ni datos de un perfil sin `updateTag(`profile-<id>`)`.** `getProfile()` cachea 5 min y el middleware/layout seguirían viendo el valor viejo.
 
 ## 11. Estado actual del proyecto
 
