@@ -10,6 +10,7 @@ const cleanup = async () => {
   await q(`delete from rate_limit`)
 }
 await cleanup()
+await q(`delete from verification where identifier = $1`, [`email-verification-otp-${DOCTOR}`])
 await warmUp("/register", "/register/verify?email=x%40local.test")
 
 const form = (email, phone) => ({
@@ -40,6 +41,10 @@ const verify = (email) => action(jar(), "/register/verify", "verifyEmailCode", [
 const resend = (email) => action(jar(), "/register/verify", "resendVerificationCode", [email])
 const vNuevo = await verify(NEW), vExistente = await verify(DOCTOR)
 check("código incorrecto: mismo mensaje", vNuevo.error === vExistente.error, `${vNuevo.error} | ${vExistente.error}`)
+// Un código vencido guardado no cambia el mensaje (si no, delataría la cuenta).
+await q(`update verification set expires_at = now() - interval '1 minute' where identifier = $1`, [`email-verification-otp-${NEW}`])
+const vVencido = await verify(NEW), vSinCuenta = await verify("nadie-e2e@local.test")
+check("código vencido: mismo mensaje que un correo sin cuenta", vVencido.error === vSinCuenta.error, `${vVencido.error} | ${vSinCuenta.error}`)
 const rNuevo = await resend(NEW), rExistente = await resend(DOCTOR)
 check("reenviar código justo después: misma respuesta", rNuevo.error === rExistente.error, `${rNuevo.error} | ${rExistente.error}`)
 check("reenviar código justo después: pide esperar", rNuevo.error?.includes("Espera un minuto"), rNuevo.error ?? "")

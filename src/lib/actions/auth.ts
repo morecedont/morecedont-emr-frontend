@@ -314,14 +314,14 @@ export async function verifyEmailCode(
   try {
     await auth.api.verifyEmailOTP({ body: { email: normalizedEmail, otp }, headers: await headers() })
   } catch (err) {
-    const errCode = apiErrorCode(err)
-    if (errCode === "OTP_EXPIRED") return { error: "El código venció. Pide uno nuevo." }
-    if (errCode === "TOO_MANY_ATTEMPTS") return { error: "Demasiados intentos. Pide un código nuevo." }
     if (!isAPIError(err)) {
       console.error("verifyEmailCode:", err)
       return { error: "No se pudo verificar el código. Intenta de nuevo." }
     }
-    return { error: "El código no es correcto." }
+    // Un solo mensaje para código incorrecto, vencido o con demasiados intentos:
+    // "venció" o "demasiados intentos" solo salen si hay un código guardado, y
+    // eso delataría que el correo tiene una cuenta sin confirmar.
+    return { error: "El código no es correcto o ya venció. Si no te funciona, pide uno nuevo." }
   }
   redirect("/register/pending")
 }
