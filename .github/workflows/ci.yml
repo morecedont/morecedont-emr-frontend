@@ -40,7 +40,11 @@ jobs:
           cache: npm
 
       - name: Secreto de Better Auth solo para esta corrida
-        run: echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+        # Enmascarado: aunque no sirve fuera de esta corrida, no tiene que verse en el log.
+        run: |
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          echo "BETTER_AUTH_SECRET=$secret" >> "$GITHUB_ENV"
 
       - run: npm ci
       - run: npx prisma generate
