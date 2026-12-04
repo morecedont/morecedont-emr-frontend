@@ -192,6 +192,28 @@ check("después: el A no puede devolvérselo", r.blocked && (await one(`select c
 r = await run(b, PAGES.editar, "updatePatient", [P, { ...patientData, fullName: NAME, occupation: "Editado por B" }])
 check("después: el B sí edita la ficha", !r.blocked, r.error)
 
+// La historia que creó el A, ahora en lectura: sin controles de edición, y el
+// editor lo devuelve a la vista de lectura.
+const historiaA = await get(a, PAGES.historia)
+check("después: la historia del A no ofrece editar", allowed(historiaA) && !historiaA.html.includes(`${PAGES.historia}/edit`) && !historiaA.html.includes("Agregar pago"))
+check("después: la historia le explica al A por qué", historiaA.html.includes("Puedes leer esta historia, pero no editarla"))
+const editorA = await get(a, PAGES.editarHistoria)
+check("después: el editor manda al A a la vista de lectura", (editorA.location === PAGES.historia || editorA.html.includes("NEXT_REDIRECT")) && !editorA.html.includes("Los cambios se guardan por paso"), editorA.location ?? editorA.status)
+const historiaB = await get(b, PAGES.historia)
+check("después: el B sí ve los controles de edición", historiaB.html.includes(`${PAGES.historia}/edit`))
+
+// Borradores del A después del traspaso: el A ya no los confirma, ni los descarta
+// ni se los limpia; el doctor actual sí decide.
+r = await run(a, PAGES.historia, "confirmMedicalHistory", [H2, P])
+check("después: el A no confirma su borrador", r.blocked && (await one(`select status from medical_histories where id=$1`, [H2])).status === "draft", r.error)
+r = await run(a, PAGES.historia, "discardDraftHistory", [H2, P])
+check("después: el A no descarta su borrador", r.blocked && (await count(`select count(*)::int n from medical_histories where id=$1`, [H2])) === 1, r.error)
+const H5 = (await one(`insert into medical_histories (patient_id, doctor_id, status, created_at) values ($1, $2, 'draft', now() - interval '2 hours') returning id`, [P, A])).id
+await run(a, PAGES.ficha, "cleanupOrphanedDrafts", [P])
+check("después: limpiar borradores del A no toca el paciente del B", (await count(`select count(*)::int n from medical_histories where id=$1`, [H5])) === 1)
+r = await run(b, PAGES.historia, "confirmMedicalHistory", [H2, P])
+check("después: el B sí confirma el borrador", !r.blocked && (await one(`select status from medical_histories where id=$1`, [H2])).status === "active", r.error)
+
 // Pagos después de la transferencia: cobra el doctor actual.
 const payA = await run(a, PAGES.historia, "addPayment", [H, payment])
 const afterA = await payments()

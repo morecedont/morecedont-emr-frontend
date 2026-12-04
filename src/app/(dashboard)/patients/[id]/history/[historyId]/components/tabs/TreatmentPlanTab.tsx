@@ -21,6 +21,7 @@ export type TreatmentPayment = {
 }
 
 interface TreatmentPlanTabProps {
+  canEdit?: boolean
   items: TreatmentItem[]
   payments: TreatmentPayment[]
   currency: string
@@ -32,7 +33,7 @@ function fmt(val: string): string {
   return isNaN(n) ? "0.00" : n.toFixed(2)
 }
 
-export default function TreatmentPlanTab({ items, payments, currency, historyId }: TreatmentPlanTabProps) {
+export default function TreatmentPlanTab({ items, payments, currency, historyId, canEdit = true }: TreatmentPlanTabProps) {
   const [showForm, setShowForm] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -137,6 +138,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
       <div className="bg-surface-container-low rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4">
           <h3 className="font-extrabold text-on-surface">Historial de pagos</h3>
+          {canEdit && (
           <button
             onClick={() => setShowForm((v) => !v)}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-sidebar-active text-white text-xs font-semibold rounded-lg"
@@ -144,10 +146,11 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
             <span className="material-symbols-outlined text-[14px]">add</span>
             Agregar pago
           </button>
+          )}
         </div>
 
         {/* Inline add form */}
-        {showForm && (
+        {canEdit && showForm && (
           <form onSubmit={handleSubmit} className="mx-5 mb-4 p-4 bg-surface-container rounded-xl space-y-3">
             <p className="text-xs font-bold uppercase tracking-widest text-secondary mb-2">Nuevo pago</p>
             {error && <p className="text-xs text-error">{error}</p>}

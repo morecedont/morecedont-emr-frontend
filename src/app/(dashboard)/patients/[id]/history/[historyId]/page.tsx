@@ -76,6 +76,7 @@ export default async function HistoryDetailPage({
     updatedAt: history.updated_at.toISOString(),
     doctorName: history.profiles.full_name,
     status: derivedStatus,
+    canEdit: isCurrentDoctor,
   }
 
   // Medical background
@@ -204,6 +205,8 @@ export default async function HistoryDetailPage({
     // Carpeta del storage donde sube el doctor de la sesión (no el creador de la historia)
     doctorId: profile.id,
     currency: history.currency,
+    // Solo el doctor actual del paciente edita; el creador anterior la lee.
+    canEdit: isCurrentDoctor,
     bg,
     exam,
     toothRecords,
@@ -245,8 +248,15 @@ export default async function HistoryDetailPage({
       </div>
 
       <HistoryHeader data={headerData} />
-      {derivedStatus === "draft" && (
+      {derivedStatus === "draft" && isCurrentDoctor && (
         <DraftBanner historyId={historyId} patientId={id} />
+      )}
+      {!isCurrentDoctor && (
+        <div className="px-4 sm:px-6 lg:px-8 pt-4">
+          <p className="max-w-7xl mx-auto rounded-xl bg-surface-container px-4 py-3 text-sm text-on-surface-variant">
+            Este paciente ahora lo atiende otro doctor. Puedes leer esta historia, pero no editarla.
+          </p>
+        </div>
       )}
       <HistoryTabs data={tabsData} />
     </div>

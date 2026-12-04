@@ -90,12 +90,13 @@ const SYSTEMS = [
 ]
 
 interface MedicalBackgroundTabProps {
+  canEdit?: boolean
   bg: BgData
   patientId: string
   historyId: string
 }
 
-export default function MedicalBackgroundTab({ bg, patientId, historyId }: MedicalBackgroundTabProps) {
+export default function MedicalBackgroundTab({ bg, patientId, historyId, canEdit = true }: MedicalBackgroundTabProps) {
   const hasAllergy = bg?.immun_drug_allergy || bg?.blood_easy_bleeding
 
   return (
@@ -247,12 +248,14 @@ export default function MedicalBackgroundTab({ bg, patientId, historyId }: Medic
             <div>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-extrabold text-on-surface">Observaciones clínicas y alergias</h3>
+                {canEdit && (
                 <a
                   href={`/patients/${patientId}/history/${historyId}/edit`}
                   className="text-xs font-semibold text-sidebar-active hover:underline"
                 >
                   Editar
                 </a>
+                )}
               </div>
               <div className="bg-surface-container-low rounded-xl p-5 space-y-4">
                 {bg?.clinical_observations && (
