@@ -16,9 +16,11 @@ interface Props {
   patient: { id: string; full_name: string }
   attachments: PatientAttachmentRecord[]
   patientId: string
+  /** Solo el doctor actual del paciente borra archivos (no quien tiene acceso compartido). */
+  canDelete: boolean
 }
 
-export default function PatientFilesGallery({ patient, attachments: initialAttachments, patientId }: Props) {
+export default function PatientFilesGallery({ patient, attachments: initialAttachments, patientId, canDelete }: Props) {
   const [attachments, setAttachments] = useState(initialAttachments)
   const [activeFilter, setActiveFilter] = useState<FilterType>("all")
   const [previewFile, setPreviewFile] = useState<PatientAttachmentRecord | null>(null)
@@ -273,7 +275,7 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                                 </p>
                               </div>
 
-                              {isConfirming ? (
+                              {!canDelete ? null : isConfirming ? (
                                 <div className="flex items-center gap-1.5">
                                   <p className="text-[11px] text-error flex-1">¿Eliminar?</p>
                                   <button

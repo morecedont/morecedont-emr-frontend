@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import HistoryHeader, { type HistoryHeaderData } from "./components/HistoryHeader"
 import HistoryTabs, { type HistoryTabsData } from "./components/HistoryTabs"
 import DraftBanner from "./components/DraftBanner"
+import { canEditHistories, canReadHistory, isOwner, resolvePatientRole } from "@/lib/patient-access"
 import type { ToothRecord } from "@/components/shared/Odontogram"
 import type { EndoRecord } from "./components/tabs/EndodonticsTab"
 
@@ -30,7 +31,7 @@ export default async function HistoryDetailPage({
     relationLoadStrategy: "join",
     where: { id: historyId },
     include: {
-      patients: { select: { id: true, full_name: true, date_of_birth: true, id_number: true, blood_type: true, current_doctor_id: true } },
+      patients: { select: { id: true, full_name: true, date_of_birth: true, id_number: true, blood_type: true, current_doctor_id: true, patient_access: { where: { doctor_id: profile.id }, select: { level: true } } } },
       clinics: true,
       profiles: true,
       medical_backgrounds: true,
@@ -52,8 +53,12 @@ export default async function HistoryDetailPage({
   if (!history) notFound()
   if (history.patient_id !== id) notFound()
   const isCreator = history.doctor_id === profile.id
-  const isCurrentDoctor = history.patients.current_doctor_id === profile.id
-  if (!isCreator && !isCurrentDoctor) notFound()
+  const role = resolvePatientRole(history.patients.current_doctor_id, history.patients.patient_access[0]?.level, profile.id)
+  if (!canReadHistory(role, isCreator)) notFound()
+  const isCurrentDoctor = isOwner(role)
+  // Editan el doctor actual y quien tiene acceso "edit"; el creador sin acceso y
+  // quien tiene acceso "view" la leen.
+  const canEdit = canEditHistories(role)
 
   const patient = history.patients
   const derivedStatus: "draft" | "active" | "completed" = (() => {
@@ -76,7 +81,7 @@ export default async function HistoryDetailPage({
     updatedAt: history.updated_at.toISOString(),
     doctorName: history.profiles.full_name,
     status: derivedStatus,
-    canEdit: isCurrentDoctor,
+    canEdit,
   }
 
   // Medical background
@@ -205,8 +210,9 @@ export default async function HistoryDetailPage({
     // Carpeta del storage donde sube el doctor de la sesión (no el creador de la historia)
     doctorId: profile.id,
     currency: history.currency,
-    // Solo el doctor actual del paciente edita; el creador anterior la lee.
-    canEdit: isCurrentDoctor,
+    canEdit,
+    // Borrar archivos queda para el doctor actual.
+    canDeleteFiles: isCurrentDoctor,
     bg,
     exam,
     toothRecords,
@@ -251,10 +257,12 @@ export default async function HistoryDetailPage({
       {derivedStatus === "draft" && isCurrentDoctor && (
         <DraftBanner historyId={historyId} patientId={id} />
       )}
-      {!isCurrentDoctor && (
+      {(role === null || role === "view") && (
         <div className="px-4 sm:px-6 lg:px-8 pt-4">
           <p className="max-w-7xl mx-auto rounded-xl bg-surface-container px-4 py-3 text-sm text-on-surface-variant">
-            Este paciente ahora lo atiende otro doctor. Puedes leer esta historia, pero no editarla.
+            {role === null
+              ? "Este paciente ahora lo atiende otro doctor. Puedes leer esta historia, pero no editarla."
+              : "Tienes acceso para ver esta historia, pero no para editarla."}
           </p>
         </div>
       )}

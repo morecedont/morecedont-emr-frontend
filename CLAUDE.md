@@ -172,6 +172,7 @@ morecedont-emr-frontend/
 | `clinics` | Clínicas creadas por doctores (`created_by` → `profiles.id`). |
 | `doctor_clinics` | M:N doctor↔clínica (PK compuesta). |
 | `patients` | Paciente. `created_by` = quien lo creó; **`current_doctor_id` = doctor dueño actual: es el control de acceso al paciente.** `status` (`patient_status`), `approximate_age`, `referred_by`, `occupation`. |
+| `patient_access` | Acceso compartido a un paciente: el doctor actual le da a otro doctor activo `level` `view` (lee ficha, historias y archivos) o `edit` (además edita historias, pagos y sube archivos). Única por `(patient_id, doctor_id)`. Se borra al traspasar. Reglas en `src/lib/patient-access-rules.ts`. |
 | `patient_transfers` | Historial de transferencias de un paciente entre doctores (`from_doctor_id`, `to_doctor_id`, `transferred_at`, `notes`). Transferir = cambiar `patients.current_doctor_id` + insertar aquí, en una transacción (`transferPatient`). |
 | `medical_histories` | Historia clínica. FK `patient_id`, `doctor_id` (creador), `clinic_id?`, `currency`. `status` String: `'draft'` hasta `confirmMedicalHistory`; solo los borradores se pueden descartar. Agrupa todo el resto. |
 | `medical_backgrounds` | 1:1 con `medical_histories`. Decenas de `Boolean?` por sistema (cardio_*, resp_*, endo_*, neuro_*, gastro_*, renal_*, immun_*, blood_*, female_*, family_*). |
@@ -333,8 +334,10 @@ Es un filtro de navegación. La autorización real la hacen `requireActiveProfil
 - Todas las mutaciones viven en `src/lib/actions/*.ts` con `"use server"` al tope. Los únicos route handlers son `src/app/api/google/*` (OAuth, que necesita una URL de redirect).
 - Forma estándar: la action devuelve `{ error?: string, ...payload }` (no lanza). El cliente la consume con `useTransition`.
 - Cada action verifica autorización con `requireActiveProfile()` y luego el acceso al recurso:
-  - **Paciente** (editar, transferir, archivos, citas): `patients.current_doctor_id === profile.id`.
-  - **Historia clínica (lectura):** `history.doctor_id === profile.id` (creador) **o** `patients.current_doctor_id === profile.id` (doctor actual).
+  - Todo pasa por `src/lib/patient-access.ts` (`getPatientRole`, `getHistoryAccess`, `editableHistoryWhere`, `readablePatientsWhere`): rol `owner` (doctor actual), `edit` o `view` (acceso compartido, tabla `patient_access`) o ninguno.
+  - **Solo el doctor actual** (`owner`): editar la ficha, crear historias, confirmar o descartar borradores, borrar archivos, citas, traspasar y dar o quitar accesos.
+  - **Editar una historia** (secciones, plan, pagos, subir archivos): `owner` o `edit`.
+  - **Leer el paciente y todas sus historias:** `owner`, `edit` o `view`. **Leer una historia:** además, su creador (el doctor anterior después de un traspaso).
   - **Admin:** `profile.role === "admin"`.
 - Lecturas compartidas entre requests usan `unstable_cache` en `src/lib/data/` con tags (`doctor-clinics`, `dashboard-metrics-<id>`, `profile-<id>`); la action que muta invalida su tag con `revalidateTag(tag, "max")`.
 - Después de mutar, llaman `revalidatePath("/patients/...")` para invalidar el cache.
@@ -461,7 +464,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
    - Si dudás, leé `node_modules/next/dist/docs/`.
 9. **Nunca violar las reglas mobile-first** del skill `responsive-mobile-first` (`.claude/skills/responsive-mobile-first/SKILL.md`). El hook `.claude/hooks/responsive-check.sh` corre en `PostToolUse` (Write|Edit) y bloquea: `w-[Npx]`, inputs sin `text-base`, `style={{}}`, `<img>` nativo, hex hardcoded.
 10. **Nunca cambiar el flujo de status del perfil** (`pending`/`active`/`rejected`) sin entender el middleware. El middleware redirige por status; cambiarlo del lado client puede dejar usuarios atrapados en bucles.
-11. **Nunca leer, modificar ni borrar datos de un paciente sin verificar `current_doctor_id === profile.id`** en el servidor (o, para leer una historia, que sea su creador). Los archivos los gestiona el doctor actual del paciente (`attachments.ts`).
+11. **Nunca leer, modificar ni borrar datos de un paciente sin verificar el acceso en el servidor** con los helpers de `src/lib/patient-access.ts` (doctor actual, acceso compartido `view`/`edit`, o creador de la historia para leerla). Borrar archivos, la ficha, el traspaso y los accesos son solo del doctor actual.
 12. **Nunca crear un paciente sin `current_doctor_id` = el doctor de la sesión,** ni transferirlo fuera de `transferPatient` (que valida dueño y destino y registra en `patient_transfers` dentro de una transacción).
 13. **Nunca pasar Decimals de Prisma directo a Client Components** — convertir a `number` o `string` antes (no son JSON-serializables).
 14. **Nunca cambiar `AUTH_SECRET` de un entorno con calendarios conectados** ni guardar tokens de Google sin cifrar: los tokens existentes quedarían ilegibles y cada doctor tendría que reconectar.
@@ -489,6 +492,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 - Selector de clínica (`ClinicSelector`) con búsqueda, creación al vuelo y asociación a doctor.
 - Subida de archivos clínicos: client-side upload a Supabase Storage + metadata server action + signed URLs.
 - Galería de archivos del paciente (`/patients/[id]/files`) agrupada por historia con filtros por tipo.
+- Acceso compartido a un paciente (`patient_access`): el doctor actual da acceso "ver" o "ver y editar" a otro doctor desde la ficha; el invitado lo encuentra en "Compartidos conmigo" en Pacientes.
 - Antecedentes familiares (familia: hipertensión, diabetes, cardio, cáncer, renal, mental, otro).
 - Historias clínicas en borrador (`draft`) con confirmación explícita.
 - Agenda de citas con alta rápida de paciente nuevo y sincronización con Google Calendar (OAuth, tokens cifrados, log de sync, indicador de conexión rota).

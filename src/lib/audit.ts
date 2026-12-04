@@ -17,6 +17,9 @@ export type AuditAction =
   | "password.changed"
   | "password.reset"
   | "rate_limit.exceeded"
+  | "patient_access.granted"
+  | "patient_access.changed"
+  | "patient_access.revoked"
 
 export async function audit(entry: {
   action: AuditAction
