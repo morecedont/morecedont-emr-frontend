@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useTransition } from "react"
-import { searchDoctors, transferPatient } from "@/lib/actions/patients"
+import { useEffect, useState, useTransition } from "react"
+import { getTransferPreview, searchDoctors, transferPatient } from "@/lib/actions/patients"
 
 type Doctor = {
   id: string
@@ -17,6 +17,10 @@ function getInitials(name: string): string {
     .slice(0, 2)
     .join("")
     .toUpperCase()
+}
+
+function appointmentsLabel(n: number): string {
+  return n === 1 ? "1 cita futura" : `${n} citas futuras`
 }
 
 interface TransferPatientModalProps {
@@ -40,6 +44,20 @@ export default function TransferPatientModal({
   const [error, setError] = useState<string | null>(null)
   const [isSearching, startSearch] = useTransition()
   const [isTransferring, startTransfer] = useTransition()
+  const [futureAppointments, setFutureAppointments] = useState<number | null>(null)
+  const [movedAppointments, setMovedAppointments] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    getTransferPreview(patientId).then((r) => {
+      if (active && typeof r.futureAppointments === "number") {
+        setFutureAppointments(r.futureAppointments)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [patientId])
 
   function handleSearch(value: string) {
     setQuery(value)
@@ -61,6 +79,7 @@ export default function TransferPatientModal({
     startTransfer(async () => {
       const result = await transferPatient(patientId, selectedDoctor.id, notes || undefined)
       if (result.success) {
+        setMovedAppointments(result.movedAppointments ?? 0)
         setSuccess(true)
       } else {
         setError(result.error ?? "Error al transferir")
@@ -106,9 +125,10 @@ export default function TransferPatientModal({
               Paciente traspasado exitosamente
             </p>
             <p className="text-xs text-secondary">
-              {selectedDoctor?.full_name} es ahora el responsable de{" "}
+              {selectedDoctor?.full_name} ahora atiende a{" "}
               <span className="font-semibold">{patientName}</span>.
-              Usted ya no tiene acceso a este paciente.
+              {movedAppointments > 0 &&
+                ` ${appointmentsLabel(movedAppointments)} ${movedAppointments === 1 ? "pasó" : "pasaron"} a su agenda.`}
             </p>
             <button
               onClick={onClose}
@@ -125,12 +145,26 @@ export default function TransferPatientModal({
                 warning
               </span>
               <p className="text-xs text-error leading-relaxed">
-                Esta acción es <strong>irreversible</strong>. El nuevo doctor
-                asume la gestión completa de{" "}
-                <span className="font-semibold">{patientName}</span> y usted
-                perderá el acceso permanentemente.
+                El nuevo doctor pasa a atender a{" "}
+                <span className="font-semibold">{patientName}</span>. Tú solo
+                podrás leer las historias que creaste, sin editarlas, hasta que
+                te lo vuelvan a traspasar.
               </p>
             </div>
+
+            {futureAppointments !== null && futureAppointments > 0 && (
+              <div className="flex gap-2 p-3 bg-surface-container-low rounded-xl mb-4">
+                <span className="material-symbols-outlined text-secondary text-[18px] shrink-0 mt-0.5">
+                  event
+                </span>
+                <p className="text-xs text-on-surface leading-relaxed">
+                  {appointmentsLabel(futureAppointments)} de este paciente{" "}
+                  {futureAppointments === 1 ? "pasa" : "pasan"} a la agenda del
+                  nuevo doctor y se {futureAppointments === 1 ? "quita" : "quitan"}{" "}
+                  de la tuya. Las citas pasadas se quedan contigo.
+                </p>
+              </div>
+            )}
 
             {/* Search input */}
             <div className="relative mb-4">
@@ -214,9 +248,9 @@ export default function TransferPatientModal({
                   className="mt-0.5 accent-error w-4 h-4 shrink-0"
                 />
                 <span className="text-xs text-on-surface leading-relaxed">
-                  Entiendo que perderé el acceso permanente a{" "}
-                  <strong>{patientName}</strong> y que este traspaso no puede
-                  deshacerse.
+                  Entiendo que ya no podré editar a{" "}
+                  <strong>{patientName}</strong> y que solo el nuevo doctor
+                  puede traspasármelo de vuelta.
                 </span>
               </label>
             )}

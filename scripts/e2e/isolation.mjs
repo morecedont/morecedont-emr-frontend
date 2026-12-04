@@ -29,6 +29,11 @@ const ATT = (await one(`insert into attachments (medical_history_id, file_url) v
 const C = (await one(`insert into clinics (name, created_by) values ('Clínica Aislamiento E2E', $1) returning id`, [A])).id
 await q(`insert into doctor_clinics (doctor_id, clinic_id) values ($1, $3), ($2, $3)`, [A, B, C])
 const AP = (await one(`insert into appointments (doctor_id, patient_id, clinic_id, scheduled_at) values ($1, $2, $3, now() + interval '1 day') returning id`, [A, P, C])).id
+// Con la transferencia pasan al B solo las citas futuras que siguen en pie (AP y
+// AP_SYNCED); la pasada y la cancelada se quedan con el A.
+const AP_SYNCED = (await one(`insert into appointments (doctor_id, patient_id, clinic_id, scheduled_at, status, gcal_event_id, gcal_sync_status) values ($1, $2, $3, now() + interval '3 days', 'confirmed', 'evento-del-a', 'synced') returning id`, [A, P, C])).id
+const AP_PAST = (await one(`insert into appointments (doctor_id, patient_id, clinic_id, scheduled_at, status) values ($1, $2, $3, now() - interval '2 days', 'completed') returning id`, [A, P, C])).id
+const AP_CANCELLED = (await one(`insert into appointments (doctor_id, patient_id, clinic_id, scheduled_at, status) values ($1, $2, $3, now() + interval '2 days', 'cancelled') returning id`, [A, P, C])).id
 
 const a = (await loginWithNewTwoFactor(DOCTOR)).j
 const b = (await loginWithNewTwoFactor(DOCTORA)).j
@@ -139,7 +144,7 @@ check("borrar un archivo: no pasa", r.blocked && (await count(`select count(*)::
 const when = new Date(Date.now() + 2 * 86400000).toISOString()
 const appt = { patientId: P, clinicId: C, scheduledAt: when, durationMinutes: 30, treatmentType: "Control", notes: "", gcalSyncEnabled: false }
 r = await run(b, "/agenda", "createAppointment", [appt])
-check("agendar al paciente del A: no pasa", r.blocked && (await count(`select count(*)::int n from appointments where patient_id=$1`, [P])) === 1, r.error)
+check("agendar al paciente del A: no pasa", r.blocked && (await count(`select count(*)::int n from appointments where patient_id=$1`, [P])) === 4, r.error)
 r = await run(b, "/agenda", "updateAppointment", [{ ...appt, id: AP }])
 check("editar la cita del A: no pasa", r.blocked && (await one(`select doctor_id from appointments where id=$1`, [AP])).doctor_id === A, r.error)
 r = await run(b, "/agenda", "cancelAppointment", [AP])
@@ -152,8 +157,23 @@ r = await run(a, PAGES.editar, "updatePatient", [P, { ...patientData, fullName: 
 check("control: el A sí edita la ficha", !r.blocked && (await one(`select occupation from patients where id=$1`, [P])).occupation === "Docente jubilada", r.error)
 
 // ── 3. Transferencia del A al B ──────────────────────────────────────────────
+r = await run(b, "/patients", "getTransferPreview", [P])
+check("antes: el B no puede ver las citas que pasarían", r.blocked && !/futureAppointments/.test(r.text ?? ""), r.error)
+r = await run(a, "/patients", "getTransferPreview", [P])
+check("antes: el A ve que pasan 2 citas futuras", /"futureAppointments":2/.test(r.text ?? ""), (r.text ?? r.error ?? "").slice(-200))
+
 r = await run(a, "/patients", "transferPatient", [P, B, "Prueba de aislamiento"])
 check("el A transfiere al paciente al B", !r.blocked && (await one(`select current_doctor_id from patients where id=$1`, [P])).current_doctor_id === B, r.error)
+check("la respuesta dice que pasaron 2 citas", /"movedAppointments":2/.test(r.text ?? ""), (r.text ?? "").slice(-200))
+
+const owner = async (id) => (await one(`select doctor_id, gcal_event_id, gcal_sync_status from appointments where id=$1`, [id]))
+const moved = [await owner(AP), await owner(AP_SYNCED)]
+check("citas futuras: pasan al B", moved.every((x) => x.doctor_id === B), JSON.stringify(moved))
+check("citas futuras: sin el evento del calendario del A, pendientes de sincronizar", moved.every((x) => x.gcal_event_id === null && x.gcal_sync_status === "pending"), JSON.stringify(moved))
+check("cita pasada y cita cancelada: se quedan con el A", (await owner(AP_PAST)).doctor_id === A && (await owner(AP_CANCELLED)).doctor_id === A)
+// La agenda muestra un mes: el de la cita AP (mañana puede ser el mes que viene).
+const apMonth = (await one(`select to_char(scheduled_at, 'YYYY-MM') m from appointments where id=$1`, [AP])).m
+check("después: el B ve la cita en su agenda", (await get(b, `/agenda?month=${apMonth}`)).html.includes(NAME))
 
 check("después: el B entra a la ficha", allowed(await get(b, PAGES.ficha)))
 check("después: el B entra a la historia", allowed(await get(b, PAGES.historia)))
