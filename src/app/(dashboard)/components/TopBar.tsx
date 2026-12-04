@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { useFormStatus } from "react-dom"
 import { signOut } from "@/lib/actions/auth"
@@ -22,7 +22,10 @@ function LogoutSubmitButton() {
 
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Resumen",
+  "/agenda": "Agenda",
   "/patients": "Pacientes",
+  "/solicitudes": "Solicitudes",
+  "/perfil": "Mi perfil",
   "/clinics": "Clínicas",
   "/settings": "Configuración",
 }
@@ -32,7 +35,7 @@ function getPageTitle(pathname: string): string {
   const match = Object.entries(PAGE_TITLES).find(([k]) =>
     pathname.startsWith(k + "/")
   )
-  return match?.[1] ?? "Dashboard"
+  return match?.[1] ?? "Morecedont"
 }
 
 function getInitials(name: string): string {
@@ -59,6 +62,7 @@ export default function TopBar({
   pendingRequests,
 }: TopBarProps) {
   const pathname = usePathname()
+  const router = useRouter()
   const title = getPageTitle(pathname)
   const initials = getInitials(doctorName)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -112,32 +116,30 @@ export default function TopBar({
           </h2>
         </div>
 
-        {/* Center: search — hidden on mobile */}
-        <div className="relative hidden md:block flex-1 max-w-xs lg:max-w-sm">
+        {/* Center: search — hidden on mobile. Busca en el listado de pacientes
+            (nombre o cédula), el mismo filtro que /patients?search=. */}
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const query = new FormData(e.currentTarget).get("q")?.toString().trim() ?? ""
+            router.push(query ? `/patients?search=${encodeURIComponent(query)}` : "/patients")
+          }}
+          className="relative hidden md:block flex-1 max-w-xs lg:max-w-sm"
+        >
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px] pointer-events-none">
             search
           </span>
           <input className="w-full bg-surface-container-low border-none rounded-full py-2 pl-10 pr-4 text-base focus:ring-2 focus:ring-primary/20 transition-all outline-none"
-            type="text"
-            placeholder="Buscar registros..."
+            type="search"
+            name="q"
+            aria-label="Buscar pacientes por nombre o cédula"
+            placeholder="Buscar pacientes..."
           />
-        </div>
+        </form>
 
         {/* Right: icons + profile */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          <button className="hidden sm:flex items-center justify-center w-10 h-10 rounded-full hover:bg-surface-container transition-colors">
-            <span className="material-symbols-outlined text-secondary">
-              notifications
-            </span>
-          </button>
-          <button className="hidden sm:flex items-center justify-center w-10 h-10 rounded-full hover:bg-surface-container transition-colors">
-            <span className="material-symbols-outlined text-secondary">
-              help_outline
-            </span>
-          </button>
-
-          <div className="hidden sm:block h-8 w-px bg-outline-variant/30 mx-1" />
-
           <div className="relative flex items-center gap-2 sm:gap-3" ref={menuRef}>
             <div className="hidden md:block text-right">
               <p className="text-xs font-bold text-on-surface leading-tight">
