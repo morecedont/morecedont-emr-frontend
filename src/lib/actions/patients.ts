@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { deleteStorageFile } from "@/lib/storage"
+import { syncTransferredAppointments } from "@/lib/google/transfer-sync"
 
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
@@ -31,11 +32,43 @@ export async function searchDoctors(query: string) {
 
 // ─── Transfer patient to another doctor ──────────────────────────────────────
 
+// Citas que pasan al doctor nuevo con el traspaso: las futuras que siguen en pie.
+// Las pasadas, las canceladas y las cerradas quedan con quien las atendió.
+function movableAppointmentsWhere(patientId: string, doctorId: string) {
+  return {
+    patient_id: patientId,
+    doctor_id: doctorId,
+    scheduled_at: { gte: new Date() },
+    status: { in: ["scheduled", "confirmed"] as ("scheduled" | "confirmed")[] },
+  }
+}
+
+// Para el modal: cuántas citas futuras pasan al doctor nuevo.
+export async function getTransferPreview(
+  patientId: string
+): Promise<{ futureAppointments?: number; error?: string }> {
+  const profile = await requireActiveProfile()
+  if (!profile) return { error: "No autorizado" }
+
+  const patient = await prisma.patients.findUnique({
+    where: { id: patientId },
+    select: { current_doctor_id: true },
+  })
+  if (!patient || patient.current_doctor_id !== profile.id) {
+    return { error: "No autorizado" }
+  }
+
+  const futureAppointments = await prisma.appointments.count({
+    where: movableAppointmentsWhere(patientId, profile.id),
+  })
+  return { futureAppointments }
+}
+
 export async function transferPatient(
   patientId: string,
   targetDoctorId: string,
   notes?: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; movedAppointments?: number; error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { success: false, error: "No autorizado" }
 
@@ -55,23 +88,50 @@ export async function transferPatient(
     return { success: false, error: "Doctor no encontrado o no activo" }
   }
 
-  await prisma.$transaction([
-    prisma.patients.update({
-      where: { id: patientId },
+  // Paciente, registro del traspaso y citas futuras cambian juntos. El evento de
+  // Google de cada cita se limpia acá y se rehace después, fuera de la transacción.
+  const moved = await prisma.$transaction(async (tx) => {
+    const updated = await tx.patients.updateMany({
+      where: { id: patientId, current_doctor_id: profile.id },
       data: { current_doctor_id: targetDoctorId },
-    }),
-    prisma.patient_transfers.create({
+    })
+    if (updated.count === 0) return null
+
+    await tx.patient_transfers.create({
       data: {
         patient_id: patientId,
         from_doctor_id: profile.id,
         to_doctor_id: targetDoctorId,
         notes: notes ?? null,
       },
-    }),
-  ])
+    })
+
+    const appointments = await tx.appointments.findMany({
+      where: movableAppointmentsWhere(patientId, profile.id),
+      select: { id: true, gcal_event_id: true },
+    })
+    if (appointments.length > 0) {
+      await tx.appointments.updateMany({
+        where: { id: { in: appointments.map((a) => a.id) } },
+        data: {
+          doctor_id: targetDoctorId,
+          gcal_event_id: null,
+          gcal_sync_status: "pending",
+          updated_at: new Date(),
+        },
+      })
+    }
+    return appointments.map((a) => ({ id: a.id, previousEventId: a.gcal_event_id }))
+  })
+  if (!moved) return { success: false, error: "No autorizado" }
+
+  await syncTransferredAppointments(profile.id, targetDoctorId, moved)
 
   revalidatePath("/patients")
-  return { success: true }
+  revalidatePath("/agenda")
+  revalidateTag(`dashboard-metrics-${profile.id}`, "max")
+  revalidateTag(`dashboard-metrics-${targetDoctorId}`, "max")
+  return { success: true, movedAppointments: moved.length }
 }
 
 // ─── Medical history actions ─────────────────────────────────────────────────

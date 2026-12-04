@@ -148,10 +148,7 @@ export default async function PatientsPage({
       />
 
       {/* Bottom stats cards */}
-      <BottomStatsCards
-        doctorId={profile.id}
-        totalPatients={totalCount}
-      />
+      <BottomStatsCards doctorId={profile.id} />
     </div>
   )
 }
