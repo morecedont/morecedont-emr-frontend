@@ -14,6 +14,8 @@ export type HistoryHeaderData = {
   updatedAt: string
   doctorName: string
   status: "draft" | "active" | "completed"
+  /** Solo el doctor actual del paciente ve "Editar historia". */
+  canEdit: boolean
 }
 
 interface HistoryHeaderProps {
@@ -94,6 +96,7 @@ export default function HistoryHeader({ data }: HistoryHeaderProps) {
               <span className="material-symbols-outlined text-[16px]">print</span>
               <span className="hidden sm:inline">Imprimir</span>
             </button>
+            {data.canEdit && (
             <a
               href={`/patients/${data.patientId}/history/${data.historyId}/edit`}
               className="flex items-center gap-1.5 h-9 px-4 text-sm font-semibold bg-sidebar-active text-white rounded-lg hover:opacity-90 transition-opacity"
@@ -101,6 +104,7 @@ export default function HistoryHeader({ data }: HistoryHeaderProps) {
               <span className="material-symbols-outlined text-[16px]">edit</span>
               <span className="hidden sm:inline">Editar historia</span>
             </a>
+            )}
           </div>
         </div>
       </div>

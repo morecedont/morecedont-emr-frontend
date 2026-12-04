@@ -659,12 +659,14 @@ export async function confirmMedicalHistory(
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
+  // Confirma el doctor actual del paciente (CLAUDE.md, regla 11), no quien creó
+  // el borrador: después de un traspaso, el anterior ya no lo puede tocar.
   const history = await prisma.medical_histories.findUnique({
     where: { id: historyId },
-    select: { doctor_id: true, status: true, patient_id: true },
+    select: { status: true, patient_id: true, patients: { select: { current_doctor_id: true } } },
   })
   if (!history) return { error: "Historia no encontrada" }
-  if (history.doctor_id !== profile.id) return { error: "No autorizado" }
+  if (history.patients.current_doctor_id !== profile.id) return { error: "No autorizado" }
   if (history.patient_id !== patientId) return { error: "No autorizado" }
   if (history.status !== "draft") return { error: "Esta historia ya fue confirmada" }
 
@@ -692,14 +694,15 @@ export async function discardDraftHistory(
   const history = await prisma.medical_histories.findUnique({
     where: { id: historyId },
     select: {
-      doctor_id: true,
       status: true,
       patient_id: true,
+      patients: { select: { current_doctor_id: true } },
       attachments: { select: { file_url: true } },
     },
   })
   if (!history) return { error: "Historia no encontrada" }
-  if (history.doctor_id !== profile.id) return { error: "No autorizado" }
+  // Igual que al confirmar: descarta el doctor actual del paciente.
+  if (history.patients.current_doctor_id !== profile.id) return { error: "No autorizado" }
   if (history.patient_id !== patientId) return { error: "No autorizado" }
   if (history.status !== "draft") {
     return { error: "Solo se pueden descartar historias en borrador" }
@@ -727,6 +730,8 @@ export async function cleanupOrphanedDrafts(patientId: string): Promise<void> {
       where: {
         patient_id: patientId,
         doctor_id: profile.id,
+        // Solo si el paciente sigue siendo suyo: tras un traspaso no le borra nada.
+        patients: { current_doctor_id: profile.id },
         status: "draft",
         created_at: { lt: cutoff },
         medical_backgrounds: null,

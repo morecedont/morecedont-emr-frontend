@@ -21,6 +21,8 @@ export type HistoryTabsData = {
   endoRecords: EndoRecord[]
   items: TreatmentItem[]
   payments: TreatmentPayment[]
+  /** Doctor actual del paciente: ve los botones de editar, pagos y archivos. */
+  canEdit: boolean
 }
 
 const TABS = [
@@ -67,6 +69,7 @@ export default function HistoryTabs({ data }: { data: HistoryTabsData }) {
             bg={data.bg}
             patientId={data.patientId}
             historyId={data.historyId}
+            canEdit={data.canEdit}
           />
         )}
         {active === "exam" && (
@@ -75,6 +78,7 @@ export default function HistoryTabs({ data }: { data: HistoryTabsData }) {
             toothRecords={data.toothRecords}
             patientId={data.patientId}
             historyId={data.historyId}
+            canEdit={data.canEdit}
           />
         )}
         {active === "endo" && (
@@ -82,6 +86,7 @@ export default function HistoryTabs({ data }: { data: HistoryTabsData }) {
             records={data.endoRecords}
             patientId={data.patientId}
             historyId={data.historyId}
+            canEdit={data.canEdit}
           />
         )}
         {active === "plan" && (
@@ -90,13 +95,14 @@ export default function HistoryTabs({ data }: { data: HistoryTabsData }) {
             payments={data.payments}
             currency={data.currency}
             historyId={data.historyId}
+            canEdit={data.canEdit}
           />
         )}
         {active === "archivos" && (
           <AttachmentsTab
             historyId={data.historyId}
             patientId={data.patientId}
-            canDelete={true}
+            canDelete={data.canEdit}
           />
         )}
       </div>

@@ -104,7 +104,7 @@ export default function TreatmentHistoryList({
                   <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700">
                     Borrador
                   </span>
-                  <span className="text-[10px] text-outline">Toca para ver y confirmar</span>
+                  <span className="text-[10px] text-outline">{canEdit ? "Toca para ver y confirmar" : "Sin confirmar"}</span>
                 </div>
               </div>
               <span className="material-symbols-outlined text-amber-400 group-hover:text-amber-600 transition-colors text-[20px] shrink-0">

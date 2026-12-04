@@ -53,6 +53,7 @@ export type EndoRecord = {
 }
 
 interface EndodonticsTabProps {
+  canEdit?: boolean
   records: EndoRecord[]
   patientId: string
   historyId: string
@@ -139,13 +140,14 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   )
 }
 
-export default function EndodonticsTab({ records, patientId, historyId }: EndodonticsTabProps) {
+export default function EndodonticsTab({ records, patientId, historyId, canEdit = true }: EndodonticsTabProps) {
   if (records.length === 0) {
     return (
       <div className="py-12 text-center">
         <span className="material-symbols-outlined text-outline text-5xl">dentistry</span>
         <p className="font-bold text-on-surface mt-3">No hay registros de endodoncia</p>
-        <p className="text-sm text-secondary mt-1">Agrega registros de endodoncia para este paciente.</p>
+        {canEdit && <p className="text-sm text-secondary mt-1">Agrega registros de endodoncia para este paciente.</p>}
+        {canEdit && (
         <a
           href={`/patients/${patientId}/history/${historyId}/edit`}
           className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg"
@@ -153,6 +155,7 @@ export default function EndodonticsTab({ records, patientId, historyId }: Endodo
           <span className="material-symbols-outlined text-[16px]">add</span>
           Agregar endodoncia
         </a>
+        )}
       </div>
     )
   }

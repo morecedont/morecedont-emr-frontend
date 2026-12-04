@@ -41,6 +41,9 @@ export default async function EditHistoryPage({
   const isCreator = history.doctor_id === profile.id
   const isCurrentDoctor = history.patients.current_doctor_id === profile.id
   if (!isCreator && !isCurrentDoctor) notFound()
+  // Solo el doctor actual del paciente edita. El que la creó antes de un traspaso
+  // vuelve a la vista de lectura.
+  if (!isCurrentDoctor) redirect(`/patients/${id}/history/${historyId}`)
 
   const bg = history.medical_backgrounds
   const medicalBackground: MedicalBackgroundData | null = bg
