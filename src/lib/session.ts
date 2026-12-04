@@ -1,13 +1,31 @@
 import { cache } from "react"
-import { headers } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { unstable_cache } from "next/cache"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
+// Headers de la request con las cookies vigentes. Activar el 2FA o cambiar la
+// contraseña renueva la sesión dentro de la Server Action: cookies() ya tiene la
+// cookie nueva, pero headers() sigue con la que Better Auth acaba de invalidar.
+// Sin esto, la página que Next vuelve a renderizar en la misma respuesta no ve
+// sesión, manda a /login y se pierden los códigos de respaldo (o el navegador
+// queda en un ciclo de navegación).
+async function headersWithCurrentCookies(): Promise<Headers> {
+  const result = new Headers(await headers())
+  const cookie = (await cookies())
+    .getAll()
+    .filter((c) => c.value !== "")
+    .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
+    .join("; ")
+  if (cookie) result.set("cookie", cookie)
+  else result.delete("cookie")
+  return result
+}
+
 // Sesión de Better Auth, validada contra la tabla session en cada request.
 // React cache() la deduplica dentro de un mismo render.
 export const getSession = cache(async () => {
-  return auth.api.getSession({ headers: await headers() })
+  return auth.api.getSession({ headers: await headersWithCurrentCookies() })
 })
 
 // Id del usuario con sesión (cualquier status), o null. Para las pantallas

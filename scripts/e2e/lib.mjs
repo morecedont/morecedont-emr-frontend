@@ -70,7 +70,7 @@ function actionId(name) {
  * Llama a una Server Action desde una página que la importa (Next 16 solo expone
  * en cada página las actions que esa página usa; antes hay que abrirla con get()).
  */
-export async function action(j, page, name, args) {
+export async function action(j, page, name, args, extraHeaders = {}) {
   const id = actionId(name)
   if (!id) throw new Error(`No está compilada la action ${name}: abre antes ${page} con get().`)
   const res = await fetch(BASE + page, {
@@ -82,6 +82,7 @@ export async function action(j, page, name, args) {
       Accept: "text/x-component",
       Origin: BASE,
       Cookie: j.header(),
+      ...extraHeaders,
     },
     body: JSON.stringify(args),
   })
@@ -91,6 +92,19 @@ export async function action(j, page, name, args) {
   const redirect = res.headers.get("x-action-redirect")?.split(";")[0] ?? null
   return { status: res.status, redirect, error, text }
 }
+
+/**
+ * Header que manda el navegador con cada action: con él, Next vuelve a renderizar
+ * la página en la misma respuesta (como pasa en la app de verdad).
+ */
+export function routerTree(...segments) {
+  let node = ["__PAGE__", {}]
+  for (const seg of [...segments].reverse()) node = [seg, { children: node }]
+  return { "Next-Router-State-Tree": encodeURIComponent(JSON.stringify(["", { children: node }, null, null, true])) }
+}
+
+/** True si la respuesta de una action trae un redirect a /login en el render de la página. */
+export const rendersRedirectToLogin = (text) => /NEXT_REDIRECT[^"]*\/login/.test(text) || (/NEXT_REDIRECT/.test(text) && text.includes('"/login'))
 
 export async function get(j, page) {
   const res = await fetch(BASE + page, { redirect: "manual", headers: { Cookie: j.header() } })
