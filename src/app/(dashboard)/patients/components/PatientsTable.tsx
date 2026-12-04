@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { format } from "date-fns"
+import { es } from "date-fns/locale"
 import TransferPatientModal from "./TransferPatientModal"
 import Pagination from "./Pagination"
 
@@ -46,7 +47,7 @@ function getInitials(name: string): string {
 function formatLastVisit(iso: string | null): string {
   if (!iso) return "—"
   try {
-    return format(new Date(iso), "MMM dd, yyyy")
+    return format(new Date(iso), "d MMM yyyy", { locale: es })
   } catch {
     return "—"
   }
