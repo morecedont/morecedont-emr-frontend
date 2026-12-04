@@ -10,6 +10,8 @@ import PatientAlertsDocuments, { type AlertData, type AttachmentData } from "./c
 import PersonalInfoCard, { type PersonalInfo } from "./components/PersonalInfoCard"
 import EmergencyContactCard, { type EmergencyInfo } from "./components/EmergencyContactCard"
 import ClinicalInfoCard, { type ClinicalInfo } from "./components/ClinicalInfoCard"
+import SharedAccessCard from "./components/SharedAccessCard"
+import { canReadPatient, isOwner, readablePatientsWhere, resolvePatientRole } from "@/lib/patient-access"
 
 const HISTORY_PAGE_SIZE = 5
 
@@ -51,22 +53,27 @@ export default async function PatientPage({
     where: {
       id,
       OR: [
-        { current_doctor_id: profile.id },
+        ...readablePatientsWhere(profile.id).OR,
         { medical_histories: { some: { doctor_id: profile.id } } },
       ],
     },
-    select: { current_doctor_id: true },
+    select: {
+      current_doctor_id: true,
+      current_doctor: { select: { full_name: true } },
+      patient_access: { where: { doctor_id: profile.id }, select: { level: true } },
+    },
   })
   if (!ownership) notFound()
-  // Después de una transferencia, el doctor anterior entra solo por las historias
-  // que creó: ve esas y sus archivos, en modo lectura. Lo que agregue el doctor
-  // actual no se le muestra.
-  const isCurrentDoctor = ownership.current_doctor_id === profile.id
-  const ownHistoriesOnly = isCurrentDoctor ? {} : { doctor_id: profile.id }
+  const role = resolvePatientRole(ownership.current_doctor_id, ownership.patient_access[0]?.level, profile.id)
+  const isCurrentDoctor = isOwner(role)
+  // Con acceso al paciente (dueño o compartido) se ve todo. Sin acceso, el doctor
+  // anterior entra solo por las historias que creó: ve esas y sus archivos, en
+  // modo lectura, y nada de lo que agregue el doctor actual.
+  const ownHistoriesOnly = canReadPatient(role) ? {} : { doctor_id: profile.id }
 
   await cleanupOrphanedDrafts(id)
 
-  const [patient, totalActiveCount, draftHistories, attachmentsRaw] = await Promise.all([
+  const [patient, totalActiveCount, draftHistories, attachmentsRaw, sharedAccess] = await Promise.all([
     prisma.patients.findUnique({
       relationLoadStrategy: "join",
       where: { id },
@@ -112,6 +119,13 @@ export default async function PatientPage({
       orderBy: { uploaded_at: "desc" },
       take: 3,
     }),
+    isCurrentDoctor
+      ? prisma.patient_access.findMany({
+          where: { patient_id: id },
+          select: { doctor_id: true, level: true, doctor: { select: { full_name: true, specialty: true } } },
+          orderBy: { created_at: "asc" },
+        })
+      : Promise.resolve([]),
   ])
   if (!patient) notFound()
 
@@ -207,9 +221,15 @@ export default async function PatientPage({
 
       <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
         <PatientProfileHeader patient={headerData} canEdit={isCurrentDoctor} />
-        {!isCurrentDoctor && (
+        {role === null && (
           <p className="rounded-xl bg-surface-container px-4 py-3 text-sm text-on-surface-variant">
             Este paciente ahora lo atiende otro doctor. Ves solo las historias que creaste, sin poder editarlas.
+          </p>
+        )}
+        {(role === "view" || role === "edit") && (
+          <p className="rounded-xl bg-surface-container px-4 py-3 text-sm text-on-surface-variant">
+            {ownership.current_doctor.full_name} atiende a este paciente y te dio acceso para{" "}
+            {role === "edit" ? "ver y editar sus historias" : "ver sus historias, sin editarlas"}.
           </p>
         )}
 
@@ -240,6 +260,17 @@ export default async function PatientPage({
               hasHistory={!!latestHistory}
               canEdit={isCurrentDoctor}
             />
+            {isCurrentDoctor && (
+              <SharedAccessCard
+                patientId={id}
+                rows={sharedAccess.map((a) => ({
+                  doctorId: a.doctor_id,
+                  fullName: a.doctor.full_name,
+                  specialty: a.doctor.specialty,
+                  level: a.level === "edit" ? "edit" : "view",
+                }))}
+              />
+            )}
           </div>
         </div>
       </div>

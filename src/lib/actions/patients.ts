@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { deleteStorageFile } from "@/lib/storage"
 import { syncTransferredAppointments } from "@/lib/google/transfer-sync"
+import { editableHistoryWhere } from "@/lib/patient-access"
 
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
@@ -96,6 +97,9 @@ export async function transferPatient(
       data: { current_doctor_id: targetDoctorId },
     })
     if (updated.count === 0) return null
+
+    // Los accesos compartidos eran del doctor anterior: el nuevo decide a quién darlos.
+    await tx.patient_access.deleteMany({ where: { patient_id: patientId } })
 
     await tx.patient_transfers.create({
       data: {
@@ -294,13 +298,13 @@ export async function createPatient(
   }
 }
 
-// Verifica que el doctor es el propietario actual del paciente de la historia
+// Puede editar la historia: doctor actual del paciente o acceso compartido "edit".
 async function verifyPatientAccess(medicalHistoryId: string, doctorId: string): Promise<boolean> {
   const history = await prisma.medical_histories.findFirst({
-    where: { id: medicalHistoryId },
-    include: { patients: { select: { current_doctor_id: true } } },
+    where: editableHistoryWhere(medicalHistoryId, doctorId),
+    select: { id: true },
   })
-  return !!history && history.patients.current_doctor_id === doctorId
+  return !!history
 }
 
 export type MedicalBackgroundData = {

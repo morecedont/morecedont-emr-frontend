@@ -796,6 +796,30 @@ ALTER TABLE "two_factor" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "rate_limit" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "audit_log" ENABLE ROW LEVEL SECURITY;
 
+-- ============ Acceso compartido a pacientes ============
+-- El doctor actual de un paciente (patients.current_doctor_id) le da acceso a otro
+-- doctor activo: 'view' (lee la ficha, todas las historias y los archivos) o 'edit'
+-- (además edita las historias, sus pagos y sube archivos). Solo el doctor actual
+-- da, cambia o quita accesos; al traspasar el paciente se borran todos.
+-- Para staging y producción: scripts/sql/2026-12-patient-access.sql (mismo DDL).
+CREATE TABLE "patient_access" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "patient_id" UUID NOT NULL,
+    "doctor_id" UUID NOT NULL,
+    "level" TEXT NOT NULL,
+    "granted_by" UUID NOT NULL,
+    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT now(),
+    CONSTRAINT "patient_access_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "patient_access_level_check" CHECK ("level" IN ('view', 'edit'))
+);
+CREATE UNIQUE INDEX "patient_access_patient_id_doctor_id_key" ON "patient_access"("patient_id", "doctor_id");
+CREATE INDEX "idx_patient_access_doctor" ON "patient_access"("doctor_id");
+ALTER TABLE "patient_access" ADD CONSTRAINT "patient_access_patient_id_fkey" FOREIGN KEY ("patient_id") REFERENCES "patients"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+ALTER TABLE "patient_access" ADD CONSTRAINT "patient_access_doctor_id_fkey" FOREIGN KEY ("doctor_id") REFERENCES "profiles"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+ALTER TABLE "patient_access" ADD CONSTRAINT "patient_access_granted_by_fkey" FOREIGN KEY ("granted_by") REFERENCES "profiles"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+ALTER TABLE "patient_access" ENABLE ROW LEVEL SECURITY;
+
 -- El perfil cuelga de la cuenta de Better Auth (antes, de auth.users de Supabase).
 -- En una base que ya tiene datos (staging, producción) no se aplica esta sección:
 -- se corre scripts/migrate-accounts/2-migrate.sql, que crea estas tablas, copia las

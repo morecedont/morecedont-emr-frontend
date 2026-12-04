@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation"
+import Link from "next/link"
 import { Prisma } from "@prisma/client"
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
@@ -24,6 +25,7 @@ interface PatientsPageProps {
     clinic?: string
     search?: string
     status?: string
+    view?: string
   }>
 }
 
@@ -38,11 +40,16 @@ export default async function PatientsPage({
   const clinicFilter = params.clinic ?? ""
   const searchQuery = params.search ?? ""
   const statusFilter = params.status ?? ""
+  // "shared": pacientes de otros doctores que me dieron acceso (patient_access).
+  const sharedView = params.view === "shared"
 
   // Build where clause
-  const baseWhere = {
-    current_doctor_id: profile.id,
+  const sharedWhere = {
+    patient_access: { some: { doctor_id: profile.id } },
   } satisfies Prisma.patientsWhereInput
+  const baseWhere: Prisma.patientsWhereInput = sharedView
+    ? sharedWhere
+    : { current_doctor_id: profile.id }
 
   const searchWhere: Prisma.patientsWhereInput = searchQuery
     ? {
@@ -56,11 +63,12 @@ export default async function PatientsPage({
 
   const where: Prisma.patientsWhereInput = { ...baseWhere, ...searchWhere }
 
-  const [patientsRaw, totalCount, doctorClinics] = await Promise.all([
+  const [patientsRaw, totalCount, doctorClinics, sharedCount] = await Promise.all([
     prisma.patients.findMany({
       relationLoadStrategy: "join",
       where,
       include: {
+        patient_access: { where: { doctor_id: profile.id }, select: { level: true } },
         medical_histories: {
           orderBy: { created_at: "desc" },
           take: 1,
@@ -79,6 +87,7 @@ export default async function PatientsPage({
     }),
     prisma.patients.count({ where }),
     getDoctorClinics(profile.id),
+    prisma.patients.count({ where: sharedWhere }),
   ])
 
   // Map to plain serializable objects
@@ -101,6 +110,11 @@ export default async function PatientsPage({
         p.status === "pending_first_visit"
           ? "first_visit_pending"
           : deriveStatus(lastVisitDate),
+      sharedLevel: sharedView
+        ? p.patient_access[0]?.level === "edit"
+          ? "edit"
+          : "view"
+        : null,
     }
   })
 
@@ -133,6 +147,28 @@ export default async function PatientsPage({
           </p>
         </div>
       </div>
+
+      {(sharedCount > 0 || sharedView) && (
+        <nav aria-label="Qué pacientes ver" className="flex gap-2 mb-4 overflow-x-auto">
+          {[
+            { href: "/patients", label: "Mis pacientes", active: !sharedView },
+            { href: "/patients?view=shared", label: `Compartidos conmigo (${sharedCount})`, active: sharedView },
+          ].map((tab) => (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              aria-current={tab.active ? "page" : undefined}
+              className={`h-11 px-4 inline-flex items-center rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${
+                tab.active
+                  ? "bg-sidebar-active text-white"
+                  : "bg-surface-container-lowest text-secondary hover:bg-surface-container"
+              }`}
+            >
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {/* Filters */}
       <div className="mb-5">

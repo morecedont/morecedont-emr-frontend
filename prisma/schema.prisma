@@ -559,6 +559,25 @@ model doctor_clinics {
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// Acceso compartido a un paciente: level 'view' o 'edit' (CHECK en doc/schema.sql).
+/// Lo da, cambia o quita solo el doctor actual del paciente; se borra al traspasar.
+model patient_access {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patient_id String   @db.Uuid
+  doctor_id  String   @db.Uuid
+  level      String
+  granted_by String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  patients   patients @relation(fields: [patient_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  doctor     profiles @relation("patient_access_doctor", fields: [doctor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  granter    profiles @relation("patient_access_granter", fields: [granted_by], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([patient_id, doctor_id])
+  @@index([doctor_id], map: "idx_patient_access_doctor")
+  @@schema("public")
+}
+
 model patient_transfers {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   patient_id     String   @db.Uuid
@@ -736,6 +755,7 @@ model patients {
   referred_by         String?
   approximate_age     Int?
   patient_transfers   patient_transfers[]
+  patient_access      patient_access[]
   medical_histories   medical_histories[]
   appointments        appointments[]
   creator             profiles            @relation("patients_creator", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -766,6 +786,8 @@ model profiles {
   owned_patients                patients[]            @relation("patients_current_doctor")
   transfers_sent                patient_transfers[]   @relation("patient_transfers_from_doctor")
   transfers_received            patient_transfers[]   @relation("patient_transfers_to_doctor")
+  shared_with_me                patient_access[]      @relation("patient_access_doctor")
+  access_granted                patient_access[]      @relation("patient_access_granter")
   appointments                  appointments[]
   doctor_google_tokens          doctor_google_tokens?
   user                          user                  @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)

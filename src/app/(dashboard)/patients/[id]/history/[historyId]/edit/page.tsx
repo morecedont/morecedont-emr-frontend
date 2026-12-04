@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation"
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import EditHistoryWizard from "./EditHistoryWizard"
+import { canEditHistories, canReadHistory, resolvePatientRole } from "@/lib/patient-access"
 import type { MedicalBackgroundData } from "@/lib/actions/patients"
 import type { ExamFormData } from "@/app/(dashboard)/patients/new/steps/Step4DentalExam"
 import type { InitialEndoData } from "@/app/(dashboard)/patients/new/steps/Step5Endodontics"
@@ -19,7 +20,7 @@ export default async function EditHistoryPage({
     relationLoadStrategy: "join",
     where: { id: historyId },
     include: {
-      patients: { select: { current_doctor_id: true } },
+      patients: { select: { current_doctor_id: true, patient_access: { where: { doctor_id: profile.id }, select: { level: true } } } },
       medical_backgrounds: true,
       dental_exams: {
         include: { tooth_records: true },
@@ -39,11 +40,11 @@ export default async function EditHistoryPage({
   if (!history) notFound()
   if (history.patient_id !== id) notFound()
   const isCreator = history.doctor_id === profile.id
-  const isCurrentDoctor = history.patients.current_doctor_id === profile.id
-  if (!isCreator && !isCurrentDoctor) notFound()
-  // Solo el doctor actual del paciente edita. El que la creó antes de un traspaso
-  // vuelve a la vista de lectura.
-  if (!isCurrentDoctor) redirect(`/patients/${id}/history/${historyId}`)
+  const role = resolvePatientRole(history.patients.current_doctor_id, history.patients.patient_access[0]?.level, profile.id)
+  if (!canReadHistory(role, isCreator)) notFound()
+  // Editan el doctor actual y quien tiene acceso "edit". El que la creó antes de un
+  // traspaso, o quien solo puede verla, vuelve a la vista de lectura.
+  if (!canEditHistories(role)) redirect(`/patients/${id}/history/${historyId}`)
 
   const bg = history.medical_backgrounds
   const medicalBackground: MedicalBackgroundData | null = bg

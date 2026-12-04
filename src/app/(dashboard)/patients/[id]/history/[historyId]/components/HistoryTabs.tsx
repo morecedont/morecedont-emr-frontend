@@ -23,6 +23,8 @@ export type HistoryTabsData = {
   payments: TreatmentPayment[]
   /** Doctor actual del paciente: ve los botones de editar, pagos y archivos. */
   canEdit: boolean
+  /** Solo el doctor actual del paciente borra archivos. */
+  canDeleteFiles: boolean
 }
 
 const TABS = [
@@ -102,7 +104,8 @@ export default function HistoryTabs({ data }: { data: HistoryTabsData }) {
           <AttachmentsTab
             historyId={data.historyId}
             patientId={data.patientId}
-            canDelete={data.canEdit}
+            canDelete={data.canDeleteFiles}
+            canUpload={data.canEdit}
           />
         )}
       </div>

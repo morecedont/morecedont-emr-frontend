@@ -16,6 +16,8 @@ export type PatientRow = {
   lastVisitDate: string | null // ISO string
   clinicName: string | null
   status: "active" | "pending" | "inactive" | "first_visit_pending"
+  /** Paciente de otro doctor compartido conmigo: no se puede traspasar. */
+  sharedLevel?: "view" | "edit" | null
 }
 
 const AVATAR_CLASSES = [
@@ -33,6 +35,15 @@ function getAvatarClass(name: string): string {
     hash = name.charCodeAt(i) + hash * 31
   }
   return AVATAR_CLASSES[Math.abs(hash) % AVATAR_CLASSES.length]
+}
+
+function SharedLabel({ level }: { level: "view" | "edit" }) {
+  return (
+    <span className="inline-flex items-center gap-1 h-8 px-2 text-xs font-medium text-secondary">
+      <span className="material-symbols-outlined text-[14px]">group</span>
+      {level === "edit" ? "Ver y editar" : "Solo ver"}
+    </span>
+  )
 }
 
 function getInitials(name: string): string {
@@ -228,15 +239,19 @@ export default function PatientsTable({
                           visibility
                         </span>
                       </Link>
-                      <button
-                        onClick={() => setTransferPatient(patient)}
-                        className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
-                        aria-label="Traspasar paciente"
-                      >
-                        <span className="material-symbols-outlined text-lg">
-                          swap_horiz
-                        </span>
-                      </button>
+                      {patient.sharedLevel ? (
+                        <SharedLabel level={patient.sharedLevel} />
+                      ) : (
+                        <button
+                          onClick={() => setTransferPatient(patient)}
+                          className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
+                          aria-label="Traspasar paciente"
+                        >
+                          <span className="material-symbols-outlined text-lg">
+                            swap_horiz
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -315,14 +330,18 @@ export default function PatientsTable({
                           visibility
                         </span>
                       </Link>
-                      <button
-                        onClick={() => setTransferPatient(patient)}
-                        className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
-                      >
-                        <span className="material-symbols-outlined text-lg">
-                          swap_horiz
-                        </span>
-                      </button>
+                      {patient.sharedLevel ? (
+                        <SharedLabel level={patient.sharedLevel} />
+                      ) : (
+                        <button
+                          onClick={() => setTransferPatient(patient)}
+                          className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
+                        >
+                          <span className="material-symbols-outlined text-lg">
+                            swap_horiz
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -367,15 +386,19 @@ export default function PatientsTable({
                     </span>
                     Ver
                   </Link>
-                  <button
-                    onClick={() => setTransferPatient(patient)}
-                    className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium border border-outline-variant/30 rounded-lg text-secondary hover:bg-surface-container transition-colors"
-                  >
-                    <span className="material-symbols-outlined text-[14px]">
-                      swap_horiz
-                    </span>
-                    Traspasar
-                  </button>
+                  {patient.sharedLevel ? (
+                    <SharedLabel level={patient.sharedLevel} />
+                  ) : (
+                    <button
+                      onClick={() => setTransferPatient(patient)}
+                      className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium border border-outline-variant/30 rounded-lg text-secondary hover:bg-surface-container transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">
+                        swap_horiz
+                      </span>
+                      Traspasar
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
