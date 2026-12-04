@@ -2,16 +2,16 @@
 // confianza, códigos de respaldo y límite de intentos.
 import {
   DOCTOR, PENDING, PASSWORD, action, check, finish, get, jar, loginWithNewTwoFactor,
-  mailsTo, q, resetTestAccounts, totp, warmUp,
+  mailsTo, q, rendersRedirectToLogin, resetTestAccounts, routerTree, totp, warmUp,
 } from "./lib.mjs"
 
 await resetTestAccounts(DOCTOR)
-await warmUp("/login", "/login/verify", "/configurar-2fa")
+await warmUp("/login", "/login/verify", "/configurar-2fa", "/perfil")
 
 // Sin 2FA, una cuenta activa solo puede ir a /configurar-2fa.
 const first = jar()
 const login = await action(first, "/login", "signIn", [DOCTOR, PASSWORD])
-check("login sin 2FA entra", login.redirect === "/dashboard", login.redirect ?? login.error)
+check("login sin 2FA va directo a /configurar-2fa", login.redirect === "/configurar-2fa", login.redirect ?? login.error)
 const gate = await get(first, "/patients")
 check("sin 2FA, /patients manda a /configurar-2fa", gate.location === "/configurar-2fa", gate.location)
 
@@ -19,6 +19,16 @@ check("sin 2FA, /patients manda a /configurar-2fa", gate.location === "/configur
 const pending = jar()
 const pendingLogin = await action(pending, "/login", "signIn", [PENDING, PASSWORD])
 check("cuenta pendiente va a /register/pending", pendingLogin.redirect === "/register/pending", pendingLogin.redirect)
+
+// Activar el 2FA renueva la sesión: la página que se vuelve a renderizar en la
+// misma respuesta tiene que seguir en /configurar-2fa para mostrar los códigos
+// de respaldo, no mandar a /login (que el proxy convertía en /dashboard).
+await get(first, "/configurar-2fa")
+const started = await action(first, "/configurar-2fa", "startTwoFactorSetup", [PASSWORD])
+const firstSecret = (started.text.match(/"secret":"([^"]+)"/) || [])[1]
+const activated = await action(first, "/configurar-2fa", "confirmTwoFactorSetup", [totp(firstSecret)], routerTree("(auth)", "configurar-2fa"))
+check("al activar el 2FA la página no manda a /login", !activated.error && !rendersRedirectToLogin(activated.text), activated.error ?? (rendersRedirectToLogin(activated.text) ? "redirige a /login" : "sigue en la página"))
+await resetTestAccounts(DOCTOR)
 
 // Configuración.
 const before = await mailsTo(DOCTOR, "Activaste")
@@ -56,6 +66,14 @@ const reuse = jar()
 await action(reuse, "/login", "signIn", [DOCTOR, PASSWORD])
 const reused = await action(reuse, "/login/verify", "verifyTwoFactorLogin", [{ code: backupCodes[0], method: "backup", trustDevice: false }])
 check("el mismo código de respaldo no sirve dos veces", reused.error === "El código no es correcto.", reused.error)
+
+// Cambiar la contraseña también renueva la sesión: la página de Mi perfil se
+// vuelve a renderizar con la sesión nueva, sin mandar a /login.
+await get(viaTotp, "/perfil")
+const changed = await action(viaTotp, "/perfil", "changePassword", [PASSWORD, "Otra-Clave-12345"], routerTree("(dashboard)", "perfil"))
+check("al cambiar la contraseña la página no manda a /login", !changed.error && !rendersRedirectToLogin(changed.text), changed.error ?? (rendersRedirectToLogin(changed.text) ? "redirige a /login" : "sigue en la página"))
+const restored = await action(viaTotp, "/perfil", "changePassword", ["Otra-Clave-12345", PASSWORD])
+check("la sesión nueva sigue sirviendo (vuelve a la contraseña de prueba)", !restored.error, restored.error)
 
 // Límite por desafío: al 6.º intento hay que volver a iniciar sesión.
 await q(`update two_factor set failed_verification_count=0, locked_until=null`)
