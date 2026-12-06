@@ -65,7 +65,7 @@ export default function NewPatientSlideOver({
     setError(null)
     if (!fullName.trim()) return setError("El nombre es requerido")
     if (!phone.trim()) return setError("El teléfono es requerido")
-    if (!clinic) return setError("Seleccioná una clínica")
+    if (!clinic) return setError("Selecciona una clínica")
     if (!dateStr) return setError("La fecha es requerida")
     if (!timeStr) return setError("La hora es requerida")
 
@@ -309,7 +309,7 @@ export default function NewPatientSlideOver({
             </label>
             {!isGoogleConnected && (
               <p className="mt-2 text-xs text-secondary">
-                Conectá Google Calendar (botón arriba) para que esta cita se
+                Conecta Google Calendar (botón arriba) para que esta cita se
                 sincronice. La preferencia se guarda igual.
               </p>
             )}

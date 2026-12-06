@@ -128,8 +128,8 @@ export default function AgendaClient({
             {googleFeedback === "connected"
               ? "Google Calendar conectado. Tus próximas citas se sincronizarán."
               : googleFeedback === "scope_missing"
-                ? "Faltó el permiso de calendario. Volvé a conectar y aceptá el acceso a “Ver y editar eventos” para que las citas se sincronicen."
-                : "No se pudo conectar Google Calendar. Intentá de nuevo."}
+                ? "Faltó el permiso de calendario. Vuelve a conectar y acepta el acceso a “Ver y editar eventos” para que las citas se sincronicen."
+                : "No se pudo conectar Google Calendar. Intenta de nuevo."}
           </span>
           <button
             type="button"

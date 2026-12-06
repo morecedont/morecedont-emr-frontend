@@ -121,8 +121,8 @@ export default function NewAppointmentSlideOver({
 
   function handleSave() {
     setError(null)
-    if (!selectedPatient) return setError("Seleccioná un paciente")
-    if (!clinic) return setError("Seleccioná una clínica")
+    if (!selectedPatient) return setError("Selecciona un paciente")
+    if (!clinic) return setError("Selecciona una clínica")
     if (!dateStr) return setError("La fecha es requerida")
     if (!timeStr) return setError("La hora es requerida")
 
@@ -421,7 +421,7 @@ export default function NewAppointmentSlideOver({
             </label>
             {!isGoogleConnected && (
               <p className="mt-2 text-xs text-secondary">
-                Conectá Google Calendar (botón arriba) para que esta cita se
+                Conecta Google Calendar (botón arriba) para que esta cita se
                 sincronice. La preferencia se guarda igual.
               </p>
             )}

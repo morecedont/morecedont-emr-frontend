@@ -43,7 +43,7 @@ export default function AgendaView({
           Sin citas este mes
         </p>
         <p className="text-sm text-on-surface-variant mt-1">
-          Tocá el botón + para agendar la primera.
+          Toca el botón + para agendar la primera.
         </p>
       </div>
     )
