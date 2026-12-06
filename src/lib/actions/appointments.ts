@@ -220,7 +220,7 @@ export async function createAppointment(
     select: { current_doctor_id: true },
   })
   if (!patientAccess || patientAccess.current_doctor_id !== profile.id) {
-    return { error: "No tenés acceso a este paciente" }
+    return { error: "No tienes acceso a este paciente" }
   }
 
   const when = new Date(scheduledAt)
@@ -390,7 +390,7 @@ export async function updateAppointment(
     select: { id: true, doctor_id: true, gcal_event_id: true },
   })
   if (!existing || existing.doctor_id !== profile.id) {
-    return { error: "No tenés acceso a esta cita" }
+    return { error: "No tienes acceso a esta cita" }
   }
 
   // Acceso al paciente destino.
@@ -399,7 +399,7 @@ export async function updateAppointment(
     select: { current_doctor_id: true },
   })
   if (!patientAccess || patientAccess.current_doctor_id !== profile.id) {
-    return { error: "No tenés acceso a este paciente" }
+    return { error: "No tienes acceso a este paciente" }
   }
 
   const when = new Date(scheduledAt)
@@ -459,7 +459,7 @@ export async function cancelAppointment(
     select: { id: true, doctor_id: true, gcal_event_id: true },
   })
   if (!existing || existing.doctor_id !== profile.id) {
-    return { error: "No tenés acceso a esta cita" }
+    return { error: "No tienes acceso a esta cita" }
   }
 
   try {
@@ -504,7 +504,7 @@ export async function deleteAppointment(
     select: { id: true, doctor_id: true, gcal_event_id: true },
   })
   if (!existing || existing.doctor_id !== profile.id) {
-    return { error: "No tenés acceso a esta cita" }
+    return { error: "No tienes acceso a esta cita" }
   }
 
   try {
