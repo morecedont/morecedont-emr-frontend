@@ -38,7 +38,7 @@ export default function EditProgressBar({ currentStep, onStepClick }: EditProgre
               {isCompleted ? (
                 <span className="material-symbols-outlined text-[14px]">check</span>
               ) : (
-                <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 bg-white/20">
+                <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 bg-on-primary/20">
                   {stepNum}
                 </span>
               )}
@@ -67,7 +67,7 @@ export default function EditProgressBar({ currentStep, onStepClick }: EditProgre
                     isCompleted
                       ? "bg-sidebar-active text-white cursor-pointer hover:brightness-110 active:scale-95"
                       : isCurrent
-                      ? "bg-sidebar-active text-white shadow-lg shadow-blue-500/20 cursor-default"
+                      ? "bg-sidebar-active text-white shadow-lg shadow-sidebar-active/20 cursor-default"
                       : "bg-surface-container-highest text-on-surface-variant cursor-pointer hover:bg-surface-container-high active:scale-95"
                   }`}
                 >

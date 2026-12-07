@@ -53,7 +53,7 @@ export default function HistoryHeader({ data }: HistoryHeaderProps) {
                   </span>
                 )}
                 {data.bloodType && (
-                  <span className="flex items-center gap-1 px-2 py-0.5 bg-red-50 rounded-full text-xs font-semibold text-error">
+                  <span className="flex items-center gap-1 px-2 py-0.5 bg-error-surface rounded-full text-xs font-semibold text-error">
                     <span className="material-symbols-outlined text-[12px]">water_drop</span>
                     {data.bloodType}
                   </span>
@@ -69,17 +69,17 @@ export default function HistoryHeader({ data }: HistoryHeaderProps) {
                   Creado {formatDate(data.createdAt)}
                 </span>
                 {data.status === "draft" && (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-amber-100 text-amber-700">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-warning-container text-warning">
                     Borrador
                   </span>
                 )}
                 {data.status === "active" && (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-green-50 text-green-700">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-success-surface text-success">
                     Activo
                   </span>
                 )}
                 {data.status === "completed" && (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-blue-50 text-blue-700">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-info-surface text-info">
                     Completado
                   </span>
                 )}
@@ -113,7 +113,7 @@ export default function HistoryHeader({ data }: HistoryHeaderProps) {
       <div className="hidden md:block fixed bottom-0 left-0 right-0 z-40 border-t border-outline-variant/20 bg-surface/95 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-6 py-2 flex items-center justify-between text-xs text-secondary">
           <span className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />
+            <span className="w-1.5 h-1.5 rounded-full bg-success-accent inline-block" />
             SINCRONIZADO
           </span>
           <span className="font-semibold tracking-wide">

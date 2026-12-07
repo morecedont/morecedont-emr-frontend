@@ -43,6 +43,30 @@ The design system uses semantic token names. **Never use hex values directly in 
 | Error | `bg-error` / `text-error` | `#ba1a1a` |
 | Error container | `bg-error-container` | `#ffdad6` |
 | On error container | `text-on-error-container` | `#93000a` |
+| Error soft background | `bg-error-surface` | `#fef2f2` |
+| Success text / amounts paid | `text-success` | `#15803d` |
+| Success pill background | `bg-success-container` | `#dcfce7` |
+| Success soft background | `bg-success-surface` | `#f0fdf4` |
+| Success dot / bar | `bg-success-accent` | `#22c55e` |
+| Warning text | `text-warning` / `bg-warning` | `#b45309` |
+| Strong text inside a warning box | `text-on-warning-surface` | `#92400e` |
+| Warning pill background | `bg-warning-container` | `#fef3c7` |
+| Warning box background | `bg-warning-surface` | `#fffbeb` |
+| Warning box border | `border-warning-border` | `#fde68a` |
+| Info text | `text-info` | `#1d4ed8` |
+| Info pill background | `bg-info-surface` | `#eff6ff` |
+
+### Category tones
+
+Only to tell apart items of one list (endodontic phases, irrigants, body systems). They carry no status meaning: for success, warning or error use the tokens above.
+
+Pair them as `bg-cat-<tone>-surface text-cat-<tone>`. Tones: `blue`, `indigo`, `purple`, `pink`, `red`, `orange`, `yellow`, `green`, `teal`, `cyan`.
+
+```tsx
+<span className="px-2.5 py-1 rounded-full text-xs font-bold bg-cat-purple-surface text-cat-purple">Instrumentación</span>
+```
+
+Don't use Tailwind palette colors (`bg-blue-50`, `text-orange-700`…) for this: if a list needs a new tone, add it to `globals.css` and to this table.
 
 ### Opacity modifiers (allowed)
 
@@ -123,8 +147,8 @@ All badges: `rounded-full text-xs font-bold uppercase tracking-wider px-3 py-1`
 
 | Status | Classes |
 |--------|---------|
-| Active / Activo | `bg-green-100 text-green-700` |
-| Pending / Pendiente | `bg-amber-100 text-amber-700` |
+| Active / Activo | `bg-success-container text-success` |
+| Pending / Pendiente | `bg-warning-container text-warning` |
 | Completed / Completado | `bg-primary-fixed text-primary` |
 | Cancelled / Error | `bg-error-container text-on-error-container` |
 | Archived / Inactivo | `bg-surface-container-highest text-secondary` |
@@ -133,8 +157,8 @@ All badges: `rounded-full text-xs font-bold uppercase tracking-wider px-3 py-1`
 Dot indicator variants (for table rows):
 ```tsx
 // Active
-<span className="flex items-center gap-1.5 text-green-700 text-xs font-semibold">
-  <span className="w-1.5 h-1.5 rounded-full bg-green-500" />Activo
+<span className="flex items-center gap-1.5 text-success text-xs font-semibold">
+  <span className="w-1.5 h-1.5 rounded-full bg-success-accent" />Activo
 </span>
 ```
 

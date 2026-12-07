@@ -44,14 +44,14 @@ export default function DraftBanner({ historyId, patientId }: DraftBannerProps) 
     <div className="px-4 sm:px-6 lg:px-8 pt-3">
       <div className="max-w-7xl mx-auto">
         {!showDiscardConfirm ? (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="bg-warning-surface border border-warning-border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="flex items-start gap-3 flex-1 min-w-0">
-              <span className="material-symbols-outlined text-amber-500 text-[22px] shrink-0 mt-0.5">
+              <span className="material-symbols-outlined text-amber-accent text-[22px] shrink-0 mt-0.5">
                 warning
               </span>
               <div>
-                <p className="text-sm font-bold text-amber-800">Historia en borrador</p>
-                <p className="text-sm text-amber-700 mt-0.5">
+                <p className="text-sm font-bold text-on-warning-surface">Historia en borrador</p>
+                <p className="text-sm text-warning mt-0.5">
                   Los datos se guardan por sección, pero esta historia no aparece en el
                   historial del paciente hasta que la confirmes.
                 </p>
@@ -62,7 +62,7 @@ export default function DraftBanner({ historyId, patientId }: DraftBannerProps) 
                 type="button"
                 onClick={() => setShowDiscardConfirm(true)}
                 disabled={isPending}
-                className="h-11 px-4 flex items-center justify-center gap-2 text-sm font-semibold text-amber-700 border border-amber-300 rounded-lg hover:bg-amber-100 transition-colors disabled:opacity-50"
+                className="h-11 px-4 flex items-center justify-center gap-2 text-sm font-semibold text-warning border border-warning-border rounded-lg hover:bg-warning-container transition-colors disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[16px]">delete</span>
                 <span>Descartar</span>

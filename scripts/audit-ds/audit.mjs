@@ -41,9 +41,9 @@ const PALETTE = "red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|i
 const COLOR_PREFIX = "bg|text|border(?:-[trblxy])?|ring|ring-offset|from|to|via|fill|stroke|outline|divide|placeholder|decoration|shadow|accent|caret"
 const RE_PALETTE = new RegExp(`^(?:${COLOR_PREFIX})-(?:${PALETTE})-(?:50|[1-9]00|950)(?:/\\d+)?$`)
 const RE_BW = new RegExp(`^(?:${COLOR_PREFIX})-(?:black|white)(?:/\\d+)?$`)
-// Excepciones documentadas en la skill (badges de estado, sección 4) y texto blanco sobre
+// Excepción documentada en la skill: texto blanco sobre
 // botones primarios, destructivos y tarjetas oscuras.
-const ALLOWED = new Set(["bg-green-100", "text-green-700", "bg-amber-100", "text-amber-700", "bg-green-500", "text-white"])
+const ALLOWED = new Set(["text-white"])
 const RE_TEXT_OUT = /^text-(?:xl|3xl|6xl|7xl|8xl|9xl)$/
 const RE_RADIUS_OUT = /^rounded(?:-[trbl]{1,2}|-[se][se]?)?-(?:sm|md|2xl|3xl)$/
 const RE_HEX = /\[(?:#[0-9a-fA-F]{3,8}|rgba?\()/
