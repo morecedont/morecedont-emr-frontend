@@ -17,6 +17,8 @@ Our palette transitions from clinical sterile whites to warm, tonal blues and li
     *   **Level 2 (Active Cards):** `surface-container-lowest` (#ffffff) for data entry or focused charts.
 *   **The "Glass & Gradient" Rule:** For floating headers or persistent navigation, use Glassmorphism. Apply `surface_container_lowest` at 80% opacity with a `backdrop-blur` of 20px. 
 *   **Signature Textures:** For high-priority CTAs or "Summary" highlights, use a subtle linear gradient from `primary` (#224bdd) to `primary_container` (#4367f7) at a 135-degree angle. This adds "soul" and depth to otherwise flat medical data.
+*   **Status Colors:** Success, warning, info and error each have their own tokens: `success` (#15803d) with `success-container`, `success-surface` and `success-accent`; `warning` (#b45309) with `warning-container`, `warning-surface`, `warning-border` and `on-warning-surface`; `info` (#1d4ed8) with `info-surface`; and `error` with `error-container` and `error-surface`. Use them only when the color means a status (active, draft, paid, allergy).
+*   **Category Tones:** To tell apart items of one list that carry no status (endodontic phases, irrigants, body systems), use the ten `cat-*` tones (`blue`, `indigo`, `purple`, `pink`, `red`, `orange`, `yellow`, `green`, `teal`, `cyan`), each as `bg-cat-<tone>-surface text-cat-<tone>`. Never use Tailwind's palette (`bg-blue-50`, `text-orange-700`) in components.
 
 ---
 

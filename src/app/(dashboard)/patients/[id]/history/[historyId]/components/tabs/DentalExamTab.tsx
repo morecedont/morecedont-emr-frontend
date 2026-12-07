@@ -98,7 +98,7 @@ export default function DentalExamTab({ exam, toothRecords, patientId, historyId
                 <span className="text-sm text-on-surface">{label}</span>
                 <span
                   className={`px-3 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide ${
-                    isYes ? "bg-red-50 text-red-600" : "bg-surface-container text-outline"
+                    isYes ? "bg-error-surface text-error" : "bg-surface-container text-outline"
                   }`}
                 >
                   {isYes ? "SÍ" : "NO"}
@@ -111,7 +111,7 @@ export default function DentalExamTab({ exam, toothRecords, patientId, historyId
           {exam.eruption_status && (
             <div className="flex items-center justify-between py-2 border-b border-outline/10 last:border-0 sm:col-span-2">
               <span className="text-sm text-on-surface">Estado de erupción</span>
-              <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 uppercase tracking-wide">
+              <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-cat-blue-surface text-cat-blue uppercase tracking-wide">
                 {ERUPTION_LABELS[exam.eruption_status] ?? exam.eruption_status}
               </span>
             </div>

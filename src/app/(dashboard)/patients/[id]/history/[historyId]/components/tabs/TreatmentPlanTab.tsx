@@ -266,7 +266,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                         <td className="px-4 py-3 text-on-surface">{p.clinical_activity}</td>
                         <td className="px-4 py-3 text-right text-on-surface">{fmt(p.cost)}</td>
                         <td className="px-4 py-3 text-right text-on-surface">{fmt(p.payment)}</td>
-                        <td className={`px-4 py-3 text-right font-semibold ${bal <= 0 ? "text-green-600" : "text-error"}`}>
+                        <td className={`px-4 py-3 text-right font-semibold ${bal <= 0 ? "text-success" : "text-error"}`}>
                           {bal.toFixed(2)}
                         </td>
                       </tr>
@@ -278,7 +278,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                     <td colSpan={3} className="px-4 py-3 text-right font-extrabold text-on-surface">Totales</td>
                     <td className="px-4 py-3 text-right font-extrabold text-on-surface">{totalCost.toFixed(2)}</td>
                     <td className="px-4 py-3 text-right font-extrabold text-on-surface">{totalPaid.toFixed(2)}</td>
-                    <td className={`px-4 py-3 text-right font-extrabold ${totalBalance <= 0 ? "text-green-600" : "text-error"}`}>
+                    <td className={`px-4 py-3 text-right font-extrabold ${totalBalance <= 0 ? "text-success" : "text-error"}`}>
                       {totalBalance.toFixed(2)}
                     </td>
                   </tr>
@@ -302,7 +302,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                     <div className="flex gap-4 text-xs">
                       <span className="text-secondary">Costo: {fmt(p.cost)}</span>
                       <span className="text-secondary">Abono: {fmt(p.payment)}</span>
-                      <span className={`font-semibold ${bal <= 0 ? "text-green-600" : "text-error"}`}>
+                      <span className={`font-semibold ${bal <= 0 ? "text-success" : "text-error"}`}>
                         Saldo: {bal.toFixed(2)}
                       </span>
                     </div>
@@ -312,7 +312,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
               <div className="px-5 py-3 grid grid-cols-3 gap-2 text-xs font-bold">
                 <span>Total: {totalCost.toFixed(2)}</span>
                 <span>Abonado: {totalPaid.toFixed(2)}</span>
-                <span className={totalBalance <= 0 ? "text-green-600" : "text-error"}>Saldo: {totalBalance.toFixed(2)}</span>
+                <span className={totalBalance <= 0 ? "text-success" : "text-error"}>Saldo: {totalBalance.toFixed(2)}</span>
               </div>
             </div>
           </>

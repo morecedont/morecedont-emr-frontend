@@ -93,6 +93,44 @@
   --color-teal-surface:      #f0fdfa;   /* fondo de pills de cita */
   --color-teal-border:       #ccfbf1;   /* borde suave de pills */
   --color-amber-accent:      #f59e0b;   /* citas en estado "scheduled" */
+
+  /* Estados: éxito, advertencia e información (además de error, arriba) */
+  --color-success:              #15803d;   /* texto e iconos de éxito, montos pagados */
+  --color-success-container:    #dcfce7;   /* fondo de pill de éxito */
+  --color-success-surface:      #f0fdf4;   /* fondo suave de pill o aviso de éxito */
+  --color-success-accent:       #22c55e;   /* puntos y barras de éxito */
+  --color-warning:              #b45309;   /* texto de advertencia sobre fondo claro */
+  --color-on-warning-surface:   #92400e;   /* texto fuerte dentro de un aviso de advertencia */
+  --color-warning-container:    #fef3c7;   /* fondo de pill de advertencia */
+  --color-warning-surface:      #fffbeb;   /* fondo de aviso de advertencia */
+  --color-warning-border:       #fde68a;   /* borde de aviso de advertencia */
+  --color-info:                 #1d4ed8;   /* texto de información */
+  --color-info-surface:         #eff6ff;   /* fondo de pill de información */
+  --color-error-surface:        #fef2f2;   /* fondo suave de aviso de error */
+
+  /* Categorías: solo para distinguir elementos de una misma lista (fases,
+     irrigantes, sistemas del cuerpo). No llevan significado de estado.
+     X = texto, X-surface = fondo suave. */
+  --color-cat-blue:             #1d4ed8;
+  --color-cat-blue-surface:     #eff6ff;
+  --color-cat-indigo:           #4338ca;
+  --color-cat-indigo-surface:   #eef2ff;
+  --color-cat-purple:           #7e22ce;
+  --color-cat-purple-surface:   #faf5ff;
+  --color-cat-pink:             #be185d;
+  --color-cat-pink-surface:     #fdf2f8;
+  --color-cat-red:              #b91c1c;
+  --color-cat-red-surface:      #fef2f2;
+  --color-cat-orange:           #c2410c;
+  --color-cat-orange-surface:   #fff7ed;
+  --color-cat-yellow:           #a16207;
+  --color-cat-yellow-surface:   #fefce8;
+  --color-cat-green:            #15803d;
+  --color-cat-green-surface:    #f0fdf4;
+  --color-cat-teal:             #0f766e;
+  --color-cat-teal-surface:     #f0fdfa;
+  --color-cat-cyan:             #0e7490;
+  --color-cat-cyan-surface:     #ecfeff;
 }
 
 /* ── Decorative background ───────────────────────────────── */
