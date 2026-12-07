@@ -75,8 +75,8 @@ function StatusBadge({ status }: { status: PatientRow["status"] }) {
   }
   if (status === "active") {
     return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-green-100 text-green-700">
-        <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-success-container text-success">
+        <span className="w-1.5 h-1.5 rounded-full bg-success-accent" />
         Estable
       </span>
     )

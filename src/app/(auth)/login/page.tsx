@@ -125,7 +125,7 @@ export default async function LoginPage({
             </a>
           </div>
           <div className="flex items-center gap-2 py-2 px-4 bg-surface-container-low rounded-full">
-            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-success-accent animate-pulse" />
             <span className="text-[10px] font-bold text-secondary uppercase tracking-widest">
               Todos los sistemas operacionales
             </span>

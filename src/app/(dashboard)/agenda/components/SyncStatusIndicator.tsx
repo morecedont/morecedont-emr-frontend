@@ -11,12 +11,12 @@ export default function SyncStatusIndicator({
 }: SyncStatusIndicatorProps) {
   if (status === "synced") {
     return (
-      <div className="flex items-center gap-2 px-3 py-1 bg-green-50 rounded-full">
-        <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-        <span className="text-[10px] font-bold text-green-700 uppercase tracking-tighter">
+      <div className="flex items-center gap-2 px-3 py-1 bg-success-surface rounded-full">
+        <span className="w-2 h-2 bg-success-accent rounded-full animate-pulse" />
+        <span className="text-[10px] font-bold text-success uppercase tracking-tighter">
           Synced
         </span>
-        <span className="material-symbols-outlined text-green-700 text-xs">
+        <span className="material-symbols-outlined text-success text-xs">
           sync
         </span>
       </div>
@@ -25,7 +25,7 @@ export default function SyncStatusIndicator({
 
   if (status === "pending") {
     return (
-      <div className="flex items-center gap-2 px-3 py-1 bg-amber-50 rounded-full">
+      <div className="flex items-center gap-2 px-3 py-1 bg-warning-surface rounded-full">
         <span className="material-symbols-outlined text-amber-accent text-xs animate-spin">
           progress_activity
         </span>

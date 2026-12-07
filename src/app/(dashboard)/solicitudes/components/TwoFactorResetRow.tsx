@@ -56,7 +56,7 @@ export default function TwoFactorResetRow({ id, fullName, email, twoFactorEnable
             </span>
           ) : twoFactorEnabled ? (
             <>
-              <span className="inline-flex items-center gap-1 h-5 self-start sm:self-auto rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-green-100 text-green-700">
+              <span className="inline-flex items-center gap-1 h-5 self-start sm:self-auto rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-success-container text-success">
                 2FA activo
               </span>
               <button
@@ -74,7 +74,7 @@ export default function TwoFactorResetRow({ id, fullName, email, twoFactorEnable
               </button>
             </>
           ) : (
-            <span className="inline-flex items-center gap-1 h-5 self-start sm:self-auto rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-amber-100 text-amber-700">
+            <span className="inline-flex items-center gap-1 h-5 self-start sm:self-auto rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-warning-container text-warning">
               Sin configurar
             </span>
           )}

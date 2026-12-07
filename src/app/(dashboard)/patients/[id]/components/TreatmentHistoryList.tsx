@@ -22,17 +22,17 @@ function formatDateRange(createdAt: string, status: "active" | "completed" | "pa
 }
 
 const STATUS_DOT: Record<string, string> = {
-  active: "bg-green-500",
+  active: "bg-success-accent",
   completed: "bg-blue-500",
   paused: "bg-yellow-500",
-  draft: "bg-amber-400",
+  draft: "bg-amber-accent",
 }
 
 const STATUS_BADGE: Record<string, string> = {
-  active: "bg-green-50 text-green-700",
+  active: "bg-success-surface text-success",
   completed: "bg-blue-50 text-blue-700",
   paused: "bg-yellow-50 text-yellow-700",
-  draft: "bg-amber-100 text-amber-700",
+  draft: "bg-warning-container text-warning",
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -76,19 +76,19 @@ export default function TreatmentHistoryList({
       {/* Draft histories — shown above the active list */}
       {hasDrafts && (
         <div className="space-y-2">
-          <p className="text-xs font-semibold text-amber-700 uppercase tracking-wider px-1">
+          <p className="text-xs font-semibold text-warning uppercase tracking-wider px-1">
             Borradores sin confirmar
           </p>
           {draftHistories.map((h) => (
             <Link
               key={h.id}
               href={`/patients/${patientId}/history/${h.id}`}
-              className="flex items-center gap-4 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 hover:border-amber-300 hover:shadow-sm transition-all group"
+              className="flex items-center gap-4 rounded-xl border border-warning-border bg-warning-surface px-5 py-4 hover:border-amber-accent hover:shadow-sm transition-all group"
             >
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 mt-0.5" />
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-accent shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-amber-700">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-warning">
                     {formatDateRange(h.createdAt, "draft")}
                   </p>
                   {h.clinicName && (
@@ -101,13 +101,13 @@ export default function TreatmentHistoryList({
                   {h.firstProcedure ?? "Sin procedimientos registrados"}
                 </p>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700">
+                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-warning-container text-warning">
                     Borrador
                   </span>
                   <span className="text-[10px] text-outline">{canEdit ? "Toca para ver y confirmar" : "Sin confirmar"}</span>
                 </div>
               </div>
-              <span className="material-symbols-outlined text-amber-400 group-hover:text-amber-600 transition-colors text-[20px] shrink-0">
+              <span className="material-symbols-outlined text-amber-accent group-hover:text-warning transition-colors text-[20px] shrink-0">
                 chevron_right
               </span>
             </Link>

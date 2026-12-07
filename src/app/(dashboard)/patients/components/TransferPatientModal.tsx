@@ -116,8 +116,8 @@ export default function TransferPatientModal({
 
         {success ? (
           <div className="flex flex-col items-center py-6 gap-3 text-center">
-            <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
-              <span className="material-symbols-outlined text-green-600">
+            <div className="w-12 h-12 rounded-full bg-success-container flex items-center justify-center">
+              <span className="material-symbols-outlined text-success">
                 check_circle
               </span>
             </div>

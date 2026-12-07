@@ -118,9 +118,9 @@ export default function AgendaClient({
         <div
           className={`flex items-center justify-between gap-3 px-4 sm:px-6 py-3 text-sm font-medium ${
             googleFeedback === "connected"
-              ? "bg-green-50 text-green-700"
+              ? "bg-success-surface text-success"
               : googleFeedback === "scope_missing"
-                ? "bg-amber-50 text-amber-700"
+                ? "bg-warning-surface text-warning"
                 : "bg-error-container text-error"
           }`}
         >
