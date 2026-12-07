@@ -60,8 +60,12 @@ const TALL = /^(?:min-)?h-(?:1[1-9]|[2-9]\d)$|^size-(?:1[1-9]|[2-9]\d)$/
 const ICON_BUTTON = (s) => (s.has("h-9") && s.has("w-9")) || s.has("size-9")
 
 // ── Lectura de un archivo ─────────────────────────────────────────────────────
-/** Literales de texto del archivo ("…", `…` sin ${}, y '…' donde puede empezar un string), con su posición. */
-function stringLiterals(src) {
+/**
+ * Literales de texto del archivo ("…", `…` y '…' donde puede empezar un string), con su
+ * posición. De un template se toma el texto fijo y, aparte, los literales que hay dentro
+ * de cada ${…}: así cuentan las clases de un ternario como `${on ? "bg-…" : "…"}`.
+ */
+function stringLiterals(src, offset = 0) {
   const out = []
   let i = 0
   const prevSignificant = (k) => { while (k >= 0 && /\s/.test(src[k])) k--; return src[k] ?? "" }
@@ -71,13 +75,16 @@ function stringLiterals(src) {
     if (c === "/" && n === "*") { const e = src.indexOf("*/", i + 2); i = e < 0 ? src.length : e + 2; continue }
     if (c === '"' || c === "`" || (c === "'" && /[(,=:[{?+]/.test(prevSignificant(i - 1)))) {
       const start = i
+      const inner = []
       let text = ""
       i++
       while (i < src.length && src[i] !== c) {
         if (src[i] === "\\") { text += src[i + 1] ?? ""; i += 2; continue }
         if (c === "`" && src[i] === "$" && src[i + 1] === "{") {
           let depth = 1; i += 2
+          const exprStart = i
           while (i < src.length && depth > 0) { if (src[i] === "{") depth++; else if (src[i] === "}") depth--; i++ }
+          inner.push(...stringLiterals(src.slice(exprStart, i - 1), offset + exprStart))
           text += " "
           continue
         }
@@ -85,12 +92,34 @@ function stringLiterals(src) {
         text += src[i]; i++
       }
       i++
-      out.push({ text, index: start })
+      out.push({ text, index: offset + start }, ...inner)
       continue
     }
     i++
   }
   return out
+}
+
+/** El archivo con los comentarios cambiados por espacios (mismas posiciones y líneas). */
+function withoutComments(src) {
+  const out = src.split("")
+  let i = 0
+  const NL = "\n"
+  const blank = (a, b) => { for (let k = a; k < b; k++) if (out[k] !== NL) out[k] = " " }
+  while (i < src.length) {
+    const c = src[i], n = src[i + 1]
+    if (c === "/" && n === "/") { const e = src.indexOf(NL, i); const end = e < 0 ? src.length : e; blank(i, end); i = end; continue }
+    if (c === "/" && n === "*") { const e = src.indexOf("*/", i + 2); const end = e < 0 ? src.length : e + 2; blank(i, end); i = end; continue }
+    if (c === '"' || c === "`" || c === "'") {
+      // Solo para saltar el string: si es un apóstrofo de texto JSX, corta en el fin de línea.
+      i++
+      while (i < src.length && src[i] !== c && !(c !== "`" && src[i] === NL)) i += src[i] === "\\" ? 2 : 1
+      i++
+      continue
+    }
+    i++
+  }
+  return out.join("")
 }
 
 const tokensOf = (text) => text.split(/\s+/).filter(Boolean)
@@ -156,7 +185,8 @@ function lineOf(src, index) {
 }
 
 /** Hallazgos de un archivo: [{ category, line, detail }]. */
-export function auditSource(src) {
+export function auditSource(original) {
+  const src = withoutComments(original)
   const found = []
   const add = (category, index, detail) => found.push({ category, line: lineOf(src, index), detail })
 
@@ -217,6 +247,20 @@ export function auditSource(src) {
     }
   }
   return found
+}
+
+/** Líneas de los <input>/<textarea> de texto sin text-base (regla dura del hook: zoom en iOS). */
+export function inputsWithoutTextBase(original) {
+  const src = withoutComments(original)
+  const lines = []
+  for (const t of tags(src, ["input", "textarea"])) {
+    const type = /type=["{]?["']?(\w+)/.exec(t.attrs)?.[1]
+    if (["checkbox", "radio", "hidden", "range", "file", "color", "submit", "button"].includes(type)) continue
+    const cls = classNameOf(t.attrs, src)
+    if (cls === null) continue // sin className: estilo heredado o componente, no se puede juzgar
+    if (!tokensOf(cls).some((x) => baseUtility(x) === "text-base")) lines.push(lineOf(src, t.index))
+  }
+  return lines
 }
 
 // ── Rutas ─────────────────────────────────────────────────────────────────────
@@ -306,7 +350,10 @@ function text(results) {
 }
 
 // ── CLI ───────────────────────────────────────────────────────────────────────
-const args = process.argv.slice(2)
+// En Windows, Git Bash puede pasar rutas como /c/Users/…: se pasan a C:/Users/….
+const args = process.argv.slice(2).map((a) =>
+  process.platform === "win32" && /^\/[a-zA-Z]\//.test(a) ? `${a[1]}:${a.slice(2)}` : a,
+)
 if (args[0] === "--check") {
   // Modo hook: avisos de un archivo. Nunca bloquea (sale siempre con 0).
   try {
@@ -321,6 +368,14 @@ if (args[0] === "--check") {
       }
     }
   } catch { /* un aviso que falla no frena la edición */ }
+  process.exit(0)
+} else if (args[0] === "--inputs-without-text-base") {
+  // Modo hook, regla dura: imprime las líneas de los inputs sin text-base (vacío si no hay).
+  const file = args[1]
+  if (file && fs.existsSync(file)) {
+    const lines = inputsWithoutTextBase(fs.readFileSync(file, "utf8"))
+    if (lines.length) console.log(lines.join(", "))
+  }
   process.exit(0)
 } else if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const results = auditAll()
