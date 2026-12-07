@@ -197,6 +197,14 @@ check("después: la ficha del A no ofrece editar ni crear", !leaks.botonEditar &
 check("después: la ficha le explica por qué", fichaA.html.includes("lo atiende otro doctor"))
 const fichaB = await get(b, PAGES.ficha)
 check("después: el B ve todas las historias, los archivos y puede editar", fichaB.html.includes(H) && fichaB.html.includes(H4) && fichaB.html.includes("radiografia-del-B") && fichaB.html.includes(`/patients/${P}/edit`))
+// El archivo que subió el A sigue en la carpeta del A. Las actions de archivos se lo
+// tienen que dar al B igual: el acceso va por el paciente, no por la carpeta (en
+// local no hay Storage, así que la URL firmada no se puede comprobar aquí).
+const fileOfA = `${A}/${P}/${H}/1_rx.png`
+r = await run(b, PAGES.archivos, "getPatientAttachmentsWithUrls", [P])
+check("después: la galería del B trae el archivo que subió el A", !r.blocked && r.text.includes(fileOfA), r.error)
+r = await run(b, PAGES.historia, "getAttachmentsWithUrls", [H])
+check("después: la pestaña Archivos del B trae el archivo que subió el A", !r.blocked && r.text.includes(fileOfA), r.error)
 check("después: el A ya no edita la ficha", denied(await get(a, PAGES.editar)))
 check("después: el A todavía lee la historia que creó", allowed(await get(a, PAGES.historia)))
 check("después: el A no ve al paciente en su listado", !(await get(a, "/patients")).html.includes(NAME))
