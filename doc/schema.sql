@@ -151,7 +151,7 @@ CREATE TABLE "endodontics" (
     "pain_type" "pain_type",
     "pain_intensity" INTEGER,
     "pain_quality" "pain_quality",
-    "pain_relief" "pain_relief",
+    "pain_relief" "pain_relief"[] NOT NULL DEFAULT ARRAY[]::"pain_relief"[],
     "percussion_vertical" "percussion_result",
     "percussion_horizontal" "percussion_result",
     "palpation_apical" "percussion_result",

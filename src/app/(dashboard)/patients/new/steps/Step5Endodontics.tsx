@@ -45,6 +45,22 @@ function Radio({
   )
 }
 
+function CheckboxOption({
+  value, current, label, onChange,
+}: { value: string; current: string[]; label: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex items-center gap-2 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={current.includes(value)}
+        onChange={() => onChange(value)}
+        className="text-sidebar-active focus:ring-sidebar-active/20"
+      />
+      <span className="text-sm text-on-surface">{label}</span>
+    </label>
+  )
+}
+
 function FieldGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
@@ -59,7 +75,7 @@ export type InitialEndoData = {
   painType?: string | null
   painIntensity?: number | null
   painQuality?: string | null
-  painRelief?: string | null
+  painRelief?: string[] | null
   percussionVertical?: string | null
   percussionHorizontal?: string | null
   palpationApical?: string | null
@@ -102,7 +118,7 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
   const [painType, setPainType] = useState(initialData?.painType ?? "")
   const [painIntensity, setPainIntensity] = useState(initialData?.painIntensity ?? 5)
   const [painQuality, setPainQuality] = useState(initialData?.painQuality ?? "")
-  const [painRelief, setPainRelief] = useState(initialData?.painRelief ?? "")
+  const [painRelief, setPainRelief] = useState<string[]>(initialData?.painRelief ?? [])
   const [percV, setPercV] = useState(initialData?.percussionVertical ?? "")
   const [percH, setPercH] = useState(initialData?.percussionHorizontal ?? "")
   const [palA, setPalA] = useState(initialData?.palpationApical ?? "")
@@ -143,6 +159,10 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
       return updated
     })
   }
+  function togglePainRelief(value: string) {
+    setPainRelief((prev) => prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value])
+  }
+
   const [openActivityIndex, setOpenActivityIndex] = useState<number | null>(null)
 
   const [instrumentationTypes, setInstrumentationTypes] = useState<string[]>(
@@ -198,7 +218,7 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
       painType: painType || null,
       painIntensity,
       painQuality: painQuality || null,
-      painRelief: painRelief || null,
+      painRelief,
       percussionVertical: percV || null,
       percussionHorizontal: percH || null,
       palpationApical: palA || null,
@@ -366,9 +386,10 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
             </FieldGroup>
             <FieldGroup label="Alivio con">
               <div className="flex gap-3 flex-wrap">
-                <Radio name="pr" value="cold" current={painRelief} label="Frío" onChange={setPainRelief} />
-                <Radio name="pr" value="heat" current={painRelief} label="Calor" onChange={setPainRelief} />
-                <Radio name="pr" value="analgesics" current={painRelief} label="Analgésicos" onChange={setPainRelief} />
+                <CheckboxOption value="cold" current={painRelief} label="Frío" onChange={togglePainRelief} />
+                <CheckboxOption value="heat" current={painRelief} label="Calor" onChange={togglePainRelief} />
+                <CheckboxOption value="sweet" current={painRelief} label="Dulce" onChange={togglePainRelief} />
+                <CheckboxOption value="analgesics" current={painRelief} label="Analgésicos" onChange={togglePainRelief} />
               </div>
             </FieldGroup>
           </div>

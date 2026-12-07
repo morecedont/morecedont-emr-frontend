@@ -9,6 +9,7 @@ Llaman a las Server Actions por HTTP, igual que el navegador, contra `next dev` 
 - `headers.mjs`: headers de seguridad (CSP, HSTS, `X-Frame-Options` y otros) en una página pública y en una con sesión.
 - `signup.mjs`: el registro no revela qué correos tienen cuenta. Con un correo ya registrado, el formulario, la pantalla de verificación y "reenviar código" responden igual que con uno nuevo, y el aviso le llega solo al dueño.
 - `isolation.mjs`: aislamiento entre doctores. El doctor B no ve ni cambia nada de un paciente del A (ficha, historias y sus secciones, borradores, archivos, citas y pagos): se comprueba en la respuesta y en la base. Después de una transferencia, el acceso pasa al B y el A solo conserva la lectura de las historias que creó. El A ve en la ficha solo sus historias, en modo lectura, y el que registra pagos es el B.
+- `pain-relief.mjs`: el alivio del dolor de endodoncia guarda varias opciones (incluida "dulce"), descarta valores que no existen y repetidos, y la historia muestra lo guardado.
 
 **Solo local.** Borran filas de `rate_limit` y `audit_log`, crean y borran un admin temporal y cambian el 2FA de las cuentas de prueba. `lib.mjs` corta si la base o la app no están en `localhost`.
 

@@ -25,7 +25,7 @@ export type EndoRecord = {
   pain_type: string | null
   pain_intensity: number | null
   pain_quality: string | null
-  pain_relief: string | null
+  pain_relief: string[]
   percussion_vertical: string | null
   percussion_horizontal: string | null
   palpation_apical: string | null
@@ -89,7 +89,7 @@ const ACTIVITY_COLORS: Record<string, string> = {
 
 const PAIN_TYPE_LABELS: Record<string, string> = { spontaneous: "Espontáneo", provoked: "Provocado" }
 const PAIN_QUALITY_LABELS: Record<string, string> = { acute: "Agudo", dull: "Sordo", pulsating: "Pulsátil" }
-const PAIN_RELIEF_LABELS: Record<string, string> = { cold: "Frío", heat: "Calor", analgesics: "Analgésicos" }
+const PAIN_RELIEF_LABELS: Record<string, string> = { cold: "Frío", heat: "Calor", sweet: "Dulce", analgesics: "Analgésicos" }
 const PERCUSSION_LABELS: Record<string, string> = { positive: "Positivo", negative: "Negativo" }
 const MOBILITY_LABELS: Record<string, string> = { grade_1: "Grado I", grade_2: "Grado II", grade_3: "Grado III" }
 const PULP_LABELS: Record<string, string> = { normal: "Normal", calcified: "Calcificada", open: "Abierta" }
@@ -188,7 +188,12 @@ export default function EndodonticsTab({ records, patientId, historyId, canEdit 
               <div className="flex flex-wrap gap-1.5">
                 {rec.pain_type && <Badge label={PAIN_TYPE_LABELS[rec.pain_type] ?? rec.pain_type} color="bg-orange-50 text-orange-700" />}
                 {rec.pain_quality && <Badge label={PAIN_QUALITY_LABELS[rec.pain_quality] ?? rec.pain_quality} color="bg-orange-50 text-orange-700" />}
-                {rec.pain_relief && <Badge label={`Alivio: ${PAIN_RELIEF_LABELS[rec.pain_relief] ?? rec.pain_relief}`} color="bg-blue-50 text-blue-700" />}
+                {rec.pain_relief.length > 0 && (
+                  <Badge
+                    label={`Alivio: ${rec.pain_relief.map((v) => PAIN_RELIEF_LABELS[v] ?? v).join(", ")}`}
+                    color="bg-blue-50 text-blue-700"
+                  />
+                )}
               </div>
             </div>
 

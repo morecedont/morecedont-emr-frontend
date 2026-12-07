@@ -127,7 +127,7 @@ export default async function EditHistoryPage({
         painType: firstEndo.pain_type,
         painIntensity: firstEndo.pain_intensity,
         painQuality: firstEndo.pain_quality,
-        painRelief: firstEndo.pain_relief,
+        painRelief: firstEndo.pain_relief as string[],
         percussionVertical: firstEndo.percussion_vertical,
         percussionHorizontal: firstEndo.percussion_horizontal,
         palpationApical: firstEndo.palpation_apical,
