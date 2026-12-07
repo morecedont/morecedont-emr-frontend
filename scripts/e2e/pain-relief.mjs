@@ -40,8 +40,14 @@ try {
   const v1 = await saved()
   check("en la base quedan frío y dulce, sin repetir ni valores inventados", v1 === "{cold,sweet}", v1)
 
+  // La pestaña Endodoncia no es la que abre por defecto y arma la etiqueta en el
+  // navegador: aquí se comprueba que la página abre y le pasa la lista a la pestaña.
   const page = await get(a, VIEW)
-  check("la historia muestra las dos opciones", page.html.includes("Alivio: Frío, Dulce"))
+  check(
+    "la historia abre y le pasa las dos opciones a la pestaña",
+    page.status === 200 && /\\?"pain_relief\\?":\[\\?"cold\\?",\\?"sweet\\?"\]/.test(page.html),
+    String(page.status)
+  )
 
   const r2 = await action(a, EDIT, "saveEndodontics", [H, endo([]), [], []])
   check("guardar sin opciones no da error", !r2.error && r2.status < 400, r2.error ?? "")
