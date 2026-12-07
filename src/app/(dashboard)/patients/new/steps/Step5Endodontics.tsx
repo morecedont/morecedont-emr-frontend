@@ -620,7 +620,7 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
                   <span className={`flex items-center gap-2 min-w-0 ${sealerCement ? "text-on-surface" : "text-outline/50"}`}>
                     {sealerCement ? (
                       <>
-                        <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${SEALER_CEMENT_OPTIONS.find((o) => o.value === sealerCement)?.badgeColor ?? "bg-teal-50 text-teal-700"}`}>
+                        <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${SEALER_CEMENT_OPTIONS.find((o) => o.value === sealerCement)?.badgeColor ?? "bg-cat-teal-surface text-cat-teal"}`}>
                           {SEALER_CEMENT_OPTIONS.find((o) => o.value === sealerCement)?.family ?? "Sellador"}
                         </span>
                         <span className="truncate">
