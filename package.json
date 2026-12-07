@@ -11,7 +11,8 @@
     "db:local:seed": "node scripts/local-db/seed-test-users.mjs",
     "test:e2e": "node scripts/e2e/two-factor.mjs && node scripts/e2e/rate-limit.mjs && node scripts/e2e/admin.mjs && node scripts/e2e/uploads.mjs && node scripts/e2e/headers.mjs && node scripts/e2e/signup.mjs && node scripts/e2e/isolation.mjs && node scripts/e2e/patient-access.mjs && node scripts/e2e/pain-relief.mjs",
     "test:migrate-accounts": "node scripts/migrate-accounts/test-local.mjs",
-    "test:unit": "node --test \"scripts/unit/*.test.ts\""
+    "test:unit": "node --test \"scripts/unit/*.test.ts\"",
+    "audit:ds": "node scripts/audit-ds/audit.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.2",
