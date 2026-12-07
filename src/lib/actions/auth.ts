@@ -89,14 +89,17 @@ export async function signIn(email: string, password: string) {
 }
 
 // Después del login, cada cuenta va a la pantalla de su estado. Una activa sin 2FA
-// termina en /configurar-2fa (lo hace el proxy).
+// va directo a /configurar-2fa: si fuera a /dashboard, el proxy mostraría la
+// configuración con /dashboard en la barra, y al activar el 2FA Next recargaría
+// /dashboard en vez de mostrar los códigos de respaldo.
 async function redirectByStatus(userId: string): Promise<never> {
-  const profile = await prisma.profiles.findUnique({
-    where: { id: userId },
-    select: { status: true },
-  })
+  const [profile, user] = await Promise.all([
+    prisma.profiles.findUnique({ where: { id: userId }, select: { status: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { twoFactorEnabled: true } }),
+  ])
   if (profile?.status === "pending") redirect("/register/pending")
   if (profile?.status === "rejected") redirect("/register/rejected")
+  if (profile?.status === "active" && !user?.twoFactorEnabled) redirect("/configurar-2fa")
   redirect("/dashboard")
 }
 
