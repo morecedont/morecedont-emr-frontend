@@ -2,7 +2,7 @@
 
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
-import { Prisma } from "@prisma/client"
+import { Prisma, type pain_relief } from "@prisma/client"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { deleteStorageFile } from "@/lib/storage"
 import { syncTransferredAppointments } from "@/lib/google/transfer-sync"
@@ -471,7 +471,7 @@ export type EndodonticData = {
   painType: string | null
   painIntensity: number | null
   painQuality: string | null
-  painRelief: string | null
+  painRelief: string[]
   percussionVertical: string | null
   percussionHorizontal: string | null
   palpationApical: string | null
@@ -510,6 +510,14 @@ export type CanalEntry = {
   notes: string
 }
 
+const PAIN_RELIEF_VALUES: readonly pain_relief[] = ["cold", "heat", "sweet", "analgesics"]
+
+// Solo los valores del enum y sin repetir: lo que llegue de más se descarta.
+function cleanPainRelief(values: unknown): pain_relief[] {
+  if (!Array.isArray(values)) return []
+  return PAIN_RELIEF_VALUES.filter((v) => values.includes(v))
+}
+
 export async function saveEndodontics(
   medicalHistoryId: string,
   data: EndodonticData,
@@ -532,7 +540,7 @@ export async function saveEndodontics(
       pain_type: data.painType as never,
       pain_intensity: data.painIntensity,
       pain_quality: data.painQuality as never,
-      pain_relief: data.painRelief as never,
+      pain_relief: cleanPainRelief(data.painRelief),
       percussion_vertical: data.percussionVertical as never,
       percussion_horizontal: data.percussionHorizontal as never,
       palpation_apical: data.palpationApical as never,

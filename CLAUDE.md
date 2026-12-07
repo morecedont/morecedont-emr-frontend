@@ -200,7 +200,7 @@ morecedont-emr-frontend/
 - `tooth_status`: `healthy`, `decayed`, `extracted`, `restored`, `crowned`, `implant`, `missing`, `endodontic`
 - `eruption_status`: `erupted`, `semi`, `not_erupted`
 - `pain_type`, `pain_quality`, `pain_relief`, `percussion_result`, `mobility_grade`, `pulp_chamber_status`, `canal_status`, `periapical_status`, `instrumentation_type`, `obturation_type`, `endodontic_activity` (ver `prisma/schema.prisma` para valores).
-- **Desvío conocido:** en producción `pain_relief` tiene el valor `sweet`, que `schema.prisma` no incluye (`doc/schema.sql` sí). Agregarlo a Prisma antes de usarlo.
+- `endodontics.pain_relief` es una lista (`pain_relief[]`, no nula, vacía por defecto): el alivio del dolor admite varias opciones, incluida `sweet`. En una base anterior se convierte con `scripts/sql/2026-12-pain-relief-array.sql`.
 
 ### Migraciones — REGLA CRÍTICA
 
@@ -509,7 +509,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 - Migrar las cuentas existentes de Supabase Auth (`auth.users`) a las tablas de Better Auth y aplicar el DDL nuevo (`user`, `session`, `account`, `verification`, `two_factor`, `rate_limit`, `audit_log`) en la base de cada entorno.
 - Probar la subida y descarga de archivos contra un proyecto de Supabase real (en local no hay Storage).
 - CI en GitHub Actions (`.github/workflows/ci.yml`) en cada PR y en cada push a `develop` y `main`: lint, tipos, `test:unit`, build, `test:migrate-accounts` y `test:e2e`, contra la base local del runner, sin secretos del repo. Hay pruebas de auth, de la migración de cuentas y de la IP; las pantallas clínicas (pacientes, historias, agenda) todavía no tienen pruebas.
-- `prisma/schema.prisma` no tiene el valor `sweet` de `pain_relief` (ver §4).
+- Aplicar `scripts/sql/2026-12-pain-relief-array.sql` en staging y producción antes de deployar el alivio del dolor con varias opciones (ver §4).
 
 See DESIGN.md for the full visual design system and component rules.
 

@@ -617,7 +617,7 @@ model endodontics {
   pain_type             pain_type?
   pain_intensity        Int?
   pain_quality          pain_quality?
-  pain_relief           pain_relief?
+  pain_relief           pain_relief[]         @default([])
   percussion_vertical   percussion_result?
   percussion_horizontal percussion_result?
   palpation_apical      percussion_result?
@@ -1086,6 +1086,7 @@ enum pain_quality {
 enum pain_relief {
   cold
   heat
+  sweet
   analgesics
 
   @@schema("public")
