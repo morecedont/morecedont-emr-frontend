@@ -1,1 +1,0 @@
-c:/Users/vvgs1/MAE-Labs/morecedont-emr-frontend/node_modules/@embedded-postgres/windows-x64/native/bin/postgres.exe "-D" "c:\Users\vvgs1\MAE-Labs\morecedont-emr-frontend\.local-db\data" "-p" "54329"
