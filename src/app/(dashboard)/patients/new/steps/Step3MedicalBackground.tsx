@@ -309,7 +309,7 @@ export default function Step3MedicalBackground({
               >
                 <div className="flex items-center gap-3 mb-5">
                   <div className={`w-9 h-9 ${card.iconBg} ${card.iconColor} rounded-lg flex items-center justify-center shrink-0`}>
-                    <span className="material-symbols-outlined text-[18px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                    <span className="material-symbols-outlined material-symbols-filled text-[18px]">
                       {card.icon}
                     </span>
                   </div>

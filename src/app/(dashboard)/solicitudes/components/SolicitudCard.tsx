@@ -154,7 +154,7 @@ export default function SolicitudCard({
               </>
             ) : (
               <>
-                <span className="material-symbols-outlined text-[16px]" style={{ fontVariationSettings: '"FILL" 1' }}>
+                <span className="material-symbols-outlined material-symbols-filled text-[16px]">
                   check_circle
                 </span>
                 Aprobar

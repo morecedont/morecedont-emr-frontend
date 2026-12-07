@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
+import Image from "next/image"
 import type { AttachmentRecord } from "@/lib/actions/attachments"
 import { getFileCategory } from "@/lib/storage-utils"
 
@@ -101,10 +102,14 @@ export default function FilePreviewModal({
         {/* Content */}
         <div className="flex-1 overflow-auto flex items-center justify-center bg-surface-container-lowest min-h-0">
           {category === "image" && file.signedUrl && (
-            <img
+            <Image
               src={file.signedUrl}
               alt={file.fileName}
-              className="max-w-full max-h-[80vh] object-contain"
+              width={0}
+              height={0}
+              unoptimized
+              sizes="100vw"
+              className="w-auto h-auto max-w-full max-h-[80vh] object-contain"
             />
           )}
 

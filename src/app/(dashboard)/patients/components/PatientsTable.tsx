@@ -175,7 +175,7 @@ export default function PatientsTable({
               {patients.map((patient) => (
                 <tr
                   key={patient.id}
-                  className="hover:bg-[#F9FAFC] transition-colors cursor-pointer"
+                  className="hover:bg-surface-container-low transition-colors cursor-pointer"
                 >
                   {/* Full name + avatar */}
                   <td className="px-6 py-5">
@@ -286,7 +286,7 @@ export default function PatientsTable({
               {patients.map((patient) => (
                 <tr
                   key={patient.id}
-                  className="hover:bg-[#F9FAFC] transition-colors"
+                  className="hover:bg-surface-container-low transition-colors"
                 >
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-3">

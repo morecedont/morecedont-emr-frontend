@@ -3,7 +3,7 @@ import { format } from "date-fns"
 import { es } from "date-fns/locale"
 
 const lbl = "text-xs text-gray-400 uppercase tracking-wide mb-0.5"
-const val = "text-sm text-[#1E1E2F] font-medium"
+const val = "text-sm text-on-surface font-medium"
 
 export type PersonalInfo = {
   id: string

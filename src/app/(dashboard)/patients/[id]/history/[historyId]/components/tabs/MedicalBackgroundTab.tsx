@@ -135,7 +135,7 @@ export default function MedicalBackgroundTab({ bg, patientId, historyId, canEdit
                 <div key={system.key} className="bg-surface-container-low rounded-xl p-5">
                   <div className="flex items-start justify-between mb-3">
                     <div className={`w-8 h-8 rounded-lg ${system.iconBg} flex items-center justify-center shrink-0`}>
-                      <span className="material-symbols-outlined text-[16px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                      <span className="material-symbols-outlined material-symbols-filled text-[16px]">
                         {system.icon}
                       </span>
                     </div>
