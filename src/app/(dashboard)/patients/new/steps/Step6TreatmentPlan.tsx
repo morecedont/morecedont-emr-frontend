@@ -99,8 +99,8 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, curren
   if (success) {
     return (
       <div className="bg-white rounded-xl shadow-sm border border-outline-variant/10 p-12 flex flex-col items-center justify-center text-center gap-4">
-        <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
-          <span className="material-symbols-outlined text-green-600 text-4xl">check_circle</span>
+        <div className="w-16 h-16 rounded-full bg-success-container flex items-center justify-center">
+          <span className="material-symbols-outlined text-success text-4xl">check_circle</span>
         </div>
         <h2 className="text-xl font-bold text-on-surface">Historia clínica guardada</h2>
         <p className="text-secondary text-sm">Redirigiendo al expediente del paciente...</p>
@@ -211,7 +211,7 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, curren
                   <input type="text" value={row.clinicalActivity} onChange={(e) => updatePayment(i, "clinicalActivity", e.target.value)} placeholder="Actividad" className={inputCls} />
                   <input type="number" value={row.cost} onChange={(e) => updatePayment(i, "cost", e.target.value)} placeholder="0.00" min={0} step="0.01" className={inputCls} />
                   <input type="number" value={row.payment} onChange={(e) => updatePayment(i, "payment", e.target.value)} placeholder="0.00" min={0} step="0.01" className={inputCls} />
-                  <div className={`h-10 flex items-center px-3 rounded-lg text-sm font-bold ${balance > 0 ? "text-error bg-error-container/20" : "text-green-700 bg-green-50"}`}>
+                  <div className={`h-10 flex items-center px-3 rounded-lg text-sm font-bold ${balance > 0 ? "text-error bg-error-container/20" : "text-success bg-success-surface"}`}>
                     {balance.toFixed(2)}
                   </div>
                   <button type="button" onClick={() => removePayment(i)} className="h-10 flex items-center justify-center text-error hover:bg-error/10 rounded-lg transition-colors">
@@ -229,7 +229,7 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, curren
             </button>
             <p className="text-sm font-bold text-on-surface">
               Saldo total:{" "}
-              <span className={totalBalance > 0 ? "text-error" : "text-green-600"}>
+              <span className={totalBalance > 0 ? "text-error" : "text-success"}>
                 {currency} {totalBalance.toFixed(2)}
               </span>
             </p>

@@ -58,7 +58,7 @@ export default function TwoFactorCard() {
         <h2 className="text-sm font-bold font-headline uppercase tracking-tight text-on-surface">
           Verificación en dos pasos
         </h2>
-        <span className="inline-flex items-center gap-1 h-5 rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-green-100 text-green-700">
+        <span className="inline-flex items-center gap-1 h-5 rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-success-container text-success">
           <span aria-hidden="true" className="material-symbols-outlined text-[12px]! leading-none">verified_user</span>
           Activa
         </span>

@@ -24,12 +24,12 @@ const labelRowClass = "flex items-center justify-between gap-2 min-h-6 mb-2"
 
 function Badge({ ok, okLabel, pendingLabel }: { ok: boolean; okLabel: string; pendingLabel: string }) {
   return ok ? (
-    <span className="inline-flex items-center gap-1 h-5 rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-green-100 text-green-700">
+    <span className="inline-flex items-center gap-1 h-5 rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-success-container text-success">
       <span aria-hidden="true" className="material-symbols-outlined text-[12px]! leading-none">verified</span>
       {okLabel}
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 h-5 rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-amber-100 text-amber-700">
+    <span className="inline-flex items-center gap-1 h-5 rounded-full text-[10px] font-bold uppercase tracking-wider px-2 bg-warning-container text-warning">
       <span aria-hidden="true" className="material-symbols-outlined text-[12px]! leading-none">schedule</span>
       {pendingLabel}
     </span>

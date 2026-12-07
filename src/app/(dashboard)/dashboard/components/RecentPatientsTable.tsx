@@ -123,7 +123,7 @@ export default function RecentPatientsTable({
                 </td>
                 <td className="px-4 lg:px-6 py-4 text-right">
                   {patient.isActive ? (
-                    <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-bold text-green-700">
+                    <span className="inline-flex items-center rounded-full bg-success-container px-2.5 py-0.5 text-xs font-bold text-success">
                       activo
                     </span>
                   ) : (
@@ -156,7 +156,7 @@ export default function RecentPatientsTable({
               )}
             </div>
             {patient.isActive ? (
-              <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-1 text-xs font-bold text-green-700 shrink-0">
+              <span className="inline-flex items-center rounded-full bg-success-container px-2.5 py-1 text-xs font-bold text-success shrink-0">
                 activo
               </span>
             ) : (
