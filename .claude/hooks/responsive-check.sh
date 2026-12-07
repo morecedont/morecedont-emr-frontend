@@ -54,6 +54,16 @@ if grep -qE 'text-\[#|bg-\[#|border-\[#' "$FILE"; then
   ERRORS+=("❌ Hardcoded hex color found (e.g. bg-[#4C6FFF]). Use design system classes from DESIGN.md.")
 fi
 
+# Rule 8 — Design system (solo avisos): paleta de Tailwind, valores arbitrarios,
+# escala de texto, radios, botones, inputs, badges y tarjetas armados a mano.
+# Mismas reglas que `npm run audit:ds` (scripts/audit-ds/audit.mjs). No bloquea.
+AUDIT_DS="$(dirname "$0")/../../scripts/audit-ds/audit.mjs"
+if [ -f "$AUDIT_DS" ] && command -v node >/dev/null 2>&1; then
+  while IFS= read -r line; do
+    [ -n "$line" ] && WARNINGS+=("$line")
+  done < <(node "$AUDIT_DS" --check "$FILE" 2>/dev/null)
+fi
+
 # Output results
 if [ ${#ERRORS[@]} -gt 0 ] || [ ${#WARNINGS[@]} -gt 0 ]; then
   echo ""
