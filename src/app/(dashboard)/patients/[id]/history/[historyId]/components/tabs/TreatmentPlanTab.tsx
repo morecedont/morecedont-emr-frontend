@@ -28,6 +28,11 @@ interface TreatmentPlanTabProps {
   historyId: string
 }
 
+// Receta de input del design system. text-base evita el zoom de iOS al enfocar y
+// h-11 deja el alto mínimo de 44 px para tocar.
+const inputCls =
+  "w-full h-11 px-3 text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+
 function fmt(val: string): string {
   const n = parseFloat(val)
   return isNaN(n) ? "0.00" : n.toFixed(2)
@@ -161,7 +166,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                   type="date"
                   value={form.payment_date}
                   onChange={(e) => setForm((f) => ({ ...f, payment_date: e.target.value }))}
-                  className="w-full h-9 px-3 text-sm bg-surface border border-outline/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-sidebar-active"
+                  className={inputCls}
                   required
                 />
               </div>
@@ -172,7 +177,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                   value={form.tooth_unit}
                   onChange={(e) => setForm((f) => ({ ...f, tooth_unit: e.target.value }))}
                   placeholder="Ej: 14"
-                  className="w-full h-9 px-3 text-sm bg-surface border border-outline/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-sidebar-active"
+                  className={inputCls}
                 />
               </div>
               <div className="col-span-2 sm:col-span-3">
@@ -182,7 +187,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                   value={form.clinical_activity}
                   onChange={(e) => setForm((f) => ({ ...f, clinical_activity: e.target.value }))}
                   placeholder="Ej: Endodoncia pieza 14"
-                  className="w-full h-9 px-3 text-sm bg-surface border border-outline/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-sidebar-active"
+                  className={inputCls}
                   required
                 />
               </div>
@@ -195,7 +200,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                   value={form.cost}
                   onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))}
                   placeholder="0.00"
-                  className="w-full h-9 px-3 text-sm bg-surface border border-outline/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-sidebar-active"
+                  className={inputCls}
                 />
               </div>
               <div>
@@ -207,7 +212,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                   value={form.payment}
                   onChange={(e) => setForm((f) => ({ ...f, payment: e.target.value }))}
                   placeholder="0.00"
-                  className="w-full h-9 px-3 text-sm bg-surface border border-outline/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-sidebar-active"
+                  className={inputCls}
                 />
               </div>
             </div>
