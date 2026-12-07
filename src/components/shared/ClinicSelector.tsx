@@ -163,7 +163,7 @@ export default function ClinicSelector({
   if (value) {
     return (
       <div className="space-y-2">
-        <div className="bg-[#F0F4FF] border border-sidebar-active rounded-lg p-3 flex items-start justify-between gap-3">
+        <div className="bg-surface-container-low border border-sidebar-active rounded-lg p-3 flex items-start justify-between gap-3">
           <div className="flex items-start gap-2 min-w-0">
             <span className="material-symbols-outlined text-sidebar-active text-[20px] shrink-0 mt-0.5">
               local_hospital
@@ -196,7 +196,7 @@ export default function ClinicSelector({
   // Create form state
   if (showCreateForm) {
     return (
-      <div className="bg-[#F9FAFC] border border-outline-variant/20 rounded-lg p-4 space-y-4">
+      <div className="bg-surface border border-outline-variant/20 rounded-lg p-4 space-y-4">
         <h4 className="font-bold text-on-surface text-sm">Nueva clínica</h4>
         <div>
           <label className="block text-xs font-semibold text-secondary mb-1">
@@ -299,7 +299,7 @@ export default function ClinicSelector({
               type="button"
               onClick={() => handleSelectExisting(r)}
               className={`w-full text-left px-4 py-3 flex items-start gap-3 border-b border-outline-variant/10 last:border-0 transition-colors ${
-                highlightedIndex === i ? "bg-[#F0F4FF]" : "hover:bg-[#F9FAFC]"
+                highlightedIndex === i ? "bg-surface-container-low" : "hover:bg-surface"
               }`}
             >
               <span className="material-symbols-outlined text-secondary text-[18px] shrink-0 mt-0.5">
@@ -309,7 +309,7 @@ export default function ClinicSelector({
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-semibold text-on-surface">{r.name}</span>
                   {r.isOwn && (
-                    <span className="bg-[#E6EAF5] text-sidebar-active text-[10px] font-bold rounded-full px-2 py-0.5 uppercase">
+                    <span className="bg-surface-container text-sidebar-active text-[10px] font-bold rounded-full px-2 py-0.5 uppercase">
                       Tu clínica
                     </span>
                   )}
@@ -326,7 +326,7 @@ export default function ClinicSelector({
               type="button"
               onClick={handleSelectCreate}
               className={`w-full text-left px-4 py-3 flex items-center gap-3 transition-colors ${
-                highlightedIndex === results.length ? "bg-[#F0F4FF]" : "hover:bg-[#F9FAFC]"
+                highlightedIndex === results.length ? "bg-surface-container-low" : "hover:bg-surface"
               }`}
             >
               <span className="material-symbols-outlined text-sidebar-active text-[18px] shrink-0">add</span>

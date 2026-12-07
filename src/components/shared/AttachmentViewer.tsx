@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Image from "next/image"
 import { formatDistanceToNow } from "date-fns"
 import { es } from "date-fns/locale"
 import type { AttachmentRecord } from "@/lib/actions/attachments"
@@ -81,22 +82,25 @@ export default function AttachmentViewer({
               {/* Thumbnail / Icon area */}
               <div className="aspect-square relative overflow-hidden">
                 {category === "image" && attachment.signedUrl ? (
-                  <img
+                  <Image
                     src={attachment.signedUrl}
                     alt={attachment.fileName}
-                    className="w-full h-full object-cover"
+                    fill
+                    unoptimized
+                    sizes="(min-width: 768px) 25vw, 50vw"
+                    className="object-cover"
                   />
                 ) : category === "pdf" ? (
-                  <div className="w-full h-full bg-[#E6EAF5] flex flex-col items-center justify-center gap-2">
-                    <span className="material-symbols-outlined text-[#4C6FFF] text-[48px]">
+                  <div className="w-full h-full bg-surface-container flex flex-col items-center justify-center gap-2">
+                    <span className="material-symbols-outlined text-primary text-[48px]">
                       picture_as_pdf
                     </span>
-                    <span className="text-xs font-bold text-[#4C6FFF] uppercase tracking-widest">
+                    <span className="text-xs font-bold text-primary uppercase tracking-widest">
                       PDF
                     </span>
                   </div>
                 ) : category === "dicom" ? (
-                  <div className="w-full h-full bg-[#2E3A59] flex flex-col items-center justify-center gap-2">
+                  <div className="w-full h-full bg-brand-footer flex flex-col items-center justify-center gap-2">
                     <span className="material-symbols-outlined text-white/70 text-[48px]">
                       biotech
                     </span>

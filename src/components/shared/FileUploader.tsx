@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react"
 import { MAX_UPLOAD_BYTES, getFileCategory, formatFileSize, isAllowedUpload } from "@/lib/storage-utils"
+import ProgressTrack from "./ProgressTrack"
 import {
   createAttachmentUpload,
   saveAttachment,
@@ -164,8 +165,8 @@ export default function FileUploader({
         onDrop={handleDrop}
         className={`rounded-lg border-2 border-dashed p-4 sm:p-8 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors ${
           isDragging
-            ? "border-[#4C6FFF] bg-[#F0F4FF]"
-            : "border-[#E6EAF5] hover:border-[#4C6FFF]/50 hover:bg-surface-container-low"
+            ? "border-primary bg-surface-container-low"
+            : "border-surface-container hover:border-primary/50 hover:bg-surface-container-low"
         }`}
       >
         <span className="material-symbols-outlined text-secondary text-[32px]">
@@ -224,12 +225,7 @@ export default function FileUploader({
 
                 {fs.status === "uploading" && (
                   <div className="mt-1.5">
-                    <div className="h-1.5 rounded-full bg-[#E6EAF5] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#4C6FFF] transition-all duration-300"
-                        style={{ width: `${fs.progress}%` }}
-                      />
-                    </div>
+                    <ProgressTrack value={fs.progress} label={`Subiendo ${fs.file.name}`} />
                     <p className="text-xs text-secondary mt-1">
                       Subiendo... {fs.progress}%
                     </p>

@@ -14,7 +14,7 @@ export type ClinicalInfo = {
 }
 
 const lbl = "text-xs text-gray-400 uppercase tracking-wide mb-0.5"
-const val = "text-sm text-[#1E1E2F] font-medium"
+const val = "text-sm text-on-surface font-medium"
 
 export default function ClinicalInfoCard({
   info,

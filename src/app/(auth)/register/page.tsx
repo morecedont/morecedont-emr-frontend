@@ -10,8 +10,7 @@ export default function RegisterPage() {
       {/* Blob top-left — hidden on mobile */}
       <div
         aria-hidden="true"
-        className="hidden sm:block absolute -top-24 -left-24 w-72 sm:w-[400px] lg:w-[600px] h-72 sm:h-[400px] lg:h-[600px] bg-brand-shape-a/5 pointer-events-none"
-        style={{ borderRadius: "30% 70% 70% 30% / 30% 30% 70% 70%" }}
+        className="hidden sm:block absolute -top-24 -left-24 w-72 sm:w-[400px] lg:w-[600px] h-72 sm:h-[400px] lg:h-[600px] bg-brand-shape-a/5 pointer-events-none shape-blob"
       />
       {/* Blob bottom-right — hidden on mobile */}
       <div
@@ -25,8 +24,7 @@ export default function RegisterPage() {
           <div className="flex items-center gap-2.5 mb-5">
             <div className="w-10 h-10 bg-gradient-to-br from-primary to-primary-container rounded-lg flex items-center justify-center shadow-md">
               <span
-                className="material-symbols-outlined text-white text-[22px]"
-                style={{ fontVariationSettings: '"FILL" 1' }}
+                className="material-symbols-outlined material-symbols-filled text-white text-[22px]"
               >
                 medical_services
               </span>

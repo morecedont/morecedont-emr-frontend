@@ -1,5 +1,7 @@
 "use client"
 
+import ProgressTrack from "@/components/shared/ProgressTrack"
+
 const STEPS = [
   { label: "Datos personales" },
   { label: "Contacto y última visita" },
@@ -25,10 +27,13 @@ export default function ProgressBar({ currentStep }: ProgressBarProps) {
           {STEPS[currentStep - 1].label}
         </p>
       </div>
-      <div className="w-full h-1.5 bg-outline-variant/20 rounded-full md:hidden">
-        <div
-          className="h-full bg-sidebar-active rounded-full transition-all duration-500"
-          style={{ width: `${((currentStep - 1) / (STEPS.length - 1)) * 100}%` }}
+      <div className="md:hidden">
+        <ProgressTrack
+          value={currentStep - 1}
+          max={STEPS.length - 1}
+          label={`Paso ${currentStep} de ${STEPS.length}`}
+          trackClassName="bg-outline-variant/20"
+          fillClassName="fill-sidebar-active"
         />
       </div>
 
@@ -73,8 +78,9 @@ export default function ProgressBar({ currentStep }: ProgressBarProps) {
                 <div className="flex-1 mx-2 h-[2px] rounded-full relative -mt-5">
                   <div className="w-full h-full bg-outline-variant/20 rounded-full" />
                   <div
-                    className="absolute left-0 top-0 h-full bg-sidebar-active rounded-full transition-all duration-500"
-                    style={{ width: isCompleted ? "100%" : "0%" }}
+                    className={`absolute left-0 top-0 h-full bg-sidebar-active rounded-full transition-all duration-500 ${
+                      isCompleted ? "w-full" : "w-0"
+                    }`}
                   />
                 </div>
               )}

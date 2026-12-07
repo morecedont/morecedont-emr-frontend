@@ -26,7 +26,7 @@ export default function PatientProfileHeader({ patient, canEdit = true }: Patien
 
   return (
     <>
-      <section className="bg-[#E6EAF5] rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+      <section className="bg-surface-container rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
         <div className="flex items-center gap-4 sm:gap-5">
           <PatientAvatar
             fullName={patient.fullName}

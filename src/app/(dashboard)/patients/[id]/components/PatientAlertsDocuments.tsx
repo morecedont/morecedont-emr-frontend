@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { formatDistanceToNow } from "date-fns"
 import { es } from "date-fns/locale"
 
@@ -77,9 +78,12 @@ export default function PatientAlertsDocuments({ alerts, attachments, patientId 
             {attachments.map((a) => (
               <div key={a.id} className="flex items-center gap-2 text-sm">
                 {a.signedUrl && a.fileType?.startsWith("image/") ? (
-                  <img
+                  <Image
                     src={a.signedUrl}
                     alt={a.fileName}
+                    width={32}
+                    height={32}
+                    unoptimized
                     className="w-8 h-8 rounded object-cover shrink-0"
                   />
                 ) : (
@@ -92,7 +96,7 @@ export default function PatientAlertsDocuments({ alerts, attachments, patientId 
             ))}
             <Link
               href={`/patients/${patientId}/files`}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#4C6FFF] hover:underline mt-2"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline mt-2"
             >
               Ver archivos recientes
               <span className="material-symbols-outlined text-[12px]">arrow_forward</span>

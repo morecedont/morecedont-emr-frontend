@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { getDashboardMetrics } from "@/lib/data/dashboard"
+import ProgressTrack from "@/components/shared/ProgressTrack"
 
 function getInitials(name: string): string {
   return name
@@ -82,12 +83,12 @@ export default async function BottomMetricsServer({ doctorId }: { doctorId: stri
                     {clinic.patient_count}
                   </span>
                 </div>
-                <div className="h-1.5 bg-surface-container rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-primary/60 rounded-full transition-all"
-                    style={{ width: `${(clinic.patient_count / maxClinicCount) * 100}%` }}
-                  />
-                </div>
+                <ProgressTrack
+                  value={clinic.patient_count}
+                  max={maxClinicCount}
+                  label={`${clinic.name}: ${clinic.patient_count} pacientes`}
+                  fillClassName="fill-primary/60"
+                />
               </div>
             ))}
           </div>

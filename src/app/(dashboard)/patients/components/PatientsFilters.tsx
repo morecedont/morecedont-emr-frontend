@@ -45,19 +45,26 @@ export default function PatientsFilters({ clinics }: PatientsFiltersProps) {
   return (
     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
       {/* Clinic filter */}
-      <select
-        value={currentClinic}
-        onChange={(e) => updateParam("clinic", e.target.value)}
-        className="text-base h-11 px-3 pr-8 bg-white border border-outline-variant/30 rounded-lg text-sm text-on-surface focus:ring-2 focus:ring-primary/20 outline-none appearance-none cursor-pointer flex-1 sm:flex-none sm:w-52"
-        style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E\")", backgroundRepeat: "no-repeat", backgroundPosition: "right 12px center" }}
-      >
-        <option value="">Todas las clínicas</option>
-        {clinics.map((clinic) => (
-          <option key={clinic.id} value={clinic.id}>
-            {clinic.name}
-          </option>
-        ))}
-      </select>
+      <div className="relative flex-1 sm:flex-none sm:w-52">
+        <select
+          value={currentClinic}
+          onChange={(e) => updateParam("clinic", e.target.value)}
+          className="w-full text-base h-11 px-3 pr-8 bg-white border border-outline-variant/30 rounded-lg text-sm text-on-surface focus:ring-2 focus:ring-primary/20 outline-none appearance-none cursor-pointer"
+        >
+          <option value="">Todas las clínicas</option>
+          {clinics.map((clinic) => (
+            <option key={clinic.id} value={clinic.id}>
+              {clinic.name}
+            </option>
+          ))}
+        </select>
+        <span
+          aria-hidden="true"
+          className="material-symbols-outlined pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[18px] text-outline"
+        >
+          expand_more
+        </span>
+      </div>
 
       {/* More filters */}
       <div className="relative">
