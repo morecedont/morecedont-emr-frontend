@@ -9,8 +9,13 @@ export default function SolicitudesLoading() {
           Solicitudes de acceso
         </h1>
         <p className="text-sm text-on-surface-variant mt-1">
-          Doctores que completaron el registro y esperan activación.
+          Doctores que esperan activación y reinicio de la verificación en dos pasos.
         </p>
+      </div>
+
+      {/* Badge count */}
+      <div className="flex items-center gap-2 mb-6 animate-pulse">
+        <div className="w-28 h-7 bg-surface-container rounded-full" />
       </div>
 
       {/* Cards */}
@@ -44,6 +49,21 @@ export default function SolicitudesLoading() {
           </div>
         ))}
       </div>
+
+      {/* Reinicio del 2FA */}
+      <section className="mt-12">
+        <h2 className="text-xl font-headline font-bold text-on-surface tracking-tight">
+          Verificación en dos pasos
+        </h2>
+        <p className="text-sm text-on-surface-variant mt-1 mb-4">
+          Si un doctor perdió el teléfono y sus códigos de respaldo, reinicia su verificación para
+          que la configure de nuevo.
+        </p>
+        <div className="flex flex-col sm:flex-row gap-2 mb-4 animate-pulse">
+          <div className="flex-1 h-11 bg-surface-container rounded-lg" />
+          <div className="h-11 w-full sm:w-32 bg-surface-container rounded-lg" />
+        </div>
+      </section>
     </div>
   )
 }
