@@ -66,43 +66,43 @@ export const SEALER_CEMENT_GROUPS: SealerCementGroup[] = [
   {
     key: "zinc_eugenol",
     family: "Óxido de Zinc y Eugenol",
-    badgeColor: "bg-amber-50 text-amber-700",
+    badgeColor: "bg-cat-yellow-surface text-cat-yellow",
     brands: ["Tubli-Seal", "Pulp Canal Sealer EWT", "Endomethasone N"],
   },
   {
     key: "hidroxido_calcio",
     family: "Hidróxido de Calcio",
-    badgeColor: "bg-sky-50 text-sky-700",
+    badgeColor: "bg-cat-blue-surface text-cat-blue",
     brands: ["Sealapex", "Apexit Plus", "CRCS"],
   },
   {
     key: "resina_epoxica",
     family: "Resina Epóxica",
-    badgeColor: "bg-indigo-50 text-indigo-700",
+    badgeColor: "bg-cat-indigo-surface text-cat-indigo",
     brands: ["AH Plus", "AH26", "Sealer 26", "ThermaSeal"],
   },
   {
     key: "resina_metacrilato",
     family: "Resina de Metacrilato",
-    badgeColor: "bg-fuchsia-50 text-fuchsia-700",
+    badgeColor: "bg-cat-purple-surface text-cat-purple",
     brands: ["EndoREZ", "Epiphany"],
   },
   {
     key: "ionomero_vidrio",
     family: "Ionómero de Vidrio",
-    badgeColor: "bg-lime-50 text-lime-700",
+    badgeColor: "bg-cat-green-surface text-cat-green",
     brands: ["Ketac-Endo", "Activ GP"],
   },
   {
     key: "silicona",
     family: "Silicona",
-    badgeColor: "bg-rose-50 text-rose-700",
+    badgeColor: "bg-cat-pink-surface text-cat-pink",
     brands: ["RoekoSeal", "GuttaFlow"],
   },
   {
     key: "bioceramico",
     family: "Biocerámico",
-    badgeColor: "bg-teal-50 text-teal-700",
+    badgeColor: "bg-cat-teal-surface text-cat-teal",
     brands: [
       "Bio-C Sealer",
       "Bio-C Sealer ION+",
@@ -136,7 +136,7 @@ export const SEALER_CEMENT_OPTIONS: SealerCementOption[] = SEALER_CEMENT_GROUPS.
 // Color del badge por familia, a partir del valor persistido.
 export function getSealerBadgeColor(value: string | null | undefined): string {
   if (!value) return "bg-surface-container text-secondary"
-  return SEALER_CEMENT_OPTIONS.find((o) => o.value === value)?.badgeColor ?? "bg-teal-50 text-teal-700"
+  return SEALER_CEMENT_OPTIONS.find((o) => o.value === value)?.badgeColor ?? "bg-cat-teal-surface text-cat-teal"
 }
 
 export const CANAL_CODES = [
