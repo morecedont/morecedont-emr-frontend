@@ -12,11 +12,11 @@ function getInitials(name: string): string {
 }
 
 const AVATAR_COLORS = [
-  "bg-blue-100 text-blue-700",
-  "bg-violet-100 text-violet-700",
+  "bg-cat-blue-surface text-cat-blue",
+  "bg-cat-purple-surface text-cat-purple",
   "bg-teal-surface text-teal-accent",
-  "bg-amber-50 text-amber-600",
-  "bg-rose-100 text-rose-700",
+  "bg-cat-yellow-surface text-cat-yellow",
+  "bg-cat-pink-surface text-cat-pink",
 ]
 
 function avatarColor(name: string): string {

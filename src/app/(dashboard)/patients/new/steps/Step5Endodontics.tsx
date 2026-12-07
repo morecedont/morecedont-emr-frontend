@@ -567,7 +567,7 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
             <div>
               <label className={labelCls}>Irrigantes</label>
               {irrigationWarning && (
-                <div className="mb-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800">
+                <div className="mb-3 p-3 rounded-lg bg-warning-surface border border-warning-border text-sm text-on-warning-surface">
                   ⚠️ {irrigationWarning}
                 </div>
               )}

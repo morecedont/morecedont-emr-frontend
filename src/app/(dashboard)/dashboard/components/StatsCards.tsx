@@ -18,7 +18,7 @@ export default function StatsCards({
           <div className="p-3 bg-primary/10 rounded-xl">
             <span className="material-symbols-outlined text-primary">groups</span>
           </div>
-          <span className="text-xs font-bold text-green-600 bg-green-50 px-2.5 py-1 rounded-full">
+          <span className="text-xs font-bold text-success bg-success-surface px-2.5 py-1 rounded-full">
             +12.5%
           </span>
         </div>

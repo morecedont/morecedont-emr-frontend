@@ -127,7 +127,7 @@ export default function RecentPatientsTable({
                       activo
                     </span>
                   ) : (
-                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-500">
+                    <span className="inline-flex items-center rounded-full bg-surface-container-highest px-2.5 py-0.5 text-xs font-bold text-secondary">
                       inactivo
                     </span>
                   )}
@@ -160,7 +160,7 @@ export default function RecentPatientsTable({
                 activo
               </span>
             ) : (
-              <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500 shrink-0">
+              <span className="inline-flex items-center rounded-full bg-surface-container-highest px-2.5 py-1 text-xs font-bold text-secondary shrink-0">
                 inactivo
               </span>
             )}

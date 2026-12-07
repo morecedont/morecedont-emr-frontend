@@ -10,7 +10,7 @@ const STATUS_STYLES: Record<AppointmentStatus, { bar: string; dot: string; label
     bar: "bg-amber-accent",
     dot: "bg-amber-accent",
     label: "Agendada",
-    labelCls: "text-amber-600 bg-amber-50",
+    labelCls: "text-warning bg-warning-surface",
   },
   confirmed: {
     bar: "bg-teal-accent",
