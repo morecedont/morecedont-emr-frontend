@@ -73,7 +73,7 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
             Información del paciente
           </h2>
           <p className="text-secondary mt-1 text-sm">
-            Complete los datos de identificación legal del nuevo paciente.
+            Completa los datos de identificación legal del nuevo paciente.
           </p>
         </div>
 

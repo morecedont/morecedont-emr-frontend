@@ -46,7 +46,7 @@ export default function PersonalInfoCard({
           <p className={val}>{patient.fullName}</p>
         </div>
         <div>
-          <p className={lbl}>DNI / ID</p>
+          <p className={lbl}>Cédula / ID</p>
           <p className={val}>{patient.idNumber ?? "—"}</p>
         </div>
         <div>
