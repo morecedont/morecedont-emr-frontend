@@ -102,6 +102,7 @@ interface PatientsTableProps {
   totalCount: number
   totalPages: number
   currentPage: number
+  hasFilters: boolean
 }
 
 const PAGE_SIZE = 10
@@ -111,31 +112,38 @@ export default function PatientsTable({
   totalCount,
   totalPages,
   currentPage,
+  hasFilters,
 }: PatientsTableProps) {
   const [transferPatient, setTransferPatient] = useState<PatientRow | null>(null)
 
   if (patients.length === 0) {
     return (
       <div className="bg-white rounded-2xl border border-outline-variant/10 shadow-sm overflow-hidden">
-        <div className="p-10 sm:p-16 flex flex-col items-center justify-center text-center gap-4">
-          <span className="material-symbols-outlined text-outline text-5xl">
-            person_search
-          </span>
-          <div>
-            <p className="font-bold text-on-surface mb-1">
-              Aún no tienes pacientes registrados
-            </p>
-            <p className="text-sm text-secondary">
-              Agrega tu primer paciente para comenzar.
-            </p>
+        {hasFilters ? (
+          <div className="p-10 sm:p-16 flex flex-col items-center justify-center text-center gap-3">
+            <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">filter_list</span>
+            </div>
+            <p className="font-bold text-on-surface">Sin resultados</p>
+            <p className="text-sm text-secondary">Ningún paciente coincide con la búsqueda o los filtros.</p>
+            <Link href="/patients" className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">close</span>
+              Limpiar filtros
+            </Link>
           </div>
-          <Link
-            href="/patients/new"
-            className="inline-flex items-center justify-center h-11 px-6 bg-primary text-white font-semibold rounded-lg hover:shadow-lg transition-all text-sm"
-          >
-            Agregar paciente
-          </Link>
-        </div>
+        ) : (
+          <div className="p-10 sm:p-16 flex flex-col items-center justify-center text-center gap-3">
+            <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">person_search</span>
+            </div>
+            <p className="font-bold text-on-surface">Aún no tienes pacientes registrados</p>
+            <p className="text-sm text-secondary">Agrega tu primer paciente para comenzar.</p>
+            <Link href="/patients/new" className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add</span>
+              Nuevo paciente
+            </Link>
+          </div>
+        )}
       </div>
     )
   }

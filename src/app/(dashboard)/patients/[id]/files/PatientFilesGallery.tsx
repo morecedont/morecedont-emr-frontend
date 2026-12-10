@@ -129,20 +129,13 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
 
         {/* Filters + empty state */}
         {attachments.length === 0 ? (
-          <div className="flex flex-col items-center gap-4 py-20 text-center">
-            <span className="material-symbols-outlined text-[52px] text-secondary/30">
-              attach_file
-            </span>
-            <p className="text-base font-semibold text-on-surface">
-              Este paciente no tiene archivos adjuntos
-            </p>
-            <p className="text-sm text-secondary max-w-sm">
-              Los archivos se adjuntan desde dentro de cada historia clínica
-            </p>
-            <Link
-              href={`/patients/${patientId}`}
-              className="mt-2 h-10 px-5 inline-flex items-center gap-2 bg-primary text-white text-sm font-semibold rounded-xl shadow-sm hover:brightness-110 transition-colors"
-            >
+          <div className="flex flex-col items-center gap-3 py-20 text-center">
+            <div className="w-16 h-16 rounded-full bg-surface-container-lowest flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">attach_file</span>
+            </div>
+            <p className="font-bold text-on-surface">Este paciente no tiene archivos</p>
+            <p className="text-sm text-secondary">Los archivos se adjuntan desde cada historia clínica.</p>
+            <Link href={`/patients/${patientId}`} className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
               Ver historias
             </Link>
           </div>
@@ -167,19 +160,15 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
 
             {/* No results for filter */}
             {groupedByHistory.length === 0 ? (
-              <div className="flex flex-col items-center gap-4 py-16 text-center">
-                <span className="material-symbols-outlined text-[44px] text-secondary/30">
-                  filter_list
-                </span>
-                <p className="text-sm font-semibold text-on-surface">
-                  No hay archivos de tipo{" "}
-                  {filterLabels.find((f) => f.key === activeFilter)?.label.toLowerCase()} para este paciente
-                </p>
-                <button
-                  onClick={() => setActiveFilter("all")}
-                  className="h-9 px-4 text-sm font-semibold text-primary border border-primary/30 rounded-xl hover:bg-primary/5 transition-colors"
-                >
-                  Ver todos
+              <div className="flex flex-col items-center gap-3 py-16 text-center">
+                <div className="w-16 h-16 rounded-full bg-surface-container-lowest flex items-center justify-center">
+                  <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">filter_list</span>
+                </div>
+                <p className="font-bold text-on-surface">Sin resultados</p>
+                <p className="text-sm text-secondary">No hay archivos de tipo {filterLabels.find((f) => f.key === activeFilter)?.label.toLowerCase()} para este paciente.</p>
+                <button type="button" onClick={() => setActiveFilter("all")} className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[16px]">close</span>
+                  Limpiar filtros
                 </button>
               </div>
             ) : (

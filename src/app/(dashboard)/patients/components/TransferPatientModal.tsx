@@ -186,8 +186,12 @@ export default function TransferPatientModal({
                 Buscando...
               </div>
             ) : searched && results.length === 0 ? (
-              <div className="py-6 text-center text-sm text-secondary">
-                No se encontraron doctores activos
+              <div className="flex flex-col items-center gap-2 py-4 text-center">
+                <div className="w-12 h-12 rounded-full bg-surface-container-low flex items-center justify-center">
+                  <span aria-hidden="true" className="material-symbols-outlined text-outline text-2xl">person</span>
+                </div>
+                <p className="text-sm font-bold text-on-surface">Sin resultados</p>
+                <p className="text-sm text-secondary">No encontramos doctores activos con esa búsqueda.</p>
               </div>
             ) : (
               <div className="space-y-1 max-h-40 overflow-y-auto mb-4">
