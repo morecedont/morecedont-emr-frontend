@@ -86,8 +86,12 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
         </div>
 
         {items.length === 0 ? (
-          <div className="px-5 pb-6 text-center">
-            <p className="text-sm text-secondary">Sin ítems de tratamiento registrados.</p>
+          <div className="flex flex-col items-center gap-2 px-5 pb-6 text-center">
+            <div className="w-12 h-12 rounded-full bg-surface-container-lowest flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-2xl">medical_services</span>
+            </div>
+            <p className="text-sm font-bold text-on-surface">Sin ítems de tratamiento</p>
+            <p className="text-sm text-secondary">Aún no hay procedimientos en este plan.</p>
           </div>
         ) : (
           <>
@@ -236,8 +240,12 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
         )}
 
         {payments.length === 0 ? (
-          <div className="px-5 pb-6 text-center">
-            <p className="text-sm text-secondary">Sin pagos registrados.</p>
+          <div className="flex flex-col items-center gap-2 px-5 pb-6 text-center">
+            <div className="w-12 h-12 rounded-full bg-surface-container-lowest flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-2xl">history</span>
+            </div>
+            <p className="text-sm font-bold text-on-surface">Sin pagos registrados</p>
+            <p className="text-sm text-secondary">Los pagos del tratamiento aparecerán aquí.</p>
           </div>
         ) : (
           <>
