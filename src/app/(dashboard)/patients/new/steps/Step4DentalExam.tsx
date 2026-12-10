@@ -274,7 +274,7 @@ export default function Step4DentalExam({ medicalHistoryId, patientId, initialDa
           </div>
           <p className="mt-2 flex items-center gap-1 text-xs text-secondary sm:hidden">
             <span className="material-symbols-outlined text-[14px]">swipe</span>
-            Deslizá horizontalmente para ver todas las piezas.
+            Desliza horizontalmente para ver todas las piezas.
           </p>
         </div>
 
