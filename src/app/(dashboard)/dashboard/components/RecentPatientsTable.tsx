@@ -53,17 +53,15 @@ export default function RecentPatientsTable({
             Ver todos
           </Link>
         </div>
-        <div className="flex-1 flex flex-col items-center justify-center p-10 sm:p-16 text-center gap-4">
-          <span className="material-symbols-outlined text-outline text-5xl">person_search</span>
-          <div>
-            <p className="font-bold text-on-surface mb-1">Aún no tienes pacientes registrados</p>
-            <p className="text-sm text-secondary">Agrega tu primer paciente para comenzar.</p>
+        <div className="flex-1 flex flex-col items-center justify-center p-10 sm:p-16 text-center gap-3">
+          <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+            <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">person_search</span>
           </div>
-          <Link
-            href="/patients/new"
-            className="inline-flex items-center justify-center h-11 px-6 bg-primary text-on-primary font-semibold rounded-lg hover:shadow-lg transition-all text-sm"
-          >
-            Agregar paciente
+          <p className="font-bold text-on-surface">Aún no tienes pacientes registrados</p>
+          <p className="text-sm text-secondary">Agrega tu primer paciente para comenzar.</p>
+          <Link href="/patients/new" className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add</span>
+            Nuevo paciente
           </Link>
         </div>
       </div>

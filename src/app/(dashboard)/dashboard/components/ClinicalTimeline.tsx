@@ -113,21 +113,14 @@ export default function ClinicalTimeline({ appointments }: ClinicalTimelineProps
       <div className="px-5 py-4 flex-1 overflow-y-auto">
         {total === 0 ? (
           <div className="flex flex-col items-center py-8 gap-3 text-center">
-            <span className="material-symbols-outlined text-outline text-[36px]">
-              event_available
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-on-surface">Sin citas hoy</p>
-              <p className="text-xs text-secondary mt-0.5">
-                Las citas aparecerán aquí en tiempo real.
-              </p>
+            <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">event_available</span>
             </div>
-            <Link
-              href="/agenda"
-              className="mt-1 h-8 px-4 inline-flex items-center gap-1.5 text-xs font-semibold bg-teal-surface text-teal-accent border border-teal-border rounded-lg hover:bg-teal-border transition-colors"
-            >
-              <span className="material-symbols-outlined text-[14px]">add</span>
-              Agendar cita
+            <p className="font-bold text-on-surface">Sin citas hoy</p>
+            <p className="text-sm text-secondary">Las citas de hoy aparecerán aquí.</p>
+            <Link href="/agenda" className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">calendar_month</span>
+              Ir a la agenda
             </Link>
           </div>
         ) : (

@@ -73,17 +73,12 @@ export default async function SolicitudesPage({
 
       {/* Empty state */}
       {pending.length === 0 && (
-        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/10 shadow-sm px-6 py-16 text-center">
-          <span
-            aria-hidden="true"
-            className="material-symbols-outlined text-[48px] text-on-surface-variant/40 mb-4 block"
-          >
-            mark_email_read
-          </span>
-          <p className="text-on-surface font-medium">Sin solicitudes pendientes</p>
-          <p className="text-sm text-on-surface-variant mt-1">
-            Cuando un doctor se registre aparecerá aquí.
-          </p>
+        <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/10 shadow-sm px-6 py-16 flex flex-col items-center gap-3 text-center">
+          <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+            <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">mark_email_read</span>
+          </div>
+          <p className="font-bold text-on-surface">Sin solicitudes pendientes</p>
+          <p className="text-sm text-secondary">Cuando un doctor se registre aparecerá aquí.</p>
         </div>
       )}
 

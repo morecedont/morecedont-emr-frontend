@@ -65,7 +65,10 @@ export default async function BottomMetricsServer({ doctorId }: { doctorId: stri
         </div>
 
         {topClinics.length === 0 ? (
-          <p className="text-xs text-secondary py-4 text-center">Sin datos aún</p>
+          <div className="py-4 text-center">
+            <p className="text-sm font-bold text-on-surface">Sin clínicas aún</p>
+            <p className="text-sm text-secondary mt-1">Aquí verás las clínicas con más pacientes.</p>
+          </div>
         ) : (
           <div className="space-y-3">
             {topClinics.map((clinic, i) => (
@@ -105,7 +108,10 @@ export default async function BottomMetricsServer({ doctorId }: { doctorId: stri
         </div>
 
         {topPatients.length === 0 ? (
-          <p className="text-xs text-secondary py-4 text-center">Sin datos aún</p>
+          <div className="py-4 text-center">
+            <p className="text-sm font-bold text-on-surface">Sin visitas aún</p>
+            <p className="text-sm text-secondary mt-1">Aquí verás tus pacientes más frecuentes.</p>
+          </div>
         ) : (
           <div className="space-y-3">
             {topPatients.map((p) => (
