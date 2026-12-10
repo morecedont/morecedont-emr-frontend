@@ -226,6 +226,7 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                           >
                             {/* Thumbnail — clickable for preview */}
                             <button
+                              aria-label={category === "pdf" || category === "dicom" ? undefined : `Ver archivo ${file.fileName}`}
                               onClick={() => openPreview(file, group.files)}
                               className="aspect-square relative overflow-hidden w-full hover:opacity-90 transition-opacity"
                             >
@@ -240,7 +241,7 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                                 />
                               ) : category === "pdf" ? (
                                 <div className="w-full h-full bg-surface-container flex flex-col items-center justify-center gap-2">
-                                  <span className="material-symbols-outlined text-primary text-[40px]">
+                                  <span className="material-symbols-outlined text-primary text-[40px]" aria-hidden="true">
                                     picture_as_pdf
                                   </span>
                                   <span className="text-xs font-bold text-primary uppercase tracking-widest">
@@ -249,7 +250,7 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                                 </div>
                               ) : category === "dicom" ? (
                                 <div className="w-full h-full bg-brand-footer flex flex-col items-center justify-center gap-2">
-                                  <span className="material-symbols-outlined text-white/70 text-[40px]">
+                                  <span className="material-symbols-outlined text-white/70 text-[40px]" aria-hidden="true">
                                     biotech
                                   </span>
                                   <span className="text-xs font-bold text-white/70 uppercase tracking-widest">
@@ -258,7 +259,7 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                                 </div>
                               ) : (
                                 <div className="w-full h-full bg-surface-container flex flex-col items-center justify-center gap-2">
-                                  <span className="material-symbols-outlined text-secondary text-[40px]">
+                                  <span className="material-symbols-outlined text-secondary text-[40px]" aria-hidden="true">
                                     draft
                                   </span>
                                 </div>

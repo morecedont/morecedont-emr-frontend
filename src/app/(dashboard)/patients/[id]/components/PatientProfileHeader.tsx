@@ -70,17 +70,19 @@ export default function PatientProfileHeader({ patient, canEdit = true }: Patien
         {canEdit && (
         <div className="flex items-center gap-3 shrink-0">
           <button
+            aria-label="Traspasar paciente"
             onClick={() => setShowTransfer(true)}
             className="h-10 px-4 flex items-center gap-2 bg-white/80 border border-white/60 rounded-lg text-sm font-semibold text-on-surface hover:bg-white transition-colors"
           >
-            <span className="material-symbols-outlined text-[18px]">swap_horiz</span>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">swap_horiz</span>
             <span className="hidden sm:inline">Traspasar paciente</span>
           </button>
           <Link
+            aria-label="Crear nueva historia clínica"
             href={`/patients/${patient.id}/history/new`}
             className="h-10 px-4 flex items-center gap-2 bg-sidebar-active text-white rounded-lg text-sm font-bold hover:bg-sidebar-active/90 transition-colors shadow-lg shadow-blue-500/20"
           >
-            <span className="material-symbols-outlined text-[18px]">add</span>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
             <span className="hidden sm:inline">Nueva historia clínica</span>
           </Link>
         </div>
