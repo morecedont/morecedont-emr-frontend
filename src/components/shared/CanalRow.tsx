@@ -51,11 +51,12 @@ export default function CanalRow({ canal, index, onChange, onRemove, readOnly }:
           </div>
           {!readOnly && (
             <button
+              aria-label={`Quitar conducto ${index + 1}`}
               type="button"
               onClick={() => onRemove(index)}
               className="mt-6 w-8 h-8 flex items-center justify-center text-red-400 hover:text-red-600 transition-colors shrink-0"
             >
-              <span className="material-symbols-outlined text-[18px]">close</span>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
             </button>
           )}
         </div>
@@ -179,11 +180,12 @@ export default function CanalRow({ canal, index, onChange, onRemove, readOnly }:
         </div>
         {!readOnly && (
           <button
+            aria-label={`Quitar conducto ${index + 1}`}
             type="button"
             onClick={() => onRemove(index)}
             className="mb-0.5 w-8 h-9 flex items-center justify-center text-red-400 hover:text-red-600 transition-colors shrink-0"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         )}
       </div>
