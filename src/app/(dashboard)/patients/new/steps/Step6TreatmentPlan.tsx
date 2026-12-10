@@ -161,7 +161,7 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, curren
                   className="h-10 flex items-center justify-center text-error hover:bg-error/10 rounded-lg transition-colors"
                   aria-label="Eliminar fila"
                 >
-                  <span className="material-symbols-outlined text-[18px]">close</span>
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
                 </button>
               </div>
             ))}
@@ -214,8 +214,8 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, curren
                   <div className={`h-10 flex items-center px-3 rounded-lg text-sm font-bold ${balance > 0 ? "text-error bg-error-container/20" : "text-success bg-success-surface"}`}>
                     {balance.toFixed(2)}
                   </div>
-                  <button type="button" onClick={() => removePayment(i)} className="h-10 flex items-center justify-center text-error hover:bg-error/10 rounded-lg transition-colors">
-                    <span className="material-symbols-outlined text-[18px]">close</span>
+                  <button type="button" aria-label={`Quitar pago ${i + 1}`} onClick={() => removePayment(i)} className="h-10 flex items-center justify-center text-error hover:bg-error/10 rounded-lg transition-colors">
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
                   </button>
                 </div>
               )

@@ -181,7 +181,7 @@ export default function ClinicSelector({
             className="shrink-0 text-secondary hover:text-error transition-colors"
             aria-label="Limpiar selección"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         </div>
         {warning && (
@@ -282,11 +282,12 @@ export default function ClinicSelector({
         )}
         {query && !isSearching && (
           <button
+            aria-label="Limpiar búsqueda"
             type="button"
             onClick={() => { setQuery(""); setResults([]); setShowDropdown(false) }}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface transition-colors"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         )}
       </div>
