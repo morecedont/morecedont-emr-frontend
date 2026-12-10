@@ -86,11 +86,11 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
     setPreviewFiles(groupFiles)
   }
 
-  const filterLabels: { key: FilterType; label: string }[] = [
-    { key: "all", label: "Todos" },
-    { key: "image", label: "Imágenes" },
-    { key: "pdf", label: "PDFs" },
-    { key: "dicom", label: "DICOM" },
+  const filterLabels: { key: FilterType; label: string; empty: string }[] = [
+    { key: "all", label: "Todos", empty: "No hay archivos" },
+    { key: "image", label: "Imágenes", empty: "No hay imágenes" },
+    { key: "pdf", label: "PDFs", empty: "No hay archivos PDF" },
+    { key: "dicom", label: "DICOM", empty: "No hay archivos DICOM" },
   ]
 
   return (
@@ -165,7 +165,7 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                   <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">filter_list</span>
                 </div>
                 <p className="font-bold text-on-surface">Sin resultados</p>
-                <p className="text-sm text-secondary">No hay archivos de tipo {filterLabels.find((f) => f.key === activeFilter)?.label.toLowerCase()} para este paciente.</p>
+                <p className="text-sm text-secondary">{filterLabels.find((f) => f.key === activeFilter)?.empty} para este paciente.</p>
                 <button type="button" onClick={() => setActiveFilter("all")} className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
                   <span aria-hidden="true" className="material-symbols-outlined text-[16px]">close</span>
                   Limpiar filtros
