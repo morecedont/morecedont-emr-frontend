@@ -57,7 +57,7 @@ export default function SyncStatusIndicator({
         link
       </span>
       <span className="text-[10px] font-bold text-secondary uppercase tracking-tighter">
-        Connect Google
+        Conectar Google
       </span>
     </a>
   )

@@ -96,7 +96,7 @@ export default function Step2EmergencyContact({
           Contacto de emergencia y última visita
         </h2>
         <p className="text-secondary mt-1 text-sm">
-          Complete los datos de emergencia y clínica antes de guardar el paciente.
+          Completa los datos de emergencia y clínica antes de guardar el paciente.
         </p>
       </div>
 
