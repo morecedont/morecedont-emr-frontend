@@ -105,10 +105,11 @@ export default function TransferPatientModal({
             </h2>
           </div>
           <button
+            aria-label="Cerrar traspaso"
             onClick={onClose}
             className="flex items-center justify-center w-8 h-8 rounded-lg hover:bg-surface-container transition-colors"
           >
-            <span className="material-symbols-outlined text-outline text-[20px]">
+            <span className="material-symbols-outlined text-outline text-[20px]" aria-hidden="true">
               close
             </span>
           </button>
