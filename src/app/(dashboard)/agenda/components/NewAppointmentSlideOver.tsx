@@ -206,9 +206,9 @@ export default function NewAppointmentSlideOver({
             type="button"
             onClick={handleClose}
             className="flex items-center justify-center w-11 h-11 -mr-2 text-secondary hover:bg-surface-container rounded-full transition-colors"
-            aria-label="Cerrar"
+            aria-label="Cerrar panel de cita"
           >
-            <span className="material-symbols-outlined">close</span>
+            <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
 
@@ -240,7 +240,7 @@ export default function NewAppointmentSlideOver({
                   className="shrink-0 text-secondary hover:text-error transition-colors"
                   aria-label="Quitar paciente"
                 >
-                  <span className="material-symbols-outlined text-[18px]">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     close
                   </span>
                 </button>
