@@ -137,7 +137,7 @@ export default function AgendaClient({
             className="flex items-center justify-center w-11 h-11 -mr-2 rounded-full hover:bg-black/5 transition-colors shrink-0"
             aria-label="Cerrar aviso"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         </div>
       )}
@@ -153,9 +153,9 @@ export default function AgendaClient({
               type="button"
               onClick={() => navigateMonth(-1)}
               className="flex items-center justify-center w-11 h-11 rounded-full hover:bg-white transition-colors"
-              aria-label="Mes anterior"
+              aria-label="Ver mes anterior"
             >
-              <span className="material-symbols-outlined text-base">
+              <span className="material-symbols-outlined text-base" aria-hidden="true">
                 chevron_left
               </span>
             </button>
@@ -166,9 +166,9 @@ export default function AgendaClient({
               type="button"
               onClick={() => navigateMonth(1)}
               className="flex items-center justify-center w-11 h-11 rounded-full hover:bg-white transition-colors"
-              aria-label="Mes siguiente"
+              aria-label="Ver mes siguiente"
             >
-              <span className="material-symbols-outlined text-base">
+              <span className="material-symbols-outlined text-base" aria-hidden="true">
                 chevron_right
               </span>
             </button>
@@ -191,6 +191,7 @@ export default function AgendaClient({
           )}
           {isGoogleConnected && (
             <button
+              aria-label={isSyncing ? "Sincronizando con Google Calendar…" : "Sincronizar ahora con Google Calendar"}
               type="button"
               onClick={handleSyncNow}
               disabled={isSyncing}
@@ -200,6 +201,7 @@ export default function AgendaClient({
                 className={`material-symbols-outlined text-lg ${
                   isSyncing ? "animate-spin" : ""
                 }`}
+                aria-hidden="true"
               >
                 sync
               </span>
@@ -233,11 +235,12 @@ export default function AgendaClient({
               </div>
             ) : (
               <button
+                aria-label="Desincronizar Google Calendar"
                 type="button"
                 onClick={() => setConfirmDisconnect(true)}
                 className="flex items-center gap-1.5 h-11 px-3 rounded-lg text-sm font-semibold text-error hover:bg-error-container/40 transition-colors"
               >
-                <span className="material-symbols-outlined text-lg">
+                <span className="material-symbols-outlined text-lg" aria-hidden="true">
                   link_off
                 </span>
                 <span className="hidden sm:inline">Desincronizar</span>
@@ -292,17 +295,17 @@ export default function AgendaClient({
         aria-label="Agendar paciente nuevo"
         className="md:hidden fixed bottom-24 right-6 w-14 h-14 bg-white border border-teal-accent text-teal-accent rounded-full flex items-center justify-center shadow-xl z-40 active:scale-90 transition-transform"
       >
-        <span className="material-symbols-outlined text-2xl">person_add</span>
+        <span className="material-symbols-outlined text-2xl" aria-hidden="true">person_add</span>
       </button>
 
       {/* FAB mobile: nueva cita (principal) */}
       <button
         type="button"
         onClick={openNew}
-        aria-label="Nueva cita"
+        aria-label="Agendar cita nueva"
         className="md:hidden fixed bottom-6 right-6 w-14 h-14 bg-teal-accent hover:bg-teal-accent-hover text-white rounded-full flex items-center justify-center shadow-xl z-40 active:scale-90 transition-transform"
       >
-        <span className="material-symbols-outlined text-3xl">add</span>
+        <span className="material-symbols-outlined text-3xl" aria-hidden="true">add</span>
       </button>
 
       {slideOverOpen && (

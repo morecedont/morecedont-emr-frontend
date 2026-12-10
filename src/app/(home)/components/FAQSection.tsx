@@ -57,6 +57,7 @@ export default function FAQSection() {
             >
               <button
                 onClick={() => toggle(index)}
+                aria-expanded={openIndex === index}
                 className="flex justify-between items-center w-full text-left py-4 sm:py-5 gap-4 min-h-[44px] group"
               >
                 <span className="text-base sm:text-lg text-brand-dark font-bold group-hover:text-primary transition-colors">
@@ -66,6 +67,7 @@ export default function FAQSection() {
                   className={`material-symbols-outlined text-primary shrink-0 transition-transform duration-300 ${
                     openIndex === index ? "rotate-180" : ""
                   }`}
+                  aria-hidden="true"
                 >
                   expand_more
                 </span>

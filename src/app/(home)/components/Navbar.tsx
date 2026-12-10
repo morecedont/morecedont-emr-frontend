@@ -109,10 +109,10 @@ export default function Navbar({ isAuthenticated, userStatus }: NavbarProps) {
         <button
           className="md:hidden flex items-center justify-center w-11 h-11 text-on-surface rounded-lg hover:bg-surface-container transition-colors"
           onClick={() => setMenuOpen(!menuOpen)}
-          aria-label="Abrir menú"
+          aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
           aria-expanded={menuOpen}
         >
-          <span className="material-symbols-outlined">
+          <span className="material-symbols-outlined" aria-hidden="true">
             {menuOpen ? "close" : "menu"}
           </span>
         </button>

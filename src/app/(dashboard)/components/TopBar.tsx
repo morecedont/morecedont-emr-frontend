@@ -103,7 +103,7 @@ export default function TopBar({
                 : "Abrir menú"
             }
           >
-            <span className="material-symbols-outlined">menu</span>
+            <span className="material-symbols-outlined" aria-hidden="true">menu</span>
             {pendingRequests > 0 && (
               <span aria-hidden="true" className="absolute top-2 right-2 flex h-2.5 w-2.5">
                 <span className="absolute inset-0 rounded-full bg-teal-accent/40 animate-ping motion-reduce:animate-none" />
@@ -148,6 +148,7 @@ export default function TopBar({
               <p className="text-[10px] text-secondary">{doctorRole ?? "Doctor"}</p>
             </div>
             <button
+              aria-label={menuOpen ? "Cerrar menú de tu cuenta" : "Abrir menú de tu cuenta"}
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
               className="flex items-center gap-0.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
@@ -159,7 +160,7 @@ export default function TopBar({
               <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-primary to-primary-container flex items-center justify-center text-white text-sm font-bold shrink-0 ring-2 ring-primary/10">
                 {initials}
               </span>
-              <span className="material-symbols-outlined text-on-surface-variant text-[20px] hidden sm:block">
+              <span className="material-symbols-outlined text-on-surface-variant text-[20px] hidden sm:block" aria-hidden="true">
                 {menuOpen ? "expand_less" : "expand_more"}
               </span>
             </button>
@@ -168,7 +169,7 @@ export default function TopBar({
               <div
                 id="user-account-menu"
                 role="menu"
-                aria-labelledby="user-menu-trigger"
+                aria-label="Menú de tu cuenta"
                 className="absolute right-0 top-full z-40 mt-2 min-w-56 rounded-xl border border-outline-variant/20 bg-surface-container-lowest py-1 shadow-lg"
               >
                 <div className="border-b border-outline-variant/15 px-3 py-2 md:hidden">
