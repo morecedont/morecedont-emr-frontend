@@ -27,24 +27,26 @@ function capitalize(s: string) {
 interface AgendaViewProps {
   appointments: Appointment[]
   onAppointmentClick?: (appointment: Appointment) => void
+  onNewAppointment: () => void
 }
 
 export default function AgendaView({
   appointments,
   onAppointmentClick,
+  onNewAppointment,
 }: AgendaViewProps) {
   if (appointments.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center text-center py-20 px-6">
-        <span className="material-symbols-outlined text-secondary/40 text-5xl mb-3">
-          event_busy
-        </span>
-        <p className="font-headline font-bold text-on-surface">
-          Sin citas este mes
-        </p>
-        <p className="text-sm text-on-surface-variant mt-1">
-          Toca el botón + para agendar la primera.
-        </p>
+      <div className="flex flex-col items-center justify-center gap-3 text-center py-20 px-6">
+        <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+          <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">event_busy</span>
+        </div>
+        <p className="font-bold text-on-surface">Sin citas este mes</p>
+        <p className="text-sm text-secondary">Agenda la primera cita del mes.</p>
+        <button type="button" onClick={onNewAppointment} className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add</span>
+          Agendar cita
+        </button>
       </div>
     )
   }

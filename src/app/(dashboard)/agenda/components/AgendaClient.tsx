@@ -282,6 +282,7 @@ export default function AgendaClient({
         <AgendaView
           appointments={appointments}
           onAppointmentClick={handleAppointmentClick}
+          onNewAppointment={openNew}
         />
       </div>
 
