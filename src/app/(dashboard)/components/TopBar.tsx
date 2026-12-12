@@ -148,7 +148,7 @@ export default function TopBar({
               <p className="text-[10px] text-secondary">{doctorRole ?? "Doctor"}</p>
             </div>
             <button
-              aria-label={menuOpen ? "Cerrar menú de tu cuenta" : "Abrir menú de tu cuenta"}
+              aria-label="Menú de tu cuenta"
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
               className="flex items-center gap-0.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
