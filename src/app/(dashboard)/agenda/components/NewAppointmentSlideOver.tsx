@@ -255,7 +255,7 @@ export default function NewAppointmentSlideOver({
                   type="text"
                   value={patientQuery}
                   onChange={(e) => handlePatientSearch(e.target.value)}
-                  placeholder="Buscar por nombre o DNI..."
+                  placeholder="Buscar por nombre o cédula..."
                 />
                 {(isSearching || (searched && patientResults.length >= 0)) &&
                   patientQuery.trim().length >= 2 && (
@@ -385,7 +385,7 @@ export default function NewAppointmentSlideOver({
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Escriba aquí alguna observación..."
+              placeholder="Escribe aquí alguna observación..."
               rows={3}
               className="text-base w-full px-3 py-2.5 rounded-lg bg-white border border-outline-variant/40 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none transition-all placeholder:text-outline/50"
             />

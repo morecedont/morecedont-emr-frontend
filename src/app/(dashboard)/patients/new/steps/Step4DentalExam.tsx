@@ -171,7 +171,7 @@ export default function Step4DentalExam({ medicalHistoryId, patientId, initialDa
           Examen clínico y odontograma
         </h2>
         <p className="text-secondary mt-1 text-sm">
-          Registre los problemas detectados y el estado de cada pieza dental.
+          Registra los problemas detectados y el estado de cada pieza dental.
         </p>
       </div>
 
@@ -209,7 +209,7 @@ export default function Step4DentalExam({ medicalHistoryId, patientId, initialDa
               type="text"
               value={examData.problem_other}
               onChange={(e) => setExamData((prev) => ({ ...prev, problem_other: e.target.value }))}
-              placeholder="Describa otro problema detectado"
+              placeholder="Describe otro problema detectado"
               className={inputCls}
             />
           </div>

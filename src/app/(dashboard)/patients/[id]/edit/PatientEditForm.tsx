@@ -59,7 +59,7 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
           </div>
 
           <div>
-            <label className={labelCls}>DNI / Número de identificación</label>
+            <label className={labelCls}>Cédula / ID</label>
             <input
               type="text"
               value={form.idNumber}
