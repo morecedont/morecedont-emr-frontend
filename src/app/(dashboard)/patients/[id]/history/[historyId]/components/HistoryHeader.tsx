@@ -90,18 +90,20 @@ export default function HistoryHeader({ data }: HistoryHeaderProps) {
           {/* Right: actions */}
           <div className="flex items-center gap-2 shrink-0">
             <button
+              aria-label="Imprimir historia"
               onClick={() => window.print()}
               className="flex items-center gap-1.5 h-9 px-4 text-sm font-semibold text-on-surface border border-outline/20 rounded-lg hover:bg-surface-container transition-colors"
             >
-              <span className="material-symbols-outlined text-[16px]">print</span>
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">print</span>
               <span className="hidden sm:inline">Imprimir</span>
             </button>
             {data.canEdit && (
             <a
+              aria-label="Editar historia"
               href={`/patients/${data.patientId}/history/${data.historyId}/edit`}
               className="flex items-center gap-1.5 h-9 px-4 text-sm font-semibold bg-sidebar-active text-white rounded-lg hover:opacity-90 transition-opacity"
             >
-              <span className="material-symbols-outlined text-[16px]">edit</span>
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
               <span className="hidden sm:inline">Editar historia</span>
             </a>
             )}

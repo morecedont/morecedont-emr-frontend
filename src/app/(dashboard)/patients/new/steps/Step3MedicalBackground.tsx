@@ -482,6 +482,7 @@ export default function Step3MedicalBackground({
                   >
                     {tag}
                     <button
+                      aria-label={`Quitar alergia ${tag}`}
                       type="button"
                       onClick={() => removeTag(i)}
                       className="hover:opacity-70 leading-none"
