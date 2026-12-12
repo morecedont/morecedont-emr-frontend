@@ -72,7 +72,13 @@ export default function PatientAlertsDocuments({ alerts, attachments, patientId 
         </div>
 
         {attachments.length === 0 ? (
-          <p className="text-sm text-secondary">Sin documentos adjuntos</p>
+          <div className="flex flex-col items-center gap-3 py-4 text-center">
+            <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">attach_file</span>
+            </div>
+            <p className="font-bold text-on-surface">Sin archivos</p>
+            <p className="text-sm text-secondary">Los archivos se adjuntan desde cada historia clínica.</p>
+          </div>
         ) : (
           <div className="space-y-2">
             {attachments.map((a) => (

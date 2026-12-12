@@ -143,18 +143,20 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 export default function EndodonticsTab({ records, patientId, historyId, canEdit = true }: EndodonticsTabProps) {
   if (records.length === 0) {
     return (
-      <div className="py-12 text-center">
-        <span className="material-symbols-outlined text-outline text-5xl">dentistry</span>
-        <p className="font-bold text-on-surface mt-3">No hay registros de endodoncia</p>
-        {canEdit && <p className="text-sm text-secondary mt-1">Agrega registros de endodoncia para este paciente.</p>}
+      <div className="flex flex-col items-center gap-2 py-8 text-center">
+        <div className="w-12 h-12 rounded-full bg-surface-container-lowest flex items-center justify-center">
+          <span aria-hidden="true" className="material-symbols-outlined text-outline text-2xl">dentistry</span>
+        </div>
+        <p className="text-sm font-bold text-on-surface">No hay registros de endodoncia</p>
+        <p className="text-sm text-secondary">{canEdit ? "Agrega registros de endodoncia para este paciente." : "Esta historia no tiene endodoncias."}</p>
         {canEdit && (
-        <a
-          href={`/patients/${patientId}/history/${historyId}/edit`}
-          className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg"
-        >
-          <span className="material-symbols-outlined text-[16px]">add</span>
-          Agregar endodoncia
-        </a>
+          <a
+            href={`/patients/${patientId}/history/${historyId}/edit`}
+            className="h-11 inline-flex items-center gap-1.5 text-sm font-semibold text-sidebar-active hover:underline"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add</span>
+            Agregar endodoncia
+          </a>
         )}
       </div>
     )
