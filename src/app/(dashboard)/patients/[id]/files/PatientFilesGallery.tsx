@@ -226,7 +226,7 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                           >
                             {/* Thumbnail — clickable for preview */}
                             <button
-                              aria-label={category === "pdf" || category === "dicom" ? undefined : `Ver archivo ${file.fileName}`}
+                              aria-label={`Ver archivo ${file.fileName}`}
                               onClick={() => openPreview(file, group.files)}
                               className="aspect-square relative overflow-hidden w-full hover:opacity-90 transition-opacity"
                             >
