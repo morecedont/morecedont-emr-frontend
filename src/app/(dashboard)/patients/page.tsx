@@ -182,6 +182,7 @@ export default async function PatientsPage({
         totalPages={totalPages}
         currentPage={currentPage}
         hasFilters={Boolean(searchQuery || clinicFilter || statusFilter)}
+        isSharedView={sharedView}
       />
 
       {/* Bottom stats cards */}

@@ -103,6 +103,7 @@ interface PatientsTableProps {
   totalPages: number
   currentPage: number
   hasFilters: boolean
+  isSharedView: boolean
 }
 
 const PAGE_SIZE = 10
@@ -113,6 +114,7 @@ export default function PatientsTable({
   totalPages,
   currentPage,
   hasFilters,
+  isSharedView,
 }: PatientsTableProps) {
   const [transferPatient, setTransferPatient] = useState<PatientRow | null>(null)
 
@@ -126,10 +128,18 @@ export default function PatientsTable({
             </div>
             <p className="font-bold text-on-surface">Sin resultados</p>
             <p className="text-sm text-secondary">Ningún paciente coincide con la búsqueda o los filtros.</p>
-            <Link href="/patients" className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+            <Link href={isSharedView ? "/patients?view=shared" : "/patients"} className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
               <span aria-hidden="true" className="material-symbols-outlined text-[16px]">close</span>
               Limpiar filtros
             </Link>
+          </div>
+        ) : isSharedView ? (
+          <div className="p-10 sm:p-16 flex flex-col items-center justify-center text-center gap-3">
+            <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">group</span>
+            </div>
+            <p className="font-bold text-on-surface">Nadie ha compartido pacientes contigo</p>
+            <p className="text-sm text-secondary">Cuando otro doctor te dé acceso a un paciente, aparecerá aquí.</p>
           </div>
         ) : (
           <div className="p-10 sm:p-16 flex flex-col items-center justify-center text-center gap-3">
