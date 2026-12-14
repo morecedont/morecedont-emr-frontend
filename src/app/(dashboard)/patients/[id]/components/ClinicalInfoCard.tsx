@@ -76,7 +76,7 @@ export default function ClinicalInfoCard({
             className="text-secondary hover:text-sidebar-active transition-colors"
             aria-label="Editar clínica preferida"
           >
-            <span className="material-symbols-outlined text-[18px]">edit</span>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
           </button>
         )}
       </div>

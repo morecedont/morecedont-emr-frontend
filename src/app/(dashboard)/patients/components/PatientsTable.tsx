@@ -253,7 +253,7 @@ export default function PatientsTable({
                         className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
                         aria-label="Ver paciente"
                       >
-                        <span className="material-symbols-outlined text-lg">
+                        <span className="material-symbols-outlined text-lg" aria-hidden="true">
                           visibility
                         </span>
                       </Link>
@@ -265,7 +265,7 @@ export default function PatientsTable({
                           className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
                           aria-label="Traspasar paciente"
                         >
-                          <span className="material-symbols-outlined text-lg">
+                          <span className="material-symbols-outlined text-lg" aria-hidden="true">
                             swap_horiz
                           </span>
                         </button>
@@ -341,10 +341,11 @@ export default function PatientsTable({
                   <td className="px-4 py-4 text-right">
                     <div className="flex justify-end gap-1">
                       <Link
+                        aria-label="Ver paciente"
                         href={`/patients/${patient.id}`}
                         className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
                       >
-                        <span className="material-symbols-outlined text-lg">
+                        <span className="material-symbols-outlined text-lg" aria-hidden="true">
                           visibility
                         </span>
                       </Link>
@@ -352,10 +353,11 @@ export default function PatientsTable({
                         <SharedLabel level={patient.sharedLevel} />
                       ) : (
                         <button
+                          aria-label="Traspasar paciente"
                           onClick={() => setTransferPatient(patient)}
                           className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
                         >
-                          <span className="material-symbols-outlined text-lg">
+                          <span className="material-symbols-outlined text-lg" aria-hidden="true">
                             swap_horiz
                           </span>
                         </button>

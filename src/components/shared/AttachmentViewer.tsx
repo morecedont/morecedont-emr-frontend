@@ -176,11 +176,12 @@ export default function AttachmentViewer({
                     </button>
                     {canDelete && (
                       <button
+                        aria-label="Eliminar archivo"
                         onClick={() => setConfirmDelete(attachment.id)}
                         className="h-9 w-9 flex items-center justify-center text-error/60 border border-outline-variant/20 rounded-lg hover:bg-error/10 hover:text-error transition-colors"
                         title="Eliminar"
                       >
-                        <span className="material-symbols-outlined text-[16px]">
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                           delete
                         </span>
                       </button>
