@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
+import { normalizeGender } from "@/lib/constants/patient"
 
 const lbl = "text-xs text-gray-400 uppercase tracking-wide mb-0.5"
 const val = "text-sm text-on-surface font-medium"
@@ -55,7 +56,7 @@ export default function PersonalInfoCard({
         </div>
         <div>
           <p className={lbl}>Género</p>
-          <p className={val}>{patient.gender ?? "—"}</p>
+          <p className={val}>{normalizeGender(patient.gender) || "—"}</p>
         </div>
         {patient.occupation && (
           <div>
