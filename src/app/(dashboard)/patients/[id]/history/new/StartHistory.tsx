@@ -17,13 +17,16 @@ export default function StartHistory({ patientId }: { patientId: string }) {
   useEffect(() => {
     if (started.current) return
     started.current = true
-    startMedicalHistory(patientId).then((result) => {
-      if (result.error || !result.medicalHistoryId) {
-        setError(result.error ?? "No se pudo crear la historia clínica. Intenta de nuevo.")
-        return
-      }
-      router.replace(`/patients/${patientId}/history/${result.medicalHistoryId}`)
-    })
+    const fallback = "No se pudo crear la historia clínica. Intenta de nuevo."
+    startMedicalHistory(patientId)
+      .then((result) => {
+        if (result.error || !result.medicalHistoryId) {
+          setError(result.error ?? fallback)
+          return
+        }
+        router.replace(`/patients/${patientId}/history/${result.medicalHistoryId}`)
+      })
+      .catch(() => setError(fallback))
   }, [patientId, router])
 
   if (!error) return <HistorySkeleton label="Creando la historia clínica…" />
