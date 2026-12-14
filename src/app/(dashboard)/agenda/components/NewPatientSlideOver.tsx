@@ -133,9 +133,9 @@ export default function NewPatientSlideOver({
             type="button"
             onClick={onClose}
             className="flex items-center justify-center w-11 h-11 -mr-2 text-secondary hover:bg-surface-container rounded-full transition-colors shrink-0"
-            aria-label="Cerrar"
+            aria-label="Cerrar panel de paciente nuevo"
           >
-            <span className="material-symbols-outlined">close</span>
+            <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
 
