@@ -51,9 +51,14 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
     payment: "",
   })
 
+  // Total del plan: suma de los ítems. Los totales de pagos salen de sus filas,
+  // con el mismo saldo por fila que guarda la base y que muestra el alta.
   const totalCost = items.reduce((acc, i) => acc + parseFloat(i.cost), 0)
+  const paymentBalance = (p: TreatmentPayment) =>
+    p.balance !== null ? parseFloat(p.balance) : parseFloat(p.cost) - parseFloat(p.payment)
+  const totalPaymentsCost = payments.reduce((acc, p) => acc + parseFloat(p.cost), 0)
   const totalPaid = payments.reduce((acc, p) => acc + parseFloat(p.payment), 0)
-  const totalBalance = totalCost - totalPaid
+  const totalBalance = payments.reduce((acc, p) => acc + paymentBalance(p), 0)
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -264,7 +269,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                 </thead>
                 <tbody>
                   {payments.map((p) => {
-                    const bal = p.balance !== null ? parseFloat(p.balance) : parseFloat(p.cost) - parseFloat(p.payment)
+                    const bal = paymentBalance(p)
                     return (
                       <tr key={p.id} className="border-b border-outline/10 last:border-0">
                         <td className="px-4 py-3 text-secondary whitespace-nowrap">
@@ -284,7 +289,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                 <tfoot>
                   <tr className="border-t-2 border-outline/20">
                     <td colSpan={3} className="px-4 py-3 text-right font-extrabold text-on-surface">Totales</td>
-                    <td className="px-4 py-3 text-right font-extrabold text-on-surface">{totalCost.toFixed(2)}</td>
+                    <td className="px-4 py-3 text-right font-extrabold text-on-surface">{totalPaymentsCost.toFixed(2)}</td>
                     <td className="px-4 py-3 text-right font-extrabold text-on-surface">{totalPaid.toFixed(2)}</td>
                     <td className={`px-4 py-3 text-right font-extrabold ${totalBalance <= 0 ? "text-success" : "text-error"}`}>
                       {totalBalance.toFixed(2)}
@@ -297,7 +302,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
             {/* Mobile cards */}
             <div className="md:hidden divide-y divide-outline/10">
               {payments.map((p) => {
-                const bal = p.balance !== null ? parseFloat(p.balance) : parseFloat(p.cost) - parseFloat(p.payment)
+                const bal = paymentBalance(p)
                 return (
                   <div key={p.id} className="px-5 py-3 space-y-1">
                     <div className="flex justify-between">
@@ -318,7 +323,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                 )
               })}
               <div className="px-5 py-3 grid grid-cols-3 gap-2 text-xs font-bold">
-                <span>Total: {totalCost.toFixed(2)}</span>
+                <span>Costo: {totalPaymentsCost.toFixed(2)}</span>
                 <span>Abonado: {totalPaid.toFixed(2)}</span>
                 <span className={totalBalance <= 0 ? "text-success" : "text-error"}>Saldo: {totalBalance.toFixed(2)}</span>
               </div>
