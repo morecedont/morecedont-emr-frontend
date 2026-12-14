@@ -7,6 +7,7 @@ import { revalidatePath, revalidateTag } from "next/cache"
 import { deleteStorageFile } from "@/lib/storage"
 import { syncTransferredAppointments } from "@/lib/google/transfer-sync"
 import { editableHistoryWhere } from "@/lib/patient-access"
+import { normalizeGender } from "@/lib/constants/patient"
 
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
@@ -264,7 +265,7 @@ export async function createPatient(
         full_name: personalData.fullName,
         id_number: personalData.idNumber || null,
         date_of_birth: personalData.dateOfBirth ? new Date(personalData.dateOfBirth) : null,
-        gender: personalData.gender || null,
+        gender: normalizeGender(personalData.gender) || null,
         blood_type: personalData.bloodType || null,
         phone: personalData.phone || null,
         email: personalData.email || null,
@@ -660,7 +661,7 @@ export async function updatePatient(
         full_name: data.fullName,
         id_number: data.idNumber || null,
         date_of_birth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
-        gender: data.gender || null,
+        gender: normalizeGender(data.gender) || null,
         blood_type: data.bloodType || null,
         phone: data.phone || null,
         email: data.email || null,

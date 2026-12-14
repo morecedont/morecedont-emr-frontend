@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { updatePatient, type PatientUpdateData } from "@/lib/actions/patients"
+import { GENDER_OPTIONS } from "@/lib/constants/patient"
 
 const inputCls =
   "w-full text-base bg-white border border-outline-variant/40 rounded-lg px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-outline/50"
@@ -87,9 +88,13 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
               className={selectCls}
             >
               <option value="">Seleccionar</option>
-              <option value="male">Masculino</option>
-              <option value="female">Femenino</option>
-              <option value="other">Otro</option>
+              {GENDER_OPTIONS.map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
+              {/* Un valor viejo que no está en la lista se muestra igual, para no borrarlo al guardar. */}
+              {form.gender && !(GENDER_OPTIONS as readonly string[]).includes(form.gender) && (
+                <option value={form.gender}>{form.gender}</option>
+              )}
             </select>
           </div>
 

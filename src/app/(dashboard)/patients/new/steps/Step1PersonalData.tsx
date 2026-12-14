@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { checkDuplicatePatient } from "@/lib/actions/patients"
+import { GENDER_OPTIONS } from "@/lib/constants/patient"
 
 const inputCls =
   "w-full text-base bg-white border border-outline-variant/40 rounded-lg px-4 py-3 focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all placeholder:text-outline/50"
@@ -132,10 +133,9 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
                 className={selectCls}
               >
                 <option value="">Seleccionar</option>
-                <option value="Masculino">Masculino</option>
-                <option value="Femenino">Femenino</option>
-                <option value="Otro">Otro</option>
-                <option value="Prefiero no decir">Prefiero no decir</option>
+                {GENDER_OPTIONS.map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
               </select>
             </div>
 
