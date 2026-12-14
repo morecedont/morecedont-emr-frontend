@@ -140,10 +140,23 @@ export async function transferPatient(
 
 // ─── Medical history actions ─────────────────────────────────────────────────
 
-export async function createMedicalHistory(
-  patientId: string,
-  clinicId: string | null,
-  currency: "USD" | "VES" | "EUR"
+// Un borrador vacío: sin ninguna sección guardada ni archivos. Se reusa al
+// empezar una historia y es lo único que la limpieza de borradores borra.
+const emptyDraftWhere = {
+  status: "draft",
+  medical_backgrounds: null,
+  dental_exams: null,
+  endodontics: { none: {} },
+  treatment_items: { none: {} },
+  treatment_payments: { none: {} },
+  attachments: { none: {} },
+} satisfies Prisma.medical_historiesWhereInput
+
+// Empieza una historia nueva del paciente. Si el doctor ya tiene un borrador
+// vacío de ese paciente, lo reusa: volver atrás o recargar no deja borradores
+// de más. La llama el navegador desde `history/new`, nunca el render de una página.
+export async function startMedicalHistory(
+  patientId: string
 ): Promise<{ medicalHistoryId?: string; error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
@@ -157,19 +170,33 @@ export async function createMedicalHistory(
   }
 
   try {
+    const emptyDraft = await prisma.medical_histories.findFirst({
+      where: { ...emptyDraftWhere, patient_id: patientId, doctor_id: profile.id },
+      orderBy: { created_at: "desc" },
+      select: { id: true },
+    })
+    if (emptyDraft) return { medicalHistoryId: emptyDraft.id }
+
+    const latest = await prisma.medical_histories.findFirst({
+      where: { patient_id: patientId },
+      orderBy: { created_at: "desc" },
+      select: { clinic_id: true, currency: true },
+    })
     const history = await prisma.medical_histories.create({
       data: {
         patient_id: patientId,
         doctor_id: profile.id,
-        clinic_id: clinicId || null,
-        currency,
+        clinic_id: latest?.clinic_id ?? null,
+        currency: latest?.currency ?? "USD",
         status: "draft",
       },
+      select: { id: true },
     })
+    revalidatePath(`/patients/${patientId}`)
     return { medicalHistoryId: history.id }
   } catch (err) {
-    console.error("createMedicalHistory error:", err)
-    return { error: "Error al crear historia clínica" }
+    console.error("startMedicalHistory error:", err)
+    return { error: "No se pudo crear la historia clínica. Intenta de nuevo." }
   }
 }
 
@@ -804,10 +831,8 @@ export async function cleanupOrphanedDrafts(patientId: string): Promise<void> {
         doctor_id: profile.id,
         // Solo si el paciente sigue siendo suyo: tras un traspaso no le borra nada.
         patients: { current_doctor_id: profile.id },
-        status: "draft",
+        ...emptyDraftWhere,
         created_at: { lt: cutoff },
-        medical_backgrounds: null,
-        treatment_items: { none: {} },
       },
       select: {
         id: true,
