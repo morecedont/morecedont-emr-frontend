@@ -21,3 +21,5 @@ export function normalizeGender(value: string | null | undefined): string {
   if (!v) return ""
   return GENDER_ALIASES[v.toLowerCase()] ?? v
 }
+
+export const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const

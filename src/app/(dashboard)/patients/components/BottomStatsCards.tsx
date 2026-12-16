@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma"
+import { patientStatusWhere } from "@/lib/patient-rules"
+import { startOfMonthInZone } from "@/lib/time-zone"
 
 interface BottomStatsCardsProps {
   doctorId: string
@@ -8,9 +10,10 @@ interface BottomStatsCardsProps {
 // filtros del listado. Antes había tarjetas con datos fijos ("499 espacios",
 // "respaldo en 45 minutos") que un doctor podía creerse.
 async function getStats(doctorId: string) {
+  // Meses en la hora de Venezuela: el servidor (Vercel) corre en UTC.
   const now = new Date()
-  const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1)
-  const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+  const startOfThisMonth = startOfMonthInZone(now)
+  const startOfLastMonth = startOfMonthInZone(now, -1)
   const mine = { current_doctor_id: doctorId }
 
   const [thisMonth, lastMonth, active, pending] = await Promise.all([
@@ -18,8 +21,9 @@ async function getStats(doctorId: string) {
     prisma.patients.count({
       where: { ...mine, created_at: { gte: startOfLastMonth, lt: startOfThisMonth } },
     }),
-    prisma.patients.count({ where: { ...mine, status: "active" } }),
-    prisma.patients.count({ where: { ...mine, status: "pending_first_visit" } }),
+    // Activo e inactivo con las mismas reglas que la lista (src/lib/patient-rules.ts).
+    prisma.patients.count({ where: { ...mine, ...patientStatusWhere("active", now) } }),
+    prisma.patients.count({ where: { ...mine, ...patientStatusWhere("first_visit_pending", now) } }),
   ])
   return { thisMonth, lastMonth, active, pending }
 }
@@ -64,7 +68,7 @@ export default async function BottomStatsCards({ doctorId }: BottomStatsCardsPro
         icon="how_to_reg"
         title="Pacientes activos"
         value={active}
-        detail="Con la ficha registrada"
+        detail="Con una visita en los últimos 6 meses"
       />
       <StatCard
         icon="schedule"

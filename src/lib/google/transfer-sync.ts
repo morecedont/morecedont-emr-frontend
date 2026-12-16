@@ -71,7 +71,6 @@ export async function syncTransferredAppointments(
         description: a.treatment_type ?? undefined,
         startISO: a.scheduled_at.toISOString(),
         durationMinutes: a.duration_minutes,
-        attendeeEmail: a.patient.email ?? undefined,
       })
       if ("eventId" in res) {
         await prisma.appointments.update({

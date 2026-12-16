@@ -8,12 +8,13 @@ import { Prisma } from "@prisma/client"
 export async function searchClinics(query: string) {
   const profile = await requireActiveProfile()
   if (!profile) throw new Error("Unauthorized")
-  if (!query || query.trim().length < 1) return []
+  const q = (query ?? "").trim()
 
+  // Sin texto: las clínicas del doctor, para elegir sin escribir.
   const clinics = await prisma.clinics.findMany({
-    where: {
-      name: { contains: query.trim(), mode: Prisma.QueryMode.insensitive },
-    },
+    where: q
+      ? { name: { contains: q, mode: Prisma.QueryMode.insensitive } }
+      : { doctor_clinics: { some: { doctor_id: profile.id } } },
     include: {
       doctor_clinics: {
         where: { doctor_id: profile.id },

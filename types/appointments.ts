@@ -60,6 +60,8 @@ export interface NewPatientAppointmentInput {
   fullName: string
   phone: string
   email: string | null
+  /** "No tiene correo": se guarda sin correo. Si es false, el correo es obligatorio. */
+  noEmail: boolean
   referredBy: string | null
   approximateAge: number | null
   // Datos de la primera cita

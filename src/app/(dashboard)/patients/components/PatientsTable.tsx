@@ -6,6 +6,7 @@ import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import TransferPatientModal from "./TransferPatientModal"
 import Pagination from "./Pagination"
+import type { PatientStatus } from "@/lib/patient-rules"
 
 export type PatientRow = {
   id: string
@@ -15,7 +16,7 @@ export type PatientRow = {
   idNumber: string | null
   lastVisitDate: string | null // ISO string
   clinicName: string | null
-  status: "active" | "pending" | "inactive" | "first_visit_pending"
+  status: PatientStatus
   /** Paciente de otro doctor compartido conmigo: no se puede traspasar. */
   sharedLevel?: "view" | "edit" | null
 }
@@ -77,15 +78,7 @@ function StatusBadge({ status }: { status: PatientRow["status"] }) {
     return (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-success-container text-success">
         <span className="w-1.5 h-1.5 rounded-full bg-success-accent" />
-        Estable
-      </span>
-    )
-  }
-  if (status === "pending") {
-    return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-yellow-100 text-yellow-700">
-        <span className="w-1.5 h-1.5 rounded-full bg-yellow-500" />
-        Pendiente
+        Activo
       </span>
     )
   }

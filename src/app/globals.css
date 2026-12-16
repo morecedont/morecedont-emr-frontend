@@ -202,7 +202,32 @@ textarea:disabled {
   cursor: not-allowed;
 }
 
+/* ── Cursor de texto ──────────────────────────────────────── */
+/* Todos los campos de texto usan la "I" del sistema (fina, la de Windows o
+   Mac) y el cursor que parpadea al escribir en el color del texto. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="range"]):not([type="color"]):not(:disabled),
+textarea:not(:disabled) {
+  cursor: text;
+  caret-color: var(--color-on-surface);
+}
+
 /* ── Material Symbols defaults ───────────────────────────── */
+/* Cada ícono ocupa 1em y recorta lo que sobra: si la fuente tarda en llegar, su
+   nombre ("visibility", "arrow_forward"…) no se sale encima de campos y botones.
+   En una capa para que las clases de Tailwind (hidden, sm:inline…) sigan mandando. */
+@layer components {
+  .material-symbols-outlined,
+  .material-symbols-filled,
+  .material-symbols-light {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    overflow: hidden;
+    flex-shrink: 0;
+    white-space: nowrap;
+    line-height: 1;
+  }
+}
 .material-symbols-outlined {
   font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
 }

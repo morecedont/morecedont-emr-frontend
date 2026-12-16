@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
@@ -10,8 +10,7 @@ import { disconnectGoogle } from "@/lib/actions/google"
 import CalendarGrid from "./CalendarGrid"
 import AgendaView from "./AgendaView"
 import SyncStatusIndicator from "./SyncStatusIndicator"
-import NewAppointmentSlideOver from "./NewAppointmentSlideOver"
-import NewPatientSlideOver from "./NewPatientSlideOver"
+import AppointmentModal, { type AppointmentModalTab } from "./AppointmentModal"
 
 function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1)
@@ -60,14 +59,20 @@ export default function AgendaClient({
     router.replace(`/agenda?month=${month}`)
   }
 
-  const [slideOverOpen, setSlideOverOpen] = useState(false)
-  const [newPatientOpen, setNewPatientOpen] = useState(false)
+  const [modalTab, setModalTab] = useState<AppointmentModalTab | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
   const [editingAppointment, setEditingAppointment] =
     useState<Appointment | null>(null)
   const [isSyncing, startSync] = useTransition()
   const [isDisconnecting, startDisconnect] = useTransition()
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
+
+  useEffect(() => {
+    if (!notice) return
+    const t = setTimeout(() => setNotice(null), 8000)
+    return () => clearTimeout(t)
+  }, [notice])
 
   function navigateMonth(delta: number) {
     router.push(`/agenda?month=${shiftMonth(month, delta)}`)
@@ -76,24 +81,25 @@ export default function AgendaClient({
   function openForDay(date: Date) {
     setEditingAppointment(null)
     setSelectedDate(date)
-    setSlideOverOpen(true)
+    setModalTab("registered")
   }
 
   function openNew() {
     setEditingAppointment(null)
-    setSelectedDate(new Date())
-    setSlideOverOpen(true)
+    setSelectedDate(null)
+    setModalTab("registered")
   }
 
   function openNewPatient() {
-    setSelectedDate(new Date())
-    setNewPatientOpen(true)
+    setEditingAppointment(null)
+    setSelectedDate(null)
+    setModalTab("new")
   }
 
   function handleAppointmentClick(appointment: Appointment) {
     setEditingAppointment(appointment)
     setSelectedDate(new Date(appointment.scheduled_at))
-    setSlideOverOpen(true)
+    setModalTab("registered")
   }
 
   function handleSyncNow() {
@@ -135,6 +141,20 @@ export default function AgendaClient({
             type="button"
             onClick={dismissFeedback}
             className="flex items-center justify-center w-11 h-11 -mr-2 rounded-full hover:bg-black/5 transition-colors shrink-0"
+            aria-label="Cerrar aviso"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+      )}
+
+      {notice && (
+        <div role="status" className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 text-sm font-medium bg-success-surface text-success">
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="flex items-center justify-center w-11 h-11 -mr-2 rounded-full hover:bg-surface-container transition-colors shrink-0"
             aria-label="Cerrar aviso"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
@@ -309,25 +329,20 @@ export default function AgendaClient({
         <span className="material-symbols-outlined text-3xl" aria-hidden="true">add</span>
       </button>
 
-      {slideOverOpen && (
-        <NewAppointmentSlideOver
-          key={editingAppointment?.id ?? selectedDate?.toISOString() ?? "new"}
-          onClose={() => setSlideOverOpen(false)}
+      {modalTab && (
+        <AppointmentModal
+          key={editingAppointment?.id ?? `${modalTab}-${selectedDate?.toISOString() ?? "new"}`}
           doctorId={doctorId}
+          initialTab={modalTab}
           defaultDate={selectedDate}
           isGoogleConnected={isGoogleConnected}
           appointment={editingAppointment}
-          onSaved={() => router.refresh()}
-        />
-      )}
-
-      {newPatientOpen && (
-        <NewPatientSlideOver
-          onClose={() => setNewPatientOpen(false)}
-          doctorId={doctorId}
-          defaultDate={selectedDate}
-          isGoogleConnected={isGoogleConnected}
-          onSaved={() => router.refresh()}
+          appointments={appointments}
+          onClose={() => setModalTab(null)}
+          onSaved={(msg) => {
+            setNotice(msg)
+            router.refresh()
+          }}
         />
       )}
     </div>
