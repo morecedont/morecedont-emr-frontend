@@ -58,6 +58,8 @@ export default async function EditPatientPage({
               occupation: patient.occupation ?? "",
               phone: patient.phone ?? "",
               email: patient.email ?? "",
+              // Un paciente sin correo tiene que decidirse al editarlo: escribirlo o marcar "No tiene correo".
+              noEmail: false,
               address: patient.address ?? "",
             }}
           />

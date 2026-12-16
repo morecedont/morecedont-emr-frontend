@@ -8,6 +8,7 @@ import { deleteStorageFile } from "@/lib/storage"
 import { syncTransferredAppointments } from "@/lib/google/transfer-sync"
 import { editableHistoryWhere } from "@/lib/patient-access"
 import { normalizeGender } from "@/lib/constants/patient"
+import { resolvePatientEmail } from "@/lib/patient-email"
 
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
@@ -267,6 +268,8 @@ export type PersonalData = {
   occupation: string
   phone: string
   email: string
+  /** "No tiene correo": se guarda sin correo y la cita no le avisa al paciente. */
+  noEmail: boolean
   address: string
 }
 
@@ -286,6 +289,9 @@ export async function createPatient(
   const profile = await requireActiveProfile()
   if (!profile || profile.id !== doctorId) return { error: "No autorizado" }
 
+  const mail = resolvePatientEmail(personalData.email, personalData.noEmail)
+  if ("error" in mail) return { error: mail.error }
+
   try {
     const patient = await prisma.patients.create({
       data: {
@@ -295,7 +301,7 @@ export async function createPatient(
         gender: normalizeGender(personalData.gender) || null,
         blood_type: personalData.bloodType || null,
         phone: personalData.phone || null,
-        email: personalData.email || null,
+        email: mail.email,
         address: personalData.address || null,
         occupation: personalData.occupation || null,
         created_by: doctorId,
@@ -663,6 +669,8 @@ export type PatientUpdateData = {
   occupation: string
   phone: string
   email: string
+  /** "No tiene correo": se guarda sin correo y la cita no le avisa al paciente. */
+  noEmail: boolean
   address: string
 }
 
@@ -681,6 +689,9 @@ export async function updatePatient(
     return { error: "No autorizado" }
   }
 
+  const mail = resolvePatientEmail(data.email, data.noEmail)
+  if ("error" in mail) return { error: mail.error }
+
   try {
     await prisma.patients.update({
       where: { id: patientId },
@@ -691,7 +702,7 @@ export async function updatePatient(
         gender: normalizeGender(data.gender) || null,
         blood_type: data.bloodType || null,
         phone: data.phone || null,
-        email: data.email || null,
+        email: mail.email,
         address: data.address || null,
         occupation: data.occupation || null,
       },
@@ -700,6 +711,42 @@ export async function updatePatient(
   } catch (err) {
     console.error("updatePatient error:", err)
     return { error: "Error al actualizar el paciente" }
+  }
+}
+
+/**
+ * Agrega o corrige el correo de un paciente desde la agenda, sin abrir la ficha.
+ * Solo el doctor actual (como editar la ficha).
+ */
+export async function setPatientEmail(
+  patientId: string,
+  email: string
+): Promise<{ error?: string; email?: string }> {
+  const profile = await requireActiveProfile()
+  if (!profile) return { error: "No autorizado" }
+
+  const patient = await prisma.patients.findUnique({
+    where: { id: patientId },
+    select: { current_doctor_id: true },
+  })
+  if (!patient || patient.current_doctor_id !== profile.id) {
+    return { error: "No autorizado" }
+  }
+
+  const mail = resolvePatientEmail(email, false)
+  if ("error" in mail) return { error: mail.error }
+
+  try {
+    await prisma.patients.update({
+      where: { id: patientId },
+      data: { email: mail.email },
+    })
+    revalidatePath(`/patients/${patientId}`)
+    revalidatePath("/agenda")
+    return { email: mail.email ?? undefined }
+  } catch (err) {
+    console.error("setPatientEmail:", err)
+    return { error: "No se pudo guardar el correo" }
   }
 }
 

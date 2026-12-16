@@ -6,6 +6,8 @@ import ClinicSelector, {
   type SelectedClinic,
 } from "@/components/shared/ClinicSelector"
 import { scheduleNewPatient } from "@/lib/actions/appointments"
+import PatientEmailField from "@/components/shared/PatientEmailField"
+import { resolvePatientEmail } from "@/lib/patient-email"
 
 const DURATIONS = [30, 45, 60, 90]
 
@@ -40,6 +42,8 @@ export default function NewPatientSlideOver({
   const [fullName, setFullName] = useState("")
   const [phone, setPhone] = useState("")
   const [email, setEmail] = useState("")
+  const [noEmail, setNoEmail] = useState(false)
+  const [emailError, setEmailError] = useState<string | null>(null)
   const [referredBy, setReferredBy] = useState("")
   const [approximateAge, setApproximateAge] = useState("")
 
@@ -65,6 +69,11 @@ export default function NewPatientSlideOver({
     setError(null)
     if (!fullName.trim()) return setError("El nombre es requerido")
     if (!phone.trim()) return setError("El teléfono es requerido")
+    const mail = resolvePatientEmail(email, noEmail)
+    if ("error" in mail) {
+      setEmailError(mail.error)
+      return setError(mail.error)
+    }
     if (!clinic) return setError("Selecciona una clínica")
     if (!dateStr) return setError("La fecha es requerida")
     if (!timeStr) return setError("La hora es requerida")
@@ -84,7 +93,8 @@ export default function NewPatientSlideOver({
       const result = await scheduleNewPatient({
         fullName,
         phone,
-        email: email.trim() || null,
+        email: mail.email,
+        noEmail,
         referredBy: referredBy.trim() || null,
         approximateAge: age,
         clinicId: clinic.id,
@@ -170,16 +180,23 @@ export default function NewPatientSlideOver({
           </div>
 
           {/* Email */}
-          <div className="space-y-2">
-            <label className={labelCls}>Email (opcional)</label>
-            <input
-              className={fieldCls}
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="para invitarlo al evento de Calendar"
-            />
-          </div>
+          <PatientEmailField
+            id="agenda-new-patient-email"
+            label="Email"
+            email={email}
+            noEmail={noEmail}
+            onEmailChange={(v) => {
+              setEmail(v)
+              setEmailError(null)
+            }}
+            onNoEmailChange={(v) => {
+              setNoEmail(v)
+              setEmailError(null)
+            }}
+            error={emailError}
+            labelClassName={labelCls}
+            placeholder="Para enviarle la cita"
+          />
 
           {/* Referido por + Edad aproximada */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

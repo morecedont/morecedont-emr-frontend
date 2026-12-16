@@ -69,6 +69,7 @@ export default function Step2EmergencyContact({
           occupation: personalData.occupation,
           phone: personalData.phone,
           email: personalData.email,
+          noEmail: personalData.noEmail,
           address: personalData.address,
         },
         {
