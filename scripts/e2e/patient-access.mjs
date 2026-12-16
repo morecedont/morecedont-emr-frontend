@@ -106,7 +106,7 @@ r = await run(b, PAGES.historia, "createAttachmentUpload", [{ medicalHistoryId: 
 check("editar: el B pasa el permiso para subir archivos", r.error !== "No autorizado", r.error)
 
 // Lo que nunca hace quien tiene acceso compartido.
-const patientData = { fullName: `${NAME} (B)`, idNumber: "", dateOfBirth: "", gender: "", bloodType: "", occupation: "Cambiado por B", phone: "", email: "", address: "" }
+const patientData = { fullName: `${NAME} (B)`, idNumber: "", dateOfBirth: "", gender: "", bloodType: "", occupation: "Cambiado por B", phone: "", email: "", noEmail: true, address: "" }
 r = await run(b, PAGES.editar, "updatePatient", [P, patientData])
 check("editar: el B no edita la ficha", r.blocked && (await one(`select occupation from patients where id=$1`, [P])).occupation === "Docente", r.error)
 r = await run(b, "/patients", "transferPatient", [P, B, "me lo paso"])
