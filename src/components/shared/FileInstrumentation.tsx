@@ -1,6 +1,8 @@
 "use client"
 
+import { useId } from "react"
 import { FILE_SIZES, FILE_SIZE_OPTIONS } from "@/lib/constants/endodontics"
+import Select from "@/components/shared/Select"
 
 interface FileInstrumentationProps {
   instrumentationTypes: string[]
@@ -47,6 +49,7 @@ export default function FileInstrumentation({
   onFileNotesChange,
   readOnly = false,
 }: FileInstrumentationProps) {
+  const uid = useId()
   const initialIdx = getInitialIdx(fileInitial)
   const finalIdx = fileFinal ? FILE_SIZES.indexOf(fileFinal) : -1
   const hasWarning = initialIdx >= 0 && finalIdx >= 0 && finalIdx < initialIdx
@@ -134,33 +137,27 @@ export default function FileInstrumentation({
       {/* Lima inicial / Lima final */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <p className={labelCls}>Lima inicial</p>
-          <select
+          <label htmlFor={`${uid}-initial`} className={labelCls}>Lima inicial</label>
+          <Select
+            id={`${uid}-initial`}
             value={fileInitial ?? ""}
-            onChange={(e) => onFileInitialChange(e.target.value)}
+            onChange={onFileInitialChange}
             className={selectCls}
-          >
-            <option value="">Seleccionar</option>
-            {FILE_SIZE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
+            options={[{ value: "", label: "Seleccionar" }, ...FILE_SIZE_OPTIONS]}
+          />
         </div>
         <div>
-          <p className={labelCls}>Lima final</p>
-          <select
+          <label htmlFor={`${uid}-final`} className={labelCls}>Lima final</label>
+          <Select
+            id={`${uid}-final`}
             value={fileFinal ?? ""}
-            onChange={(e) => onFileFinalChange(e.target.value)}
+            onChange={onFileFinalChange}
             className={selectCls}
-          >
-            <option value="">Seleccionar</option>
-            {FILE_SIZE_OPTIONS
-              .filter((o) => initialIdx < 0 || FILE_SIZES.indexOf(o.value) >= initialIdx)
-              .map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))
-            }
-          </select>
+            options={[
+              { value: "", label: "Seleccionar" },
+              ...FILE_SIZE_OPTIONS.filter((o) => initialIdx < 0 || FILE_SIZES.indexOf(o.value) >= initialIdx),
+            ]}
+          />
           {hasWarning && (
             <p className="text-red-500 text-xs mt-1">La lima final debe ser mayor o igual a la inicial</p>
           )}

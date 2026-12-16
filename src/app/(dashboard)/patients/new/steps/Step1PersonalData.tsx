@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react"
 import { checkDuplicatePatient } from "@/lib/actions/patients"
 import { GENDER_OPTIONS } from "@/lib/constants/patient"
+import Select from "@/components/shared/Select"
+import { BLOOD_TYPES } from "@/lib/constants/patient"
 
 const inputCls =
   "w-full text-base bg-white border border-outline-variant/40 rounded-lg px-4 py-3 focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all placeholder:text-outline/50"
@@ -126,37 +128,32 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
 
             {/* Gender */}
             <div className="md:col-span-4">
-              <label className={labelCls}>Identidad de género</label>
-              <select
+              <label htmlFor="new-gender" className={labelCls}>Identidad de género</label>
+              <Select
+                id="new-gender"
                 value={data.gender}
-                onChange={(e) => set("gender", e.target.value)}
+                onChange={(v) => set("gender", v)}
                 className={selectCls}
-              >
-                <option value="">Seleccionar</option>
-                {GENDER_OPTIONS.map((g) => (
-                  <option key={g} value={g}>{g}</option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "Seleccionar" },
+                  ...GENDER_OPTIONS.map((g) => ({ value: g, label: g })),
+                ]}
+              />
             </div>
 
             {/* Blood type */}
             <div className="md:col-span-4">
-              <label className={labelCls}>Tipo de sangre</label>
-              <select
+              <label htmlFor="new-blood-type" className={labelCls}>Tipo de sangre</label>
+              <Select
+                id="new-blood-type"
                 value={data.bloodType}
-                onChange={(e) => set("bloodType", e.target.value)}
+                onChange={(v) => set("bloodType", v)}
                 className={selectCls}
-              >
-                <option value="">Desconocido</option>
-                <option>A+</option>
-                <option>A-</option>
-                <option>B+</option>
-                <option>B-</option>
-                <option>AB+</option>
-                <option>AB-</option>
-                <option>O+</option>
-                <option>O-</option>
-              </select>
+                options={[
+                  { value: "", label: "Desconocido" },
+                  ...BLOOD_TYPES.map((t) => ({ value: t, label: t })),
+                ]}
+              />
             </div>
 
             {/* Occupation */}

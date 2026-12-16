@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { saveEndodontics, type EndodonticData, type EndoSession } from "@/lib/actions/patients"
 import CanalRow from "@/components/shared/CanalRow"
 import FileInstrumentation from "@/components/shared/FileInstrumentation"
+import Select from "@/components/shared/Select"
 import { type CanalEntry, IRRIGATION_PROTOCOLS, SEALER_CEMENT_GROUPS, SEALER_CEMENT_OPTIONS } from "@/lib/constants/endodontics"
 
 const inputCls =
@@ -441,30 +442,48 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
           <div className={sectionCard}>
             <h3 className="font-bold text-on-surface">Examen radiográfico</h3>
             <div>
-              <label className={labelCls}>Cámara pulpar</label>
-              <select value={pulpChamber} onChange={(e) => setPulpChamber(e.target.value)} className={selectCls}>
-                <option value="">Seleccionar</option>
-                <option value="normal">Normal</option>
-                <option value="calcified">Calcificada</option>
-                <option value="open">Abierta</option>
-              </select>
+              <label htmlFor="endo-pulp-chamber" className={labelCls}>Cámara pulpar</label>
+              <Select
+                id="endo-pulp-chamber"
+                value={pulpChamber}
+                onChange={setPulpChamber}
+                className={selectCls}
+                options={[
+                  { value: "", label: "Seleccionar" },
+                  { value: "normal", label: "Normal" },
+                  { value: "calcified", label: "Calcificada" },
+                  { value: "open", label: "Abierta" },
+                ]}
+              />
             </div>
             <div>
-              <label className={labelCls}>Conductos</label>
-              <select value={canals} onChange={(e) => setCanals(e.target.value)} className={selectCls}>
-                <option value="">Seleccionar</option>
-                <option value="visible">Visibles</option>
-                <option value="atretic">Atrésicos</option>
-                <option value="curvature">Curvatura</option>
-              </select>
+              <label htmlFor="endo-canals" className={labelCls}>Conductos</label>
+              <Select
+                id="endo-canals"
+                value={canals}
+                onChange={setCanals}
+                className={selectCls}
+                options={[
+                  { value: "", label: "Seleccionar" },
+                  { value: "visible", label: "Visibles" },
+                  { value: "atretic", label: "Atrésicos" },
+                  { value: "curvature", label: "Curvatura" },
+                ]}
+              />
             </div>
             <div>
-              <label className={labelCls}>Zona periapical</label>
-              <select value={periapical} onChange={(e) => setPeriapical(e.target.value)} className={selectCls}>
-                <option value="">Seleccionar</option>
-                <option value="radiolucency">Radiolucidez</option>
-                <option value="thickened_lp">L.P. Engrosado</option>
-              </select>
+              <label htmlFor="endo-periapical" className={labelCls}>Zona periapical</label>
+              <Select
+                id="endo-periapical"
+                value={periapical}
+                onChange={setPeriapical}
+                className={selectCls}
+                options={[
+                  { value: "", label: "Seleccionar" },
+                  { value: "radiolucency", label: "Radiolucidez" },
+                  { value: "thickened_lp", label: "L.P. Engrosado" },
+                ]}
+              />
             </div>
           </div>
 
@@ -600,12 +619,18 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
               ))}
             </div>
             <div>
-              <label className={labelCls}>Obturación</label>
-              <select value={obturation} onChange={(e) => setObturation(e.target.value)} className={selectCls}>
-                <option value="">Seleccionar</option>
-                <option value="lateral_condensation">Condensación Lateral</option>
-                <option value="thermoplastic">Termoplástica</option>
-              </select>
+              <label htmlFor="endo-obturation" className={labelCls}>Obturación</label>
+              <Select
+                id="endo-obturation"
+                value={obturation}
+                onChange={setObturation}
+                className={selectCls}
+                options={[
+                  { value: "", label: "Seleccionar" },
+                  { value: "lateral_condensation", label: "Condensación Lateral" },
+                  { value: "thermoplastic", label: "Termoplástica" },
+                ]}
+              />
             </div>
 
             {/* Cemento sellador (material) — distinto de la técnica de obturación */}
