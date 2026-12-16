@@ -4,6 +4,8 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { updatePatient, type PatientUpdateData } from "@/lib/actions/patients"
 import { GENDER_OPTIONS } from "@/lib/constants/patient"
+import PatientEmailField from "@/components/shared/PatientEmailField"
+import { resolvePatientEmail } from "@/lib/patient-email"
 
 const inputCls =
   "w-full text-base bg-white border border-outline-variant/40 rounded-lg px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-outline/50"
@@ -20,9 +22,10 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
   const router = useRouter()
   const [form, setForm] = useState<PatientUpdateData>(initialData)
   const [serverError, setServerError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState<string | null>(null)
   const [isSaving, startSaving] = useTransition()
 
-  function handleChange(field: keyof PatientUpdateData, value: string) {
+  function handleChange(field: Exclude<keyof PatientUpdateData, "noEmail">, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }))
   }
 
@@ -31,6 +34,12 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
       setServerError("El nombre completo es obligatorio.")
       return
     }
+    const mail = resolvePatientEmail(form.email, form.noEmail)
+    if ("error" in mail) {
+      setEmailError(mail.error)
+      return
+    }
+    setEmailError(null)
     setServerError(null)
     startSaving(async () => {
       const result = await updatePatient(patientId, form)
@@ -134,16 +143,22 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
             />
           </div>
 
-          <div>
-            <label className={labelCls}>Correo electrónico</label>
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => handleChange("email", e.target.value)}
-              placeholder="correo@ejemplo.com"
-              className={inputCls}
-            />
-          </div>
+          <PatientEmailField
+            id="patient-email"
+            email={form.email}
+            noEmail={form.noEmail}
+            onEmailChange={(v) => {
+              handleChange("email", v)
+              setEmailError(null)
+            }}
+            onNoEmailChange={(v) => {
+              setForm((prev) => ({ ...prev, noEmail: v }))
+              setEmailError(null)
+            }}
+            error={emailError}
+            labelClassName={labelCls}
+            size="lg"
+          />
 
           <div className="md:col-span-2">
             <label className={labelCls}>Dirección</label>

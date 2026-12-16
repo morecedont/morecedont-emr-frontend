@@ -16,6 +16,7 @@ import {
   isGoogleConnected,
   type CalendarEventInput,
 } from "@/lib/google/calendar"
+import { resolvePatientEmail } from "@/lib/patient-email"
 
 // ─── Sync best-effort a Google Calendar ───────────────────────────────────────
 // Nada de lo de acá lanza: la mutación de la cita nunca depende del sync.
@@ -280,6 +281,7 @@ export async function scheduleNewPatient(
     fullName,
     phone,
     email,
+    noEmail,
     referredBy,
     approximateAge,
     clinicId,
@@ -292,6 +294,8 @@ export async function scheduleNewPatient(
   // Datos administrativos mínimos.
   if (!fullName?.trim()) return { error: "El nombre es requerido" }
   if (!phone?.trim()) return { error: "El teléfono es requerido" }
+  const mail = resolvePatientEmail(email, noEmail)
+  if ("error" in mail) return { error: mail.error }
   if (!clinicId) return { error: "La clínica es requerida" }
   if (!scheduledAt) return { error: "La fecha y hora son requeridas" }
 
@@ -312,7 +316,7 @@ export async function scheduleNewPatient(
         data: {
           full_name: fullName.trim(),
           phone: phone.trim(),
-          email: email?.trim() || null,
+          email: mail.email,
           referred_by: referredBy?.trim() || null,
           approximate_age: approximateAge ?? null,
           status: "pending_first_visit",

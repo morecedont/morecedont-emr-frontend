@@ -12,6 +12,9 @@ import {
   cancelAppointment,
   deleteAppointment,
 } from "@/lib/actions/appointments"
+import { setPatientEmail } from "@/lib/actions/patients"
+import PatientEmailField from "@/components/shared/PatientEmailField"
+import { resolvePatientEmail } from "@/lib/patient-email"
 import type { Appointment } from "@/types/appointments"
 
 const DURATIONS = [30, 45, 60, 90]
@@ -87,6 +90,11 @@ export default function NewAppointmentSlideOver({
   const [notes, setNotes] = useState(appointment?.notes ?? "")
   const [gcalSync, setGcalSync] = useState(appointment?.gcal_sync_enabled ?? true)
 
+  // Paciente sin correo: se agrega acá mismo (queda en la ficha) o se marca que no tiene.
+  const [patientEmail, setPatientEmailInput] = useState("")
+  const [patientNoEmail, setPatientNoEmail] = useState(false)
+  const [patientEmailError, setPatientEmailError] = useState<string | null>(null)
+
   const [error, setError] = useState<string | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [isSearching, startSearch] = useTransition()
@@ -122,6 +130,12 @@ export default function NewAppointmentSlideOver({
   function handleSave() {
     setError(null)
     if (!selectedPatient) return setError("Selecciona un paciente")
+    const needsEmail = !selectedPatient.email
+    const mail = needsEmail ? resolvePatientEmail(patientEmail, patientNoEmail) : null
+    if (mail && "error" in mail) {
+      setPatientEmailError(mail.error)
+      return setError(mail.error)
+    }
     if (!clinic) return setError("Selecciona una clínica")
     if (!dateStr) return setError("La fecha es requerida")
     if (!timeStr) return setError("La hora es requerida")
@@ -130,6 +144,14 @@ export default function NewAppointmentSlideOver({
     if (isNaN(scheduledAt.getTime())) return setError("Fecha u hora inválida")
 
     startSave(async () => {
+      if (mail && "email" in mail && mail.email) {
+        const saved = await setPatientEmail(selectedPatient.id, mail.email)
+        if (saved.error) {
+          setError(saved.error)
+          return
+        }
+        setSelectedPatient({ ...selectedPatient, email: saved.email ?? mail.email })
+      }
       const payload = {
         patientId: selectedPatient.id,
         clinicId: clinic.id,
@@ -236,6 +258,9 @@ export default function NewAppointmentSlideOver({
                   onClick={() => {
                     setSelectedPatient(null)
                     setPatientQuery("")
+                    setPatientEmailInput("")
+                    setPatientNoEmail(false)
+                    setPatientEmailError(null)
                   }}
                   className="shrink-0 text-secondary hover:text-error transition-colors"
                   aria-label="Quitar paciente"
@@ -293,6 +318,32 @@ export default function NewAppointmentSlideOver({
                       )}
                     </div>
                   )}
+              </div>
+            )}
+            {selectedPatient && !selectedPatient.email && (
+              <div className="space-y-2 rounded-lg bg-warning-surface p-3">
+                <p className="flex items-start gap-2 text-sm text-warning">
+                  <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
+                    warning
+                  </span>
+                  Este paciente no tiene correo. Agrégalo para enviarle la cita.
+                </p>
+                <PatientEmailField
+                  id="appointment-patient-email"
+                  label="Correo del paciente"
+                  email={patientEmail}
+                  noEmail={patientNoEmail}
+                  onEmailChange={(v) => {
+                    setPatientEmailInput(v)
+                    setPatientEmailError(null)
+                  }}
+                  onNoEmailChange={(v) => {
+                    setPatientNoEmail(v)
+                    setPatientEmailError(null)
+                  }}
+                  error={patientEmailError}
+                  labelClassName="text-xs font-bold text-secondary"
+                />
               </div>
             )}
           </div>
