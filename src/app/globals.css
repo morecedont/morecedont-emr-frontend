@@ -187,7 +187,7 @@ textarea:disabled {
    negra con borde blanco, visible sobre cualquier fondo. */
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="range"]):not([type="color"]):not(:disabled),
 textarea:not(:disabled) {
-  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2716%27%20height%3D%2724%27%20viewBox%3D%270%200%2016%2024%27%3E%3Cg%20fill%3D%27none%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4.5%202.5h2.5l1%201%201-1h2.5M8%203.5v17M4.5%2021.5h2.5l1-1%201%201h2.5%27%20stroke%3D%27white%27%20stroke-width%3D%273.2%27%2F%3E%3Cpath%20d%3D%27M4.5%202.5h2.5l1%201%201-1h2.5M8%203.5v17M4.5%2021.5h2.5l1-1%201%201h2.5%27%20stroke%3D%27black%27%20stroke-width%3D%271.4%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 8 12, text;
+  cursor: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%2710%27%20height%3D%2718%27%20viewBox%3D%270%200%2010%2018%27%3E%3Cg%20fill%3D%27none%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M2%201.5c1.6%200%202.6.4%203%201.4.4-1%201.4-1.4%203-1.4M5%203v12M2%2016.5c1.6%200%202.6-.4%203-1.4.4%201%201.4%201.4%203%201.4%27%20stroke%3D%27white%27%20stroke-opacity%3D%27.9%27%20stroke-width%3D%272.4%27%2F%3E%3Cpath%20d%3D%27M2%201.5c1.6%200%202.6.4%203%201.4.4-1%201.4-1.4%203-1.4M5%203v12M2%2016.5c1.6%200%202.6-.4%203-1.4.4%201%201.4%201.4%203%201.4%27%20stroke%3D%27%23171C23%27%20stroke-width%3D%271.1%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 5 9, text;
   caret-color: var(--color-on-surface);
 }
 
