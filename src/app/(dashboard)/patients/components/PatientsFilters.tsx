@@ -16,7 +16,7 @@ interface PatientsFiltersProps {
 const STATUS_OPTIONS = [
   { value: "", label: "Todos" },
   { value: "active", label: "Activo" },
-  { value: "pending", label: "Pendiente" },
+  { value: "first_visit", label: "Primera consulta" },
   { value: "inactive", label: "Inactivo" },
 ]
 

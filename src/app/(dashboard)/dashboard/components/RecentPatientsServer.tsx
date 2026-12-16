@@ -1,20 +1,18 @@
 import { prisma } from "@/lib/prisma"
+import { patientStatus } from "@/lib/patient-rules"
+import { APP_TIME_ZONE } from "@/lib/time-zone"
 import RecentPatientsTable, { type RecentPatient } from "./RecentPatientsTable"
 
-function formatDate(date: Date | null | undefined): string {
-  if (!date) return "—"
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "2-digit",
-    year: "numeric",
-  }).format(date)
-}
+// "14 dic 2026", con el día de Venezuela (el servidor corre en UTC).
+const DATE_FORMAT = new Intl.DateTimeFormat("es", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: APP_TIME_ZONE,
+})
 
-function isActivePatient(lastVisitDate: Date | null | undefined): boolean {
-  if (!lastVisitDate) return false
-  const sixMonthsAgo = new Date()
-  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6)
-  return lastVisitDate >= sixMonthsAgo
+function formatDate(date: Date | null | undefined): string {
+  return date ? DATE_FORMAT.format(date) : "Sin visitas"
 }
 
 export default async function RecentPatientsServer({ doctorId }: { doctorId: string }) {
@@ -46,7 +44,7 @@ export default async function RecentPatientsServer({ doctorId }: { doctorId: str
       idNumber: p.id_number ?? null,
       lastVisit: formatDate(lastVisitDate),
       procedure: lastHistory?.treatment_items[0]?.description ?? null,
-      isActive: isActivePatient(lastVisitDate),
+      status: patientStatus(p.status, lastVisitDate),
     }
   })
 

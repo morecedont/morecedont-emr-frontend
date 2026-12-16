@@ -1,17 +1,16 @@
 import { prisma } from "@/lib/prisma"
+import { dayRangeInZone } from "@/lib/time-zone"
 import ClinicalTimeline from "./ClinicalTimeline"
 import type { Appointment } from "@/types/appointments"
 
 export default async function TodayAgendaServer({ doctorId }: { doctorId: string }) {
-  const todayStart = new Date()
-  todayStart.setHours(0, 0, 0, 0)
-  const todayEnd = new Date()
-  todayEnd.setHours(23, 59, 59, 999)
+  // "Hoy" en la hora de Venezuela: el servidor (Vercel) corre en UTC.
+  const today = dayRangeInZone()
 
   const raw = await prisma.appointments.findMany({
     where: {
       doctor_id: doctorId,
-      scheduled_at: { gte: todayStart, lte: todayEnd },
+      scheduled_at: { gte: today.start, lt: today.end },
     },
     include: {
       patient: { select: { full_name: true, email: true } },

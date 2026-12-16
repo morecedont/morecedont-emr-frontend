@@ -4,20 +4,13 @@ import { Prisma } from "@prisma/client"
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import { getDoctorClinics } from "@/lib/data/clinics"
+import { patientIdsInClinic } from "@/lib/data/patient-clinic"
+import { parseStatusFilter, patientStatus, patientStatusWhere } from "@/lib/patient-rules"
 import PatientsTable, { type PatientRow } from "./components/PatientsTable"
 import PatientsFilters from "./components/PatientsFilters"
 import BottomStatsCards from "./components/BottomStatsCards"
 
 const PAGE_SIZE = 10
-
-function deriveStatus(
-  lastVisitDate: Date | null | undefined
-): PatientRow["status"] {
-  if (!lastVisitDate) return "pending"
-  const sixMonthsAgo = new Date()
-  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6)
-  return lastVisitDate >= sixMonthsAgo ? "active" : "inactive"
-}
 
 interface PatientsPageProps {
   searchParams: Promise<{
@@ -39,7 +32,7 @@ export default async function PatientsPage({
   const currentPage = Math.max(1, parseInt(params.page ?? "1", 10))
   const clinicFilter = params.clinic ?? ""
   const searchQuery = params.search ?? ""
-  const statusFilter = params.status ?? ""
+  const statusFilter = parseStatusFilter(params.status)
   // "shared": pacientes de otros doctores que me dieron acceso (patient_access).
   const sharedView = params.view === "shared"
 
@@ -61,7 +54,18 @@ export default async function PatientsPage({
       }
     : {}
 
-  const where: Prisma.patientsWhereInput = { ...baseWhere, ...searchWhere }
+  // Estado y clínica se filtran en la consulta, antes de paginar, para que el
+  // filtro busque en todos los pacientes y el total cuente solo los que pasan.
+  // Las reglas están en src/lib/patient-rules.ts y src/lib/data/patient-clinic.ts.
+  const now = new Date()
+  const filters: Prisma.patientsWhereInput[] = []
+  if (statusFilter) filters.push(patientStatusWhere(statusFilter, now))
+  if (clinicFilter) {
+    const ids = await patientIdsInClinic(profile.id, clinicFilter, sharedView)
+    filters.push({ id: { in: ids } })
+  }
+
+  const where: Prisma.patientsWhereInput = { AND: [baseWhere, searchWhere, ...filters] }
 
   const [patientsRaw, totalCount, doctorClinics, sharedCount] = await Promise.all([
     prisma.patients.findMany({
@@ -80,6 +84,13 @@ export default async function PatientsPage({
             },
           },
         },
+        // Para la clínica de quien todavía no tiene historias: la de su próxima cita.
+        appointments: {
+          where: { status: { not: "cancelled" }, scheduled_at: { gte: now } },
+          orderBy: { scheduled_at: "asc" },
+          take: 1,
+          select: { clinic: { select: { name: true } } },
+        },
       },
       orderBy: { created_at: "desc" },
       skip: (currentPage - 1) * PAGE_SIZE,
@@ -91,10 +102,12 @@ export default async function PatientsPage({
   ])
 
   // Map to plain serializable objects
-  let patients: PatientRow[] = patientsRaw.map((p) => {
+  const patients: PatientRow[] = patientsRaw.map((p) => {
     const lastHistory = p.medical_histories[0] ?? null
     const lastVisitDate = lastHistory?.created_at ?? null
-    const clinicName = lastHistory?.clinics?.name ?? null
+    const clinicName = lastHistory
+      ? lastHistory.clinics?.name ?? null
+      : p.appointments[0]?.clinic.name ?? null
 
     return {
       id: p.id,
@@ -104,12 +117,7 @@ export default async function PatientsPage({
       idNumber: p.id_number ?? null,
       lastVisitDate: lastVisitDate ? lastVisitDate.toISOString() : null,
       clinicName,
-      // El estado "primera consulta pendiente" (columna DB) tiene prioridad
-      // sobre el estado derivado por inactividad de visitas.
-      status:
-        p.status === "pending_first_visit"
-          ? "first_visit_pending"
-          : deriveStatus(lastVisitDate),
+      status: patientStatus(p.status, lastVisitDate, now),
       sharedLevel: sharedView
         ? p.patient_access[0]?.level === "edit"
           ? "edit"
@@ -117,19 +125,6 @@ export default async function PatientsPage({
         : null,
     }
   })
-
-  // Apply clinic filter (post-fetch since clinic is on medical_history)
-  if (clinicFilter) {
-    const clinicData = doctorClinics.find((dc) => dc.id === clinicFilter)
-    if (clinicData) {
-      patients = patients.filter((p) => p.clinicName === clinicData.name)
-    }
-  }
-
-  // Apply status filter (post-fetch)
-  if (statusFilter === "active" || statusFilter === "pending" || statusFilter === "inactive") {
-    patients = patients.filter((p) => p.status === statusFilter)
-  }
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 

@@ -12,6 +12,7 @@ import EmergencyContactCard, { type EmergencyInfo } from "./components/Emergency
 import ClinicalInfoCard, { type ClinicalInfo } from "./components/ClinicalInfoCard"
 import SharedAccessCard from "./components/SharedAccessCard"
 import { canReadPatient, isOwner, readablePatientsWhere, resolvePatientRole } from "@/lib/patient-access"
+import { patientStatus } from "@/lib/patient-rules"
 
 const HISTORY_PAGE_SIZE = 5
 
@@ -25,10 +26,6 @@ function calcAge(dob: Date | null | undefined): number | null {
 }
 
 // Paciente activo si su última historia es de los últimos ~6 meses (180 días)
-function isRecentHistory(createdAt: Date): boolean {
-  return createdAt >= new Date(Date.now() - 6 * 30 * 24 * 60 * 60 * 1000)
-}
-
 function deriveStatus(createdAt: Date, dbStatus: string): "active" | "completed" | "paused" | "draft" {
   if (dbStatus === "draft") return "draft"
   const sixMonthsAgo = new Date()
@@ -73,7 +70,7 @@ export default async function PatientPage({
 
   await cleanupOrphanedDrafts(id)
 
-  const [patient, totalActiveCount, draftHistories, attachmentsRaw, sharedAccess] = await Promise.all([
+  const [patient, totalActiveCount, draftHistories, attachmentsRaw, sharedAccess, lastVisit] = await Promise.all([
     prisma.patients.findUnique({
       relationLoadStrategy: "join",
       where: { id },
@@ -126,12 +123,19 @@ export default async function PatientPage({
           orderBy: { created_at: "asc" },
         })
       : Promise.resolve([]),
+    // Última visita (borradores incluidos) para el estado: la lista de arriba
+    // está paginada y sin borradores, así que su primera fila no sirve.
+    prisma.medical_histories.findFirst({
+      where: { patient_id: id, ...ownHistoriesOnly },
+      orderBy: { created_at: "desc" },
+      select: { created_at: true },
+    }),
   ])
   if (!patient) notFound()
 
   // Derive header data
   const latestHistory = patient.medical_histories[0] ?? null
-  const isActive = latestHistory ? isRecentHistory(latestHistory.created_at) : false
+  const isActive = patientStatus(patient.status, lastVisit?.created_at) === "active"
 
   const headerData: PatientHeaderData = {
     id: patient.id,
