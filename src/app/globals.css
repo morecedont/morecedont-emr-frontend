@@ -133,6 +133,27 @@
   --color-cat-cyan-surface:     #ecfeff;
 }
 
+/* ── Scroll ──────────────────────────────────────────────────
+   Todas las barras de scroll (página, tablas, listas, modales y la
+   lista de Select) en el azul de la marca (primary, el de los botones
+   principales) sobre fondo transparente. Se hereda
+   desde html: no repetirlo en cada componente. Safari no entiende
+   scrollbar-color y usa el bloque de -webkit-. */
+html {
+  scrollbar-color: var(--color-primary) transparent;
+}
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-primary);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--color-primary-container); }
+}
+
 /* ── Decorative background ───────────────────────────────── */
 .bg-geometric {
   background-color: #f9fafc;

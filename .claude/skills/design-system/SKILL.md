@@ -216,6 +216,9 @@ Cómo se ve la lista (no cambiar sin actualizar esta sección):
 
 Se abre hacia arriba si abajo no entra. Los `<select>` nativos que ya existen (pacientes, agenda, endodoncia) se pasan a `Select` cuando se toque cada pantalla.
 
+**Scroll: siempre el azul de la marca.**
+Todas las barras de scroll (la página, tablas con `overflow-x-auto`, listas, modales y la lista de `Select`) usan el pulgar `primary` (#224bdd, el mismo azul de los botones principales como "Nuevo paciente") sobre fondo transparente y bordes redondeados. Lo pone `globals.css` una sola vez en `html` (`scrollbar-color`, con un bloque `::-webkit-scrollbar` para Safari) y se hereda: no agregar estilos de scroll en un componente ni dejar la barra gris del sistema. Si un contenedor necesita un scroll más fino, `[scrollbar-width:thin]`, sin cambiar el color.
+
 **Textarea:**
 ```tsx
 className="w-full text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
@@ -420,6 +423,7 @@ Si el diff toca UI, revisalo contra esta lista. Si algo falla, no hay commit has
 - [ ] Sin `style={{}}` y sin `w-[Npx]`.
 - [ ] Botones con las variantes de la sección 3 y `h-11` como mínimo. Inputs con las clases de la sección 5, incluido `text-base`.
 - [ ] Listas desplegables nuevas con `Select` (sección 5), no con `<select>` nativo.
+- [ ] Ningún estilo de scroll propio en componentes: el azul de la marca viene de `globals.css` (sección 5).
 - [ ] Sin divisores de 1px para separar secciones ("No-Line" en `DESIGN.md`): se separa con fondo o espacio. Excepción: las filas de tabla de la sección 7.
 - [ ] Tipografía: `font-headline` en títulos y escala de la sección 2. Texto principal `text-on-surface`, nunca negro puro.
 - [ ] Mobile-first según `responsive-mobile-first` y sus `patrones.md`. Las tablas tienen versión en tarjetas para mobile.
