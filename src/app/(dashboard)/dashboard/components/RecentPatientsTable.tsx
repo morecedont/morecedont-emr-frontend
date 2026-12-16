@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import type { PatientStatus } from "@/lib/patient-rules"
 
 export type RecentPatient = {
   id: string
@@ -8,7 +9,7 @@ export type RecentPatient = {
   idNumber: string | null
   lastVisit: string
   procedure: string | null
-  isActive: boolean
+  status: PatientStatus
 }
 
 const AVATAR_CLASSES = [
@@ -35,6 +36,21 @@ function getInitials(name: string): string {
     .slice(0, 2)
     .join("")
     .toUpperCase()
+}
+
+const STATUS_BADGE: Record<PatientStatus, { label: string; className: string }> = {
+  active: { label: "activo", className: "bg-success-container text-success" },
+  inactive: { label: "inactivo", className: "bg-surface-container-highest text-secondary" },
+  first_visit_pending: { label: "primera consulta", className: "bg-warning-container text-warning" },
+}
+
+function StatusBadge({ status, className = "" }: { status: PatientStatus; className?: string }) {
+  const badge = STATUS_BADGE[status]
+  return (
+    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider whitespace-nowrap ${badge.className} ${className}`}>
+      {badge.label}
+    </span>
+  )
 }
 
 interface RecentPatientsTableProps {
@@ -120,15 +136,7 @@ export default function RecentPatientsTable({
                   {patient.procedure ?? "—"}
                 </td>
                 <td className="px-4 lg:px-6 py-4 text-right">
-                  {patient.isActive ? (
-                    <span className="inline-flex items-center rounded-full bg-success-container px-2.5 py-0.5 text-xs font-bold text-success">
-                      activo
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center rounded-full bg-surface-container-highest px-2.5 py-0.5 text-xs font-bold text-secondary">
-                      inactivo
-                    </span>
-                  )}
+                  <StatusBadge status={patient.status} />
                 </td>
               </tr>
             ))}
@@ -153,15 +161,7 @@ export default function RecentPatientsTable({
                 <p className="text-xs text-outline truncate">{patient.procedure}</p>
               )}
             </div>
-            {patient.isActive ? (
-              <span className="inline-flex items-center rounded-full bg-success-container px-2.5 py-1 text-xs font-bold text-success shrink-0">
-                activo
-              </span>
-            ) : (
-              <span className="inline-flex items-center rounded-full bg-surface-container-highest px-2.5 py-1 text-xs font-bold text-secondary shrink-0">
-                inactivo
-              </span>
-            )}
+            <StatusBadge status={patient.status} className="shrink-0" />
           </div>
         ))}
       </div>
