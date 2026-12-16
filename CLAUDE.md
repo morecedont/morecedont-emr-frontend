@@ -510,6 +510,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 - Probar la subida y descarga de archivos contra un proyecto de Supabase real (en local no hay Storage).
 - CI en GitHub Actions (`.github/workflows/ci.yml`) en cada PR y en cada push a `develop` y `main`: lint, tipos, `test:unit`, build, `test:migrate-accounts` y `test:e2e`, contra la base local del runner, sin secretos del repo. Hay pruebas de auth, de la migración de cuentas y de la IP; las pantallas clínicas (pacientes, historias, agenda) todavía no tienen pruebas.
 - Aplicar `scripts/sql/2026-12-pain-relief-array.sql` en staging y producción antes de deployar el alivio del dolor con varias opciones (ver §4).
+- Aplicar `scripts/sql/2026-12-primera-consulta-activo.sql` en staging y producción después de deployar el paso a activo al confirmar la primera historia: pasa a activo a los pacientes que quedaron en "Primera consulta" con una historia ya confirmada.
 
 See DESIGN.md for the full visual design system and component rules.
 
