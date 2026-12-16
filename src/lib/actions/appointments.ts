@@ -16,6 +16,51 @@ import {
   isGoogleConnected,
   type CalendarEventInput,
 } from "@/lib/google/calendar"
+import {
+  findOverlaps,
+  overlapWarning,
+  validateAppointmentTime,
+} from "@/lib/appointment-rules"
+
+// ─── Reglas compartidas por crear, agendar paciente nuevo y editar ────────────
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** La clínica tiene que ser una de las del doctor (doctor_clinics). */
+async function isDoctorClinic(doctorId: string, clinicId: string): Promise<boolean> {
+  if (!UUID_RE.test(clinicId)) return false
+  const link = await prisma.doctor_clinics.findUnique({
+    where: { doctor_id_clinic_id: { doctor_id: doctorId, clinic_id: clinicId } },
+    select: { clinic_id: true },
+  })
+  return link !== null
+}
+
+/** Aviso (no bloquea) si la cita se cruza con otra activa del mismo doctor. */
+async function overlapWarningFor(
+  doctorId: string,
+  when: Date,
+  durationMinutes: number,
+  ignoreId?: string
+): Promise<string | undefined> {
+  try {
+    // Ninguna cita dura más de 4 h: alcanza con mirar 4 h antes.
+    const from = new Date(when.getTime() - 4 * 60 * 60_000)
+    const to = new Date(when.getTime() + durationMinutes * 60_000)
+    const nearby = await prisma.appointments.findMany({
+      where: {
+        doctor_id: doctorId,
+        status: { in: ["scheduled", "confirmed"] },
+        scheduled_at: { gte: from, lt: to },
+      },
+      select: { id: true, scheduled_at: true, duration_minutes: true },
+    })
+    return overlapWarning(findOverlaps(when, durationMinutes, nearby, ignoreId).length)
+  } catch (err) {
+    console.error("overlapWarningFor:", err)
+    return undefined
+  }
+}
 
 // ─── Sync best-effort a Google Calendar ───────────────────────────────────────
 // Nada de lo de acá lanza: la mutación de la cita nunca depende del sync.
@@ -196,7 +241,7 @@ export async function searchPatientsForAppointment(query: string) {
 
 export async function createAppointment(
   input: NewAppointmentInput
-): Promise<{ error?: string; appointmentId?: string }> {
+): Promise<{ error?: string; appointmentId?: string; warning?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
@@ -223,8 +268,12 @@ export async function createAppointment(
     return { error: "No tienes acceso a este paciente" }
   }
 
-  const when = new Date(scheduledAt)
-  if (isNaN(when.getTime())) return { error: "Fecha u hora inválida" }
+  const time = validateAppointmentTime({ scheduledAt, durationMinutes })
+  if ("error" in time) return { error: time.error }
+  const { when } = time
+  if (!(await isDoctorClinic(profile.id, clinicId))) {
+    return { error: "Elige una de tus clínicas" }
+  }
 
   try {
     const appointment = await prisma.appointments.create({
@@ -233,10 +282,7 @@ export async function createAppointment(
         patient_id: patientId,
         clinic_id: clinicId,
         scheduled_at: when,
-        duration_minutes:
-          Number.isFinite(durationMinutes) && durationMinutes > 0
-            ? durationMinutes
-            : 30,
+        duration_minutes: time.durationMinutes,
         treatment_type: treatmentType?.trim() || null,
         notes: notes?.trim() || null,
         status: "scheduled",
@@ -257,8 +303,14 @@ export async function createAppointment(
       )
     }
 
+    const warning = await overlapWarningFor(
+      profile.id,
+      when,
+      time.durationMinutes,
+      appointment.id
+    )
     revalidatePath("/agenda")
-    return { appointmentId: appointment.id }
+    return { appointmentId: appointment.id, warning }
   } catch (err) {
     console.error("createAppointment:", err)
     return { error: "No se pudo crear la cita" }
@@ -272,7 +324,12 @@ export async function createAppointment(
 
 export async function scheduleNewPatient(
   input: NewPatientAppointmentInput
-): Promise<{ error?: string; patientId?: string; appointmentId?: string }> {
+): Promise<{
+  error?: string
+  patientId?: string
+  appointmentId?: string
+  warning?: string
+}> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
@@ -295,14 +352,19 @@ export async function scheduleNewPatient(
   if (!clinicId) return { error: "La clínica es requerida" }
   if (!scheduledAt) return { error: "La fecha y hora son requeridas" }
 
-  const when = new Date(scheduledAt)
-  if (isNaN(when.getTime())) return { error: "Fecha u hora inválida" }
+  const time = validateAppointmentTime({ scheduledAt, durationMinutes })
+  if ("error" in time) return { error: time.error }
+  const { when } = time
 
   if (
     approximateAge != null &&
     (!Number.isInteger(approximateAge) || approximateAge < 0 || approximateAge > 130)
   ) {
     return { error: "Edad aproximada inválida" }
+  }
+
+  if (!(await isDoctorClinic(profile.id, clinicId))) {
+    return { error: "Elige una de tus clínicas" }
   }
 
   try {
@@ -329,10 +391,7 @@ export async function scheduleNewPatient(
           patient_id: patient.id,
           clinic_id: clinicId,
           scheduled_at: when,
-          duration_minutes:
-            Number.isFinite(durationMinutes) && durationMinutes > 0
-              ? durationMinutes
-              : 30,
+          duration_minutes: time.durationMinutes,
           // "Motivo de consulta" es texto libre → treatment_type.
           treatment_type: reasonForVisit?.trim() || null,
           status: "scheduled",
@@ -354,7 +413,13 @@ export async function scheduleNewPatient(
     revalidatePath("/agenda")
     revalidatePath("/patients")
     revalidateTag(`dashboard-metrics-${profile.id}`, "max")
-    return { patientId, appointmentId: appointment.id }
+    const warning = await overlapWarningFor(
+      profile.id,
+      when,
+      time.durationMinutes,
+      appointment.id
+    )
+    return { patientId, appointmentId: appointment.id, warning }
   } catch (err) {
     console.error("scheduleNewPatient:", err)
     return { error: "No se pudo agendar el paciente" }
@@ -365,7 +430,7 @@ export async function scheduleNewPatient(
 
 export async function updateAppointment(
   input: UpdateAppointmentInput
-): Promise<{ error?: string; appointmentId?: string }> {
+): Promise<{ error?: string; appointmentId?: string; warning?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
@@ -387,7 +452,7 @@ export async function updateAppointment(
   // La cita debe ser del doctor.
   const existing = await prisma.appointments.findUnique({
     where: { id },
-    select: { id: true, doctor_id: true, gcal_event_id: true },
+    select: { id: true, doctor_id: true, gcal_event_id: true, scheduled_at: true },
   })
   if (!existing || existing.doctor_id !== profile.id) {
     return { error: "No tienes acceso a esta cita" }
@@ -402,8 +467,16 @@ export async function updateAppointment(
     return { error: "No tienes acceso a este paciente" }
   }
 
-  const when = new Date(scheduledAt)
-  if (isNaN(when.getTime())) return { error: "Fecha u hora inválida" }
+  const time = validateAppointmentTime(
+    { scheduledAt, durationMinutes },
+    new Date(),
+    existing.scheduled_at
+  )
+  if ("error" in time) return { error: time.error }
+  const { when } = time
+  if (!(await isDoctorClinic(profile.id, clinicId))) {
+    return { error: "Elige una de tus clínicas" }
+  }
 
   try {
     const appointment = await prisma.appointments.update({
@@ -412,10 +485,7 @@ export async function updateAppointment(
         patient_id: patientId,
         clinic_id: clinicId,
         scheduled_at: when,
-        duration_minutes:
-          Number.isFinite(durationMinutes) && durationMinutes > 0
-            ? durationMinutes
-            : 30,
+        duration_minutes: time.durationMinutes,
         treatment_type: treatmentType?.trim() || null,
         notes: notes?.trim() || null,
         gcal_sync_enabled: gcalSyncEnabled,
@@ -438,8 +508,9 @@ export async function updateAppointment(
       })
     }
 
+    const warning = await overlapWarningFor(profile.id, when, time.durationMinutes, id)
     revalidatePath("/agenda")
-    return { appointmentId: id }
+    return { appointmentId: id, warning }
   } catch (err) {
     console.error("updateAppointment:", err)
     return { error: "No se pudo actualizar la cita" }
