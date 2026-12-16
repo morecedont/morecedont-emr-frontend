@@ -205,3 +205,35 @@ export async function sendTwoFactorChangedEmail(opts: {
   })
   await sendAccountEmail(opts.to, text.subject, html, opts.profileUrl)
 }
+
+// Avisos de citas (agendada, cambiada, cancelada). El contenido lo arma
+// buildAppointmentNotice; aquí solo se manda, con el .ics adjunto si va.
+export async function sendAppointmentEmail(opts: {
+  to: string
+  subject: string
+  html: string
+  text: string
+  ics?: { method: "REQUEST" | "CANCEL"; content: string } | null
+}): Promise<void> {
+  if (isLocalTestAddress(opts.to)) {
+    console.info(`[email local] ${opts.subject} → ${opts.to}${opts.ics ? ` (con cita.ics, ${opts.ics.method})` : ""}`)
+    return
+  }
+  const { error } = await resend().emails.send({
+    from: FROM,
+    to: [opts.to],
+    subject: opts.subject,
+    html: opts.html,
+    text: opts.text,
+    attachments: opts.ics
+      ? [
+          {
+            filename: opts.ics.method === "CANCEL" ? "cita-cancelada.ics" : "cita.ics",
+            content: Buffer.from(opts.ics.content, "utf-8"),
+            contentType: `text/calendar; charset=utf-8; method=${opts.ics.method}`,
+          },
+        ]
+      : undefined,
+  })
+  if (error) throw new Error(error.message)
+}

@@ -34,3 +34,19 @@ export const venezuelaTime = (date: Date = new Date()) => venezuelaParts(date).t
 export function fromVenezuela(date: string, time = "00:00"): Date {
   return new Date(`${date}T${time}:00${OFFSET}`)
 }
+
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"]
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
+/** "miércoles 16 de diciembre de 2026", el día en Venezuela. */
+export function venezuelaLongDate(date: Date): string {
+  const [y, m, d] = venezuelaDate(date).split("-").map(Number)
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  return `${DIAS[weekday]} ${d} de ${MESES[m - 1]} de ${y}`
+}
+
+/** "10:00 AM", la hora en Venezuela (como la muestra la agenda). */
+export function venezuelaTime12(date: Date): string {
+  const [h, m] = venezuelaTime(date).split(":").map(Number)
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`
+}
