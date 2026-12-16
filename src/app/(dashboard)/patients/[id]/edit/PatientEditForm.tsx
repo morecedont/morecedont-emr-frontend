@@ -4,6 +4,8 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { updatePatient, type PatientUpdateData } from "@/lib/actions/patients"
 import { GENDER_OPTIONS } from "@/lib/constants/patient"
+import Select from "@/components/shared/Select"
+import { BLOOD_TYPES } from "@/lib/constants/patient"
 
 const inputCls =
   "w-full text-base bg-white border border-outline-variant/40 rounded-lg px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-outline/50"
@@ -81,35 +83,35 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
           </div>
 
           <div>
-            <label className={labelCls}>Género</label>
-            <select
+            <label htmlFor="edit-gender" className={labelCls}>Género</label>
+            <Select
+              id="edit-gender"
               value={form.gender}
-              onChange={(e) => handleChange("gender", e.target.value)}
+              onChange={(v) => handleChange("gender", v)}
               className={selectCls}
-            >
-              <option value="">Seleccionar</option>
-              {GENDER_OPTIONS.map((g) => (
-                <option key={g} value={g}>{g}</option>
-              ))}
-              {/* Un valor viejo que no está en la lista se muestra igual, para no borrarlo al guardar. */}
-              {form.gender && !(GENDER_OPTIONS as readonly string[]).includes(form.gender) && (
-                <option value={form.gender}>{form.gender}</option>
-              )}
-            </select>
+              options={[
+                { value: "", label: "Seleccionar" },
+                ...GENDER_OPTIONS.map((g) => ({ value: g, label: g })),
+                // Un valor viejo que no está en la lista se muestra igual, para no borrarlo al guardar.
+                ...(form.gender && !(GENDER_OPTIONS as readonly string[]).includes(form.gender)
+                  ? [{ value: form.gender, label: form.gender }]
+                  : []),
+              ]}
+            />
           </div>
 
           <div>
-            <label className={labelCls}>Tipo de sangre</label>
-            <select
+            <label htmlFor="edit-blood-type" className={labelCls}>Tipo de sangre</label>
+            <Select
+              id="edit-blood-type"
               value={form.bloodType}
-              onChange={(e) => handleChange("bloodType", e.target.value)}
+              onChange={(v) => handleChange("bloodType", v)}
               className={selectCls}
-            >
-              <option value="">Seleccionar</option>
-              {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "Seleccionar" },
+                ...BLOOD_TYPES.map((t) => ({ value: t, label: t })),
+              ]}
+            />
           </div>
 
           <div>

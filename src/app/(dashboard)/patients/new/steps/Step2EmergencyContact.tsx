@@ -4,6 +4,7 @@ import { useState, useTransition } from "react"
 import { createPatient } from "@/lib/actions/patients"
 import type { PersonalFormData } from "./Step1PersonalData"
 import ClinicSelector, { type SelectedClinic } from "@/components/shared/ClinicSelector"
+import Select from "@/components/shared/Select"
 
 const inputCls =
   "w-full text-base bg-white border border-outline-variant/40 rounded-lg px-4 py-3 focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all placeholder:text-outline/50"
@@ -149,16 +150,18 @@ export default function Step2EmergencyContact({
 
           {/* Currency */}
           <div>
-            <label className={labelCls}>Moneda del presupuesto</label>
-            <select
+            <label htmlFor="new-currency" className={labelCls}>Moneda del presupuesto</label>
+            <Select
+              id="new-currency"
               value={data.currency}
-              onChange={(e) => set("currency", e.target.value)}
+              onChange={(v) => set("currency", v)}
               className={selectCls}
-            >
-              <option value="USD">USD — Dólar estadounidense</option>
-              <option value="VES">VES — Bolívar venezolano</option>
-              <option value="EUR">EUR — Euro</option>
-            </select>
+              options={[
+                { value: "USD", label: "USD — Dólar estadounidense" },
+                { value: "VES", label: "VES — Bolívar venezolano" },
+                { value: "EUR", label: "EUR — Euro" },
+              ]}
+            />
           </div>
 
           {/* Clinic */}
