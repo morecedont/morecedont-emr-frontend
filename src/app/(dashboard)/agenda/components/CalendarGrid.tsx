@@ -8,8 +8,8 @@ import {
   eachDayOfInterval,
   format,
   isSameMonth,
-  isSameDay,
 } from "date-fns"
+import { venezuelaDate } from "@/lib/venezuela-time"
 import type { Appointment } from "@/types/appointments"
 import AppointmentPill from "./AppointmentPill"
 
@@ -32,12 +32,12 @@ export default function CalendarGrid({
   const gridStart = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 1 })
   const gridEnd = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 1 })
   const days = eachDayOfInterval({ start: gridStart, end: gridEnd })
-  const today = new Date()
+  const today = venezuelaDate()
 
-  // Agrupar citas por día (clave yyyy-MM-dd en hora local).
+  // Agrupar citas por día (clave yyyy-MM-dd en hora de Venezuela).
   const byDay = new Map<string, Appointment[]>()
   for (const a of appointments) {
-    const key = format(new Date(a.scheduled_at), "yyyy-MM-dd")
+    const key = venezuelaDate(new Date(a.scheduled_at))
     const bucket = byDay.get(key)
     if (bucket) bucket.push(a)
     else byDay.set(key, [a])
@@ -62,7 +62,7 @@ export default function CalendarGrid({
           const key = format(day, "yyyy-MM-dd")
           const dayAppts = byDay.get(key) ?? []
           const inMonth = isSameMonth(day, currentMonth)
-          const isToday = isSameDay(day, today)
+          const isToday = key === today
           const extra = dayAppts.length - MAX_PILLS
 
           return (
