@@ -16,6 +16,7 @@ import { setPatientEmail } from "@/lib/actions/patients"
 import PatientEmailField from "@/components/shared/PatientEmailField"
 import { resolvePatientEmail } from "@/lib/patient-email"
 import type { Appointment } from "@/types/appointments"
+import Select from "@/components/shared/Select"
 
 const DURATIONS = [30, 45, 60, 90]
 const TREATMENTS = [
@@ -412,20 +413,16 @@ export default function NewAppointmentSlideOver({
 
           {/* Tratamiento */}
           <div className="space-y-2">
-            <label className="text-xs font-extrabold text-secondary uppercase tracking-wider">
+            <label htmlFor="appointment-treatment" className="text-xs font-extrabold text-secondary uppercase tracking-wider">
               Tratamiento
             </label>
-            <select
+            <Select
+              id="appointment-treatment"
               value={treatment}
-              onChange={(e) => setTreatment(e.target.value)}
-              className="text-base w-full h-11 px-3 rounded-lg bg-white border border-outline-variant/40 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-            >
-              {TREATMENTS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
+              onChange={setTreatment}
+              className="w-full h-11 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant/40 outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              options={TREATMENTS.map((t) => ({ value: t, label: t }))}
+            />
           </div>
 
           {/* Notas */}

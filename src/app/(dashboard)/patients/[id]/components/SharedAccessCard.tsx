@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react"
 import { searchDoctors } from "@/lib/actions/patients"
 import { grantPatientAccess, revokePatientAccess } from "@/lib/actions/patient-access"
+import Select from "@/components/shared/Select"
 
 export type SharedAccessRow = {
   doctorId: string
@@ -139,16 +140,19 @@ export default function SharedAccessCard({
                 <label className="sr-only" htmlFor={`level-${row.doctorId}`}>
                   Nivel de acceso de {row.fullName}
                 </label>
-                <select
-                  id={`level-${row.doctorId}`}
-                  value={row.level}
-                  disabled={isSaving}
-                  onChange={(e) => handleChange(row.doctorId, e.target.value as SharedAccessRow["level"])}
-                  className="flex-1 min-w-0 h-11 text-base bg-surface-container-low rounded-lg px-3 border border-outline-variant/30 focus:ring-2 focus:ring-primary/20 focus:border-primary/40 outline-none disabled:opacity-50"
-                >
-                  <option value="view">{LEVEL_LABEL.view}</option>
-                  <option value="edit">{LEVEL_LABEL.edit}</option>
-                </select>
+                <div className="flex-1 min-w-0">
+                  <Select
+                    id={`level-${row.doctorId}`}
+                    value={row.level}
+                    disabled={isSaving}
+                    onChange={(v) => handleChange(row.doctorId, v as SharedAccessRow["level"])}
+                    className="w-full h-11 bg-surface-container-low rounded-lg px-3 border border-outline-variant/30 focus:ring-2 focus:ring-primary/20 focus:border-primary/40 outline-none disabled:opacity-50"
+                    options={[
+                      { value: "view", label: LEVEL_LABEL.view },
+                      { value: "edit", label: LEVEL_LABEL.edit },
+                    ]}
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={() => handleRevoke(row.doctorId)}
