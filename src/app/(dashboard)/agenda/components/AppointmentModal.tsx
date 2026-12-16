@@ -365,7 +365,7 @@ export default function AppointmentModal({
                   role="tab"
                   aria-selected={tab === t}
                   onClick={() => switchTab(t)}
-                  className={`h-11 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors md:flex-none ${
+                  className={`h-11 flex-1 whitespace-nowrap rounded-lg px-2 text-sm font-semibold transition-colors sm:px-4 md:flex-none ${
                     tab === t ? "bg-surface-container-lowest text-on-surface shadow-sm" : "text-secondary hover:text-on-surface"
                   }`}
                 >
@@ -393,7 +393,7 @@ export default function AppointmentModal({
           }`}
         >
           {/* Columna izquierda: paciente, clínica, notas */}
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="contents md:flex md:min-w-0 md:flex-col md:gap-4">
             {tab === "registered" ? (
               <>
                 <div data-field="patient">
@@ -549,7 +549,7 @@ export default function AppointmentModal({
             </div>
 
             {tab === "registered" && (
-              <div className="flex flex-1 flex-col">
+              <div className="order-last flex flex-col md:order-none md:flex-1">
                 <label htmlFor={`${uid}-notes`} className={labelCls}>
                   Notas <span className="font-normal normal-case tracking-normal text-outline">(opcional)</span>
                 </label>
@@ -565,7 +565,7 @@ export default function AppointmentModal({
           </div>
 
           {/* Columna derecha: fecha, hora, duración, motivo, Google */}
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="contents md:flex md:min-w-0 md:flex-col md:gap-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div data-field="date">
                 <p id={`${uid}-date-label`} className={labelCls}>

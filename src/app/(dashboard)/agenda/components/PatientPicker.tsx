@@ -99,7 +99,7 @@ export default function PatientPicker({ id, value, onChange, onNotFound, invalid
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-on-surface">{value.full_name}</p>
           <p className="truncate text-xs text-secondary">
-            {value.id_number || "Sin cédula"} · {value.email || "Sin correo"}
+            {[value.id_number, value.email || "Sin correo"].filter(Boolean).join(" · ")}
           </p>
         </div>
         <button

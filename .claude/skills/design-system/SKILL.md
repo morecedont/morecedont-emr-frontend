@@ -245,6 +245,21 @@ className="grid grid-cols-1 md:grid-cols-2 gap-6"
 className="grid grid-cols-1 md:grid-cols-3 gap-6"
 ```
 
+**Fecha y hora: usar `DatePicker` y `TimePicker` de `@/components/shared/`, nunca `<input type="date">` ni `type="time"` nativos.**
+El calendario y el reloj nativos los dibuja el sistema operativo y no se pintan con los tokens. Los dos se abren con un botón que se ve como un input (`h-11`, borde fantasma, ícono `calendar_today` o `schedule`) y muestran el panel con el mismo estilo que `Select`. Se manejan con teclado (flechas, Enter, Escape) y se cierran al tocar fuera.
+
+```tsx
+import DatePicker from "@/components/shared/DatePicker"
+import TimePicker from "@/components/shared/TimePicker"
+
+<DatePicker id="fecha" value={date} onChange={setDate} min={today} marked={diasConCitas} />
+<TimePicker id="hora" value={time} onChange={setTime} start="07:00" end="20:00" step={15} isBusy={estaOcupada} />
+```
+
+- `DatePicker`: valor `"yyyy-MM-dd"`, semana desde el lunes, hoy con anillo, días anteriores a `min` apagados, punto en los días de `marked`.
+- `TimePicker`: valor `"HH:mm"`, se muestra en 12 horas ("9:30 AM"), horas antes de `disabledUntil` apagadas, las ocupadas en ámbar con "Ocupado" (se pueden elegir igual).
+- Los `type="date"` nativos que ya existen se pasan a `DatePicker` cuando se toque cada pantalla.
+
 ---
 
 ## 6. Cards
@@ -420,6 +435,7 @@ Si el diff toca UI, revisalo contra esta lista. Si algo falla, no hay commit has
 - [ ] Sin `style={{}}` y sin `w-[Npx]`.
 - [ ] Botones con las variantes de la sección 3 y `h-11` como mínimo. Inputs con las clases de la sección 5, incluido `text-base`.
 - [ ] Listas desplegables nuevas con `Select` (sección 5), no con `<select>` nativo.
+- [ ] Fecha y hora nuevas con `DatePicker` y `TimePicker` (sección 5), no con `type="date"` ni `type="time"` nativos.
 - [ ] Sin divisores de 1px para separar secciones ("No-Line" en `DESIGN.md`): se separa con fondo o espacio. Excepción: las filas de tabla de la sección 7.
 - [ ] Tipografía: `font-headline` en títulos y escala de la sección 2. Texto principal `text-on-surface`, nunca negro puro.
 - [ ] Mobile-first según `responsive-mobile-first` y sus `patrones.md`. Las tablas tienen versión en tarjetas para mobile.

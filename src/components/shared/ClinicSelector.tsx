@@ -169,7 +169,7 @@ export default function ClinicSelector({
             <span className="material-symbols-outlined text-[20px]! leading-none">local_hospital</span>
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold text-on-surface text-sm truncate">{value.name}</p>
+            <p className="font-semibold text-on-surface text-sm line-clamp-2 break-words">{value.name}</p>
             {value.address && (
               <p className="text-xs text-secondary truncate">{value.address}</p>
             )}
@@ -177,7 +177,7 @@ export default function ClinicSelector({
           <button
             type="button"
             onClick={() => { onChange(null); setWarning(null) }}
-            className="h-11 shrink-0 rounded-lg px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary-fixed"
+            className="h-11 px-4 shrink-0 flex items-center gap-2 text-sm font-semibold text-secondary rounded-lg hover:bg-surface-container transition-colors"
             aria-label={`Cambiar clínica (${value.name})`}
           >
             Cambiar
