@@ -182,6 +182,22 @@ textarea:disabled {
 }
 
 /* ── Material Symbols defaults ───────────────────────────── */
+/* Cada ícono ocupa 1em y recorta lo que sobra: si la fuente tarda en llegar, su
+   nombre ("visibility", "arrow_forward"…) no se sale encima de campos y botones.
+   En una capa para que las clases de Tailwind (hidden, sm:inline…) sigan mandando. */
+@layer components {
+  .material-symbols-outlined,
+  .material-symbols-filled,
+  .material-symbols-light {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    overflow: hidden;
+    flex-shrink: 0;
+    white-space: nowrap;
+    line-height: 1;
+  }
+}
 .material-symbols-outlined {
   font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
 }
