@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { patientStatusWhere } from "@/lib/patient-rules"
-import { startOfMonthInZone } from "@/lib/time-zone"
+import { venezuelaMonthStart } from "@/lib/venezuela-time"
 
 interface BottomStatsCardsProps {
   doctorId: string
@@ -12,8 +12,8 @@ interface BottomStatsCardsProps {
 async function getStats(doctorId: string) {
   // Meses en la hora de Venezuela: el servidor (Vercel) corre en UTC.
   const now = new Date()
-  const startOfThisMonth = startOfMonthInZone(now)
-  const startOfLastMonth = startOfMonthInZone(now, -1)
+  const startOfThisMonth = venezuelaMonthStart(now)
+  const startOfLastMonth = venezuelaMonthStart(now, -1)
   const mine = { current_doctor_id: doctorId }
 
   const [thisMonth, lastMonth, active, pending] = await Promise.all([
