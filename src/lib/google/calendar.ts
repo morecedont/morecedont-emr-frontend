@@ -72,9 +72,11 @@ export interface CalendarEventInput {
   description?: string
   startISO: string
   durationMinutes: number
-  /** Email del paciente: si viene, se lo invita y Google le manda el evento. */
-  attendeeEmail?: string
 }
+
+// El evento queda solo en el calendario del doctor: al paciente le avisa
+// Morecedont por correo (src/lib/appointment-notify.ts). Por eso no se invita a
+// nadie y Google no manda correos (sendUpdates "none").
 
 export async function createCalendarEvent(
   doctorId: string,
@@ -89,16 +91,12 @@ export async function createCalendarEvent(
 
     const res = await ctx.calendar.events.insert({
       calendarId: ctx.calendarId,
-      // sendUpdates: "all" → Google le envía la invitación por email al paciente.
-      sendUpdates: input.attendeeEmail ? "all" : "none",
+      sendUpdates: "none",
       requestBody: {
         summary: input.summary,
         description: input.description,
         start: { dateTime: start.toISOString() },
         end: { dateTime: end.toISOString() },
-        attendees: input.attendeeEmail
-          ? [{ email: input.attendeeEmail }]
-          : undefined,
       },
     })
 
@@ -128,20 +126,16 @@ export async function updateCalendarEvent(
     const start = new Date(input.startISO)
     const end = new Date(start.getTime() + input.durationMinutes * 60_000)
 
-    // patch parcial: solo los campos que manejamos. Incluimos attendees para
-    // mantener al paciente invitado; sendUpdates="all" le notifica el cambio.
+    // patch parcial: solo los campos que manejamos.
     await ctx.calendar.events.patch({
       calendarId: ctx.calendarId,
       eventId,
-      sendUpdates: input.attendeeEmail ? "all" : "none",
+      sendUpdates: "none",
       requestBody: {
         summary: input.summary,
         description: input.description,
         start: { dateTime: start.toISOString() },
         end: { dateTime: end.toISOString() },
-        attendees: input.attendeeEmail
-          ? [{ email: input.attendeeEmail }]
-          : undefined,
       },
     })
 
@@ -171,8 +165,7 @@ export async function deleteCalendarEvent(
     await ctx.calendar.events.delete({
       calendarId: ctx.calendarId,
       eventId,
-      // Notifica la cancelación al paciente invitado.
-      sendUpdates: "all",
+      sendUpdates: "none",
     })
     return { ok: true }
   } catch (err) {

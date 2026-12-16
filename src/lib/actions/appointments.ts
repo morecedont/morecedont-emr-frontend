@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
+import { after } from "next/server"
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
@@ -22,6 +23,11 @@ import {
   overlapWarning,
   validateAppointmentTime,
 } from "@/lib/appointment-rules"
+import {
+  notifyAppointment,
+  loadAppointmentForNotice,
+  shouldNotifyAppointment,
+} from "@/lib/appointment-notify"
 
 // ─── Reglas compartidas por crear, agendar paciente nuevo y editar ────────────
 
@@ -100,8 +106,6 @@ function buildEventInput(a: {
     description: a.treatment_type ?? undefined,
     startISO: a.scheduled_at.toISOString(),
     durationMinutes: a.duration_minutes,
-    // Si el paciente tiene email, se lo invita y Google le manda el evento.
-    attendeeEmail: a.patient.email ?? undefined,
   }
 }
 
@@ -304,6 +308,12 @@ export async function createAppointment(
       )
     }
 
+    // Aviso por correo al paciente y al doctor, después de responder.
+    const doctorId = profile.id
+    after(() =>
+      notifyAppointment({ kind: "scheduled", appointmentId: appointment.id, doctorId })
+    )
+
     const warning = await overlapWarningFor(
       profile.id,
       when,
@@ -414,6 +424,11 @@ export async function scheduleNewPatient(
       await pushCreate(profile.id, appointment.id, buildEventInput(appointment))
     }
 
+    const doctorId = profile.id
+    after(() =>
+      notifyAppointment({ kind: "scheduled", appointmentId: appointment.id, doctorId })
+    )
+
     revalidatePath("/agenda")
     revalidatePath("/patients")
     revalidateTag(`dashboard-metrics-${profile.id}`, "max")
@@ -427,6 +442,68 @@ export async function scheduleNewPatient(
   } catch (err) {
     console.error("scheduleNewPatient:", err)
     return { error: "No se pudo agendar el paciente" }
+  }
+}
+
+// ─── Avisos al editar ─────────────────────────────────────────────────────────
+
+/**
+ * Avisa por correo lo que cambió al editar una cita. Si cambió el paciente, al
+ * de antes le llega la cancelación y al nuevo la cita. Si solo cambiaron las
+ * notas o el motivo, no sale ningún correo. No lanza.
+ */
+async function notifyUpdate(
+  doctorId: string,
+  before: {
+    id: string
+    status: string
+    scheduled_at: Date
+    duration_minutes: number
+    clinic_id: string
+    patient_id: string
+    patient: { full_name: string; email: string | null }
+  },
+  after: {
+    status: string
+    scheduled_at: Date
+    duration_minutes: number
+    clinic_id: string
+    patient_id: string
+  }
+): Promise<void> {
+  const wasActive = shouldNotifyAppointment(before)
+  const isActive = shouldNotifyAppointment(after)
+  const appointmentId = before.id
+  const moved =
+    before.scheduled_at.getTime() !== after.scheduled_at.getTime() ||
+    before.duration_minutes !== after.duration_minutes ||
+    before.clinic_id !== after.clinic_id
+
+  if (before.patient_id !== after.patient_id) {
+    if (wasActive) {
+      await notifyAppointment({
+        kind: "cancelled",
+        appointmentId,
+        doctorId,
+        audiences: ["patient"],
+        patient: before.patient,
+      })
+    }
+    if (isActive) {
+      await notifyAppointment({ kind: "scheduled", appointmentId, doctorId, audiences: ["patient"] })
+      await notifyAppointment({
+        kind: moved ? "rescheduled" : "scheduled",
+        appointmentId,
+        doctorId,
+        audiences: ["doctor"],
+        previous: moved ? before : null,
+      })
+    }
+    return
+  }
+
+  if (moved && isActive) {
+    await notifyAppointment({ kind: "rescheduled", appointmentId, doctorId, previous: before })
   }
 }
 
@@ -456,7 +533,17 @@ export async function updateAppointment(
   // La cita debe ser del doctor.
   const existing = await prisma.appointments.findUnique({
     where: { id },
-    select: { id: true, doctor_id: true, gcal_event_id: true, scheduled_at: true },
+    select: {
+      id: true,
+      doctor_id: true,
+      gcal_event_id: true,
+      scheduled_at: true,
+      duration_minutes: true,
+      clinic_id: true,
+      patient_id: true,
+      status: true,
+      patient: { select: { full_name: true, email: true } },
+    },
   })
   if (!existing || existing.doctor_id !== profile.id) {
     return { error: "No tienes acceso a esta cita" }
@@ -512,6 +599,8 @@ export async function updateAppointment(
       })
     }
 
+    after(() => notifyUpdate(profile.id, existing, appointment))
+
     const warning = await overlapWarningFor(profile.id, when, time.durationMinutes, id)
     revalidatePath("/agenda")
     return { appointmentId: id, warning }
@@ -531,7 +620,13 @@ export async function cancelAppointment(
 
   const existing = await prisma.appointments.findUnique({
     where: { id: appointmentId },
-    select: { id: true, doctor_id: true, gcal_event_id: true },
+    select: {
+      id: true,
+      doctor_id: true,
+      gcal_event_id: true,
+      status: true,
+      scheduled_at: true,
+    },
   })
   if (!existing || existing.doctor_id !== profile.id) {
     return { error: "No tienes acceso a esta cita" }
@@ -557,6 +652,11 @@ export async function cancelAppointment(
         updated_at: new Date(),
       },
     })
+
+    if (shouldNotifyAppointment(existing)) {
+      const doctorId = profile.id
+      after(() => notifyAppointment({ kind: "cancelled", appointmentId, doctorId }))
+    }
 
     revalidatePath("/agenda")
     return { success: true }
@@ -589,8 +689,26 @@ export async function deleteAppointment(
       await deleteCalendarEvent(profile.id, existing.gcal_event_id)
     }
 
+    // Si la cita seguía en pie, avisamos que se canceló. Se lee antes de
+    // borrarla porque después ya no está.
+    const snapshot = await prisma.appointments.findUnique({
+      where: { id: appointmentId },
+      select: { status: true, scheduled_at: true },
+    })
+    const notice =
+      snapshot && shouldNotifyAppointment(snapshot)
+        ? await loadAppointmentForNotice(appointmentId)
+        : null
+
     // El sync_log se borra por cascade (onDelete: Cascade).
     await prisma.appointments.delete({ where: { id: appointmentId } })
+
+    if (notice) {
+      const doctorId = profile.id
+      after(() =>
+        notifyAppointment({ kind: "cancelled", appointmentId, doctorId, snapshot: notice })
+      )
+    }
 
     revalidatePath("/agenda")
     return { success: true }
