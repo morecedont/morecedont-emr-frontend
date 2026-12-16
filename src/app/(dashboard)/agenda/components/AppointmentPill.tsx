@@ -1,6 +1,6 @@
 "use client"
 
-import { format } from "date-fns"
+import { venezuelaTime } from "@/lib/venezuela-time"
 import type { Appointment, AppointmentStatus } from "@/types/appointments"
 
 const BORDER_BY_STATUS: Record<AppointmentStatus, string> = {
@@ -20,7 +20,7 @@ export default function AppointmentPill({
   appointment,
   onClick,
 }: AppointmentPillProps) {
-  const time = format(new Date(appointment.scheduled_at), "HH:mm")
+  const time = venezuelaTime(new Date(appointment.scheduled_at))
   const isCancelled = appointment.status === "cancelled"
 
   return (

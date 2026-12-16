@@ -8,7 +8,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react"
 import ClinicSelector, { type SelectedClinic } from "@/components/shared/ClinicSelector"
 import DatePicker, { shortDateLabel, toDateValue } from "@/components/shared/DatePicker"
-import TimePicker, { ampmLabel, fromMinutes } from "@/components/shared/TimePicker"
+import TimePicker, { ampmLabel } from "@/components/shared/TimePicker"
 import PatientEmailField from "@/components/shared/PatientEmailField"
 import PatientPicker, { type PickedPatient } from "./PatientPicker"
 import {
@@ -21,6 +21,7 @@ import {
 import { setPatientEmail } from "@/lib/actions/patients"
 import { resolvePatientEmail } from "@/lib/patient-email"
 import { findOverlaps } from "@/lib/appointment-rules"
+import { fromVenezuela, venezuelaDate, venezuelaParts, venezuelaTime } from "@/lib/venezuela-time"
 import type { Appointment } from "@/types/appointments"
 
 export type AppointmentModalTab = "registered" | "new"
@@ -81,8 +82,9 @@ export default function AppointmentModal({
 }: Props) {
   const uid = useId()
   const isEdit = !!appointment
-  const today = toDateValue(new Date())
-  const apptDate = appointment ? new Date(appointment.scheduled_at) : null
+  // Todo en hora de Venezuela, sin importar la zona de la computadora.
+  const today = venezuelaDate()
+  const apptAt = appointment ? venezuelaParts(new Date(appointment.scheduled_at)) : null
   const ACTIVE = new Set(["scheduled", "confirmed"])
 
   const [tab, setTab] = useState<AppointmentModalTab>(isEdit ? "registered" : initialTab)
@@ -109,12 +111,12 @@ export default function AppointmentModal({
     appointment ? { id: appointment.clinic_id, name: appointment.clinic.name } : null
   )
   const [date, setDate] = useState(() => {
-    if (apptDate) return toDateValue(apptDate)
+    if (apptAt) return apptAt.date
     const d = defaultDate ? toDateValue(defaultDate) : today
     return d < today ? today : d
   })
   const [time, setTime] = useState(() =>
-    apptDate ? `${String(apptDate.getHours()).padStart(2, "0")}:${String(apptDate.getMinutes()).padStart(2, "0")}` : ""
+    apptAt ? apptAt.time : ""
   )
   const [duration, setDuration] = useState(appointment?.duration_minutes ?? 30)
   const [reason, setReason] = useState(appointment?.treatment_type ?? REASONS[0])
@@ -170,19 +172,15 @@ export default function AppointmentModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [appointments, appointment?.id]
   )
-  const marked = useMemo(() => new Set(active.map((a) => toDateValue(new Date(a.scheduled_at)))), [active])
+  const marked = useMemo(() => new Set(active.map((a) => venezuelaDate(new Date(a.scheduled_at)))), [active])
   const sameDay = useMemo(
     () =>
       active
-        .filter((a) => toDateValue(new Date(a.scheduled_at)) === date)
+        .filter((a) => venezuelaDate(new Date(a.scheduled_at)) === date)
         .map((a) => ({ ...a, start: new Date(a.scheduled_at) })),
     [active, date]
   )
-  const startAt = (hhmm: string) => {
-    const [y, m, d] = date.split("-").map(Number)
-    const [h, mi] = hhmm.split(":").map(Number)
-    return new Date(y, m - 1, d, h, mi)
-  }
+  const startAt = (hhmm: string) => fromVenezuela(date, hhmm)
   const overlapsAt = (hhmm: string) =>
     findOverlaps(
       startAt(hhmm),
@@ -190,12 +188,9 @@ export default function AppointmentModal({
       sameDay.map((a) => ({ ...a, scheduled_at: a.start }))
     )
   const overlap = time ? overlapsAt(time)[0] : undefined
-  const nowHHmm = (() => {
-    const n = new Date()
-    return `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`
-  })()
+  const nowHHmm = venezuelaTime()
   const timeDisabledUntil = !isEdit && date === today ? nowHHmm : null
-  const minDate = apptDate && toDateValue(apptDate) < today ? toDateValue(apptDate) : today
+  const minDate = apptAt && apptAt.date < today ? apptAt.date : today
 
   // ── Aviso del pie (lo que pasa hoy con Google Calendar) ────────────────────
   const shownEmail =
@@ -614,8 +609,8 @@ export default function AppointmentModal({
                 <span aria-hidden="true" className="material-symbols-outlined text-[18px]! leading-none shrink-0">
                   warning
                 </span>
-                Se cruza con la cita de {overlap.patient.full_name} ({ampmLabel(fromMinutes(overlap.start.getHours() * 60 + overlap.start.getMinutes()))} a{" "}
-                {ampmLabel(fromMinutes(overlap.start.getHours() * 60 + overlap.start.getMinutes() + overlap.duration_minutes))}). Puedes guardarla igual.
+                Se cruza con la cita de {overlap.patient.full_name} ({ampmLabel(venezuelaTime(overlap.start))} a{" "}
+                {ampmLabel(venezuelaTime(new Date(overlap.start.getTime() + overlap.duration_minutes * 60_000)))}). Puedes guardarla igual.
               </p>
             )}
 

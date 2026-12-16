@@ -86,13 +86,13 @@ export default function AgendaClient({
 
   function openNew() {
     setEditingAppointment(null)
-    setSelectedDate(new Date())
+    setSelectedDate(null)
     setModalTab("registered")
   }
 
   function openNewPatient() {
     setEditingAppointment(null)
-    setSelectedDate(new Date())
+    setSelectedDate(null)
     setModalTab("new")
   }
 

@@ -5,6 +5,7 @@
 // Teclado: flechas mueven el día, Re Pág / Av Pág cambian de mes, Enter elige, Escape cierra.
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
+import { venezuelaDate } from "@/lib/venezuela-time"
 
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 const MONTHS_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"]
@@ -12,6 +13,7 @@ const DAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
 const WEEK_HEAD = ["L", "M", "M", "J", "V", "S", "D"]
 
 const pad = (n: number) => String(n).padStart(2, "0")
+
 export const toDateValue = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 export function parseDateValue(v: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v)
@@ -53,7 +55,7 @@ export default function DatePicker({
   const panelId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
-  const today = toDateValue(new Date())
+  const today = venezuelaDate()
   const [open, setOpen] = useState(false)
   const [focus, setFocus] = useState(() => value || min || today)
 
