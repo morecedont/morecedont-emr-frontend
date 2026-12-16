@@ -1,5 +1,5 @@
-// Fecha y hora de la agenda en la hora de Venezuela, no en la del navegador ni la
-// del servidor. Una computadora con otra zona (por ejemplo Argentina, UTC-3)
+// Fecha y hora de la app (agenda, Inicio, Pacientes, correos) en la hora de
+// Venezuela, no en la del navegador ni la del servidor. Una computadora con otra zona (por ejemplo Argentina, UTC-3)
 // mostraría las citas una hora corridas; el servidor en Vercel corre en UTC.
 // Puro (sin directiva): se importa desde el servidor y el cliente.
 // Venezuela está en UTC-4 todo el año (sin horario de verano desde 2016).
@@ -33,6 +33,21 @@ export const venezuelaTime = (date: Date = new Date()) => venezuelaParts(date).t
 /** Instante de un día ("yyyy-MM-dd") y una hora ("HH:mm") de Venezuela. */
 export function fromVenezuela(date: string, time = "00:00"): Date {
   return new Date(`${date}T${time}:00${OFFSET}`)
+}
+
+/** Inicio (incluido) y fin (excluido) del día de `date` en Venezuela. Sin argumento: hoy. */
+export function venezuelaDayRange(date: Date = new Date()): { start: Date; end: Date } {
+  const start = fromVenezuela(venezuelaDate(date))
+  return { start, end: new Date(start.getTime() + 24 * 60 * 60_000) }
+}
+
+/** Inicio del mes de `date` en Venezuela, corrido `monthOffset` meses (-1 = el mes anterior). */
+export function venezuelaMonthStart(date: Date = new Date(), monthOffset = 0): Date {
+  const [y, m] = venezuelaDate(date).split("-").map(Number)
+  const index = y * 12 + (m - 1) + monthOffset
+  const year = Math.floor(index / 12)
+  const month = String((index % 12) + 1).padStart(2, "0")
+  return fromVenezuela(`${year}-${month}-01`)
 }
 
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"]

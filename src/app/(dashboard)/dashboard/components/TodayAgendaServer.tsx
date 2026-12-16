@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/prisma"
-import { dayRangeInZone } from "@/lib/time-zone"
+import { venezuelaDayRange } from "@/lib/venezuela-time"
 import ClinicalTimeline from "./ClinicalTimeline"
 import type { Appointment } from "@/types/appointments"
 
 export default async function TodayAgendaServer({ doctorId }: { doctorId: string }) {
   // "Hoy" en la hora de Venezuela: el servidor (Vercel) corre en UTC.
-  const today = dayRangeInZone()
+  const today = venezuelaDayRange()
 
   const raw = await prisma.appointments.findMany({
     where: {

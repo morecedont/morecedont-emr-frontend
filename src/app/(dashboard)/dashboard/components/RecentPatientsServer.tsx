@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { patientStatus } from "@/lib/patient-rules"
-import { APP_TIME_ZONE } from "@/lib/time-zone"
+import { VENEZUELA_TIME_ZONE } from "@/lib/venezuela-time"
 import RecentPatientsTable, { type RecentPatient } from "./RecentPatientsTable"
 
 // "14 dic 2026", con el día de Venezuela (el servidor corre en UTC).
@@ -8,7 +8,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat("es", {
   day: "numeric",
   month: "short",
   year: "numeric",
-  timeZone: APP_TIME_ZONE,
+  timeZone: VENEZUELA_TIME_ZONE,
 })
 
 function formatDate(date: Date | null | undefined): string {
