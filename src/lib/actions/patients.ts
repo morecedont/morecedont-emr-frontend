@@ -9,6 +9,7 @@ import { syncTransferredAppointments } from "@/lib/google/transfer-sync"
 import { editableHistoryWhere } from "@/lib/patient-access"
 import { normalizeGender } from "@/lib/constants/patient"
 import { resolvePatientEmail } from "@/lib/patient-email"
+import { isOwnClinic, ownClinicFor } from "@/lib/clinic-access"
 
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
@@ -114,13 +115,18 @@ export async function transferPatient(
 
     const appointments = await tx.appointments.findMany({
       where: movableAppointmentsWhere(patientId, profile.id),
-      select: { id: true, gcal_event_id: true },
+      select: { id: true, gcal_event_id: true, clinic_id: true },
     })
-    if (appointments.length > 0) {
+    // Las clínicas son de cada doctor: cada cita pasa con la clínica del doctor nuevo
+    // que corresponde al mismo lugar (la suya con ese nombre, o una copia).
+    const byClinic = new Map<string, string[]>()
+    for (const a of appointments) byClinic.set(a.clinic_id, [...(byClinic.get(a.clinic_id) ?? []), a.id])
+    for (const [clinicId, ids] of byClinic) {
       await tx.appointments.updateMany({
-        where: { id: { in: appointments.map((a) => a.id) } },
+        where: { id: { in: ids } },
         data: {
           doctor_id: targetDoctorId,
+          clinic_id: await ownClinicFor(tx, clinicId, targetDoctorId),
           gcal_event_id: null,
           gcal_sync_status: "pending",
           updated_at: new Date(),
@@ -137,6 +143,7 @@ export async function transferPatient(
   revalidatePath("/agenda")
   revalidateTag(`dashboard-metrics-${profile.id}`, "max")
   revalidateTag(`dashboard-metrics-${targetDoctorId}`, "max")
+  revalidateTag("doctor-clinics", "max") // el doctor nuevo puede recibir una copia de la clínica
   return { success: true, movedAppointments: moved.length }
 }
 
@@ -182,13 +189,21 @@ export async function startMedicalHistory(
     const latest = await prisma.medical_histories.findFirst({
       where: { patient_id: patientId },
       orderBy: { created_at: "desc" },
-      select: { clinic_id: true, currency: true },
+      select: { currency: true },
     })
+    // La clínica sale de la última historia de este doctor, nunca de la de otro
+    // (por ejemplo, antes de un traspaso): las clínicas son de cada doctor.
+    const latestOwn = await prisma.medical_histories.findFirst({
+      where: { patient_id: patientId, doctor_id: profile.id, clinic_id: { not: null } },
+      orderBy: { created_at: "desc" },
+      select: { clinic_id: true },
+    })
+    const clinicId = (await isOwnClinic(profile.id, latestOwn?.clinic_id)) ? latestOwn!.clinic_id : null
     const history = await prisma.medical_histories.create({
       data: {
         patient_id: patientId,
         doctor_id: profile.id,
-        clinic_id: latest?.clinic_id ?? null,
+        clinic_id: clinicId,
         currency: latest?.currency ?? "USD",
         status: "draft",
       },
@@ -219,13 +234,19 @@ export async function updateLatestHistoryClinic(
     return { success: false, error: "No autorizado" }
   }
 
+  // Solo una clínica propia, y solo en una historia propia: la historia de otro
+  // doctor (antes de un traspaso) conserva la clínica con la que se creó.
+  if (clinicId !== null && !(await isOwnClinic(profile.id, clinicId))) {
+    return { success: false, error: "No autorizado" }
+  }
+
   const latestHistory = await prisma.medical_histories.findFirst({
-    where: { patient_id: patientId },
+    where: { patient_id: patientId, doctor_id: profile.id },
     orderBy: { created_at: "desc" },
     select: { id: true },
   })
   if (!latestHistory) {
-    return { success: false, error: "No hay historia clínica para actualizar" }
+    return { success: false, error: "Todavía no tienes una historia de este paciente. La clínica se elige al crearla." }
   }
 
   await prisma.medical_histories.update({
@@ -291,6 +312,11 @@ export async function createPatient(
 
   const mail = resolvePatientEmail(personalData.email, personalData.noEmail)
   if ("error" in mail) return { error: mail.error }
+
+  // La clínica tiene que ser una de las que registró el doctor.
+  if (emergencyData.clinicId && !(await isOwnClinic(doctorId, emergencyData.clinicId))) {
+    return { error: "No autorizado" }
+  }
 
   try {
     const patient = await prisma.patients.create({

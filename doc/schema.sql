@@ -396,6 +396,10 @@ CREATE TABLE "appointment_sync_log" (
 CREATE UNIQUE INDEX "dental_exams_medical_history_id_key" ON "dental_exams"("medical_history_id");
 
 -- CreateIndex
+-- Cada doctor registra sus propias clínicas y no repite nombres (scripts/sql/2026-12-clinicas-individuales.sql).
+CREATE UNIQUE INDEX "clinics_created_by_name_key" ON "clinics"("created_by", lower("name"));
+
+-- CreateIndex
 CREATE INDEX "idx_patient_transfers_patient" ON "patient_transfers"("patient_id");
 
 -- CreateIndex

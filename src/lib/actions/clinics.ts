@@ -1,99 +1,145 @@
 "use server"
 
-import { revalidateTag } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
 import { Prisma } from "@prisma/client"
+import { isOwnClinic } from "@/lib/clinic-access"
+import {
+  CLINIC_ERRORS,
+  cleanClinicInput,
+  clinicDeleteBlock,
+  isDuplicateClinicName,
+  type ClinicInput,
+} from "@/lib/clinic-rules"
 
-export async function searchClinics(query: string) {
+// Cada doctor registra sus propias clínicas y solo ve, elige, edita y elimina las
+// suyas (clinics.created_by). Una clínica no se comparte con otros doctores.
+
+type ClinicResult = { id: string; name: string; address: string | null; phone: string | null }
+
+const clinicSelect = { id: true, name: true, address: true, phone: true } as const
+
+/** Las clínicas del doctor de la sesión. Con texto, filtra por nombre. */
+export async function searchClinics(query: string): Promise<ClinicResult[]> {
   const profile = await requireActiveProfile()
-  if (!profile) throw new Error("Unauthorized")
-  const q = (query ?? "").trim()
+  if (!profile) return []
+  const q = (query ?? "").trim().slice(0, 120)
 
-  // Sin texto: las clínicas del doctor, para elegir sin escribir.
-  const clinics = await prisma.clinics.findMany({
-    where: q
-      ? { name: { contains: q, mode: Prisma.QueryMode.insensitive } }
-      : { doctor_clinics: { some: { doctor_id: profile.id } } },
-    include: {
-      doctor_clinics: {
-        where: { doctor_id: profile.id },
-        select: { doctor_id: true },
-      },
-    },
-    orderBy: { name: "asc" },
-    take: 10,
-  })
-
-  return clinics
-    .map((clinic) => ({
-      id: clinic.id,
-      name: clinic.name,
-      address: clinic.address,
-      phone: clinic.phone,
-      isOwn: clinic.doctor_clinics.length > 0,
-    }))
-    .sort((a, b) => (b.isOwn ? 1 : 0) - (a.isOwn ? 1 : 0))
-}
-
-export async function createClinic(data: {
-  name: string
-  address?: string
-  phone?: string
-}): Promise<{
-  clinic?: { id: string; name: string; address: string | null; phone: string | null }
-  warning?: string
-  error?: string
-}> {
-  const profile = await requireActiveProfile()
-  if (!profile) throw new Error("Unauthorized")
-  if (!data.name?.trim()) return { error: "El nombre de la clínica es requerido" }
-
-  const existing = await prisma.clinics.findFirst({
-    where: { name: { equals: data.name.trim(), mode: Prisma.QueryMode.insensitive } },
-  })
-
-  if (existing) {
-    await prisma.doctor_clinics.upsert({
-      where: { doctor_id_clinic_id: { doctor_id: profile.id, clinic_id: existing.id } },
-      update: {},
-      create: { doctor_id: profile.id, clinic_id: existing.id },
-    })
-    revalidateTag("doctor-clinics", "max")
-    return {
-      clinic: { id: existing.id, name: existing.name, address: existing.address, phone: existing.phone },
-      warning: "Esta clínica ya existe. Se ha asociado a tu cuenta.",
-    }
-  }
-
-  const clinic = await prisma.clinics.create({
-    data: {
-      name: data.name.trim(),
-      address: data.address?.trim() || null,
-      phone: data.phone?.trim() || null,
+  return prisma.clinics.findMany({
+    where: {
       created_by: profile.id,
+      ...(q ? { name: { contains: q, mode: Prisma.QueryMode.insensitive } } : {}),
     },
+    select: clinicSelect,
+    orderBy: { name: "asc" },
+    take: 20,
   })
+}
 
-  await prisma.doctor_clinics.create({
-    data: { doctor_id: profile.id, clinic_id: clinic.id },
-  })
+async function ownClinicNames(doctorId: string) {
+  return prisma.clinics.findMany({ where: { created_by: doctorId }, select: { id: true, name: true } })
+}
 
+function isUniqueViolation(err: unknown) {
+  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002"
+}
+
+function afterClinicChange() {
   revalidateTag("doctor-clinics", "max")
-  return {
-    clinic: { id: clinic.id, name: clinic.name, address: clinic.address, phone: clinic.phone },
+  revalidatePath("/clinics")
+  revalidatePath("/patients")
+  revalidatePath("/agenda")
+}
+
+/** Crea una clínica nueva del doctor. Nunca lo asocia a la clínica de otro doctor. */
+export async function createClinic(
+  data: ClinicInput
+): Promise<{ clinic?: ClinicResult; error?: string }> {
+  const profile = await requireActiveProfile()
+  if (!profile) return { error: "No autorizado" }
+
+  const clean = cleanClinicInput(data)
+  if ("error" in clean) return { error: clean.error }
+  if (isDuplicateClinicName(clean.data.name, await ownClinicNames(profile.id))) {
+    return { error: CLINIC_ERRORS.duplicate }
+  }
+
+  try {
+    const clinic = await prisma.$transaction(async (tx) => {
+      const created = await tx.clinics.create({
+        data: { ...clean.data, created_by: profile.id },
+        select: clinicSelect,
+      })
+      // doctor_clinics se sigue escribiendo (solo el dueño) para las lecturas viejas.
+      await tx.doctor_clinics.create({ data: { doctor_id: profile.id, clinic_id: created.id } })
+      return created
+    })
+    afterClinicChange()
+    return { clinic }
+  } catch (err) {
+    // El índice único (created_by, nombre) cubre dos envíos al mismo tiempo.
+    if (isUniqueViolation(err)) return { error: CLINIC_ERRORS.duplicate }
+    console.error("createClinic error:", err)
+    return { error: "No se pudo crear la clínica. Intenta de nuevo." }
   }
 }
 
-export async function associateClinic(clinicId: string) {
+/** Cambia nombre, dirección o teléfono. Solo el doctor que la registró. */
+export async function updateClinic(
+  clinicId: string,
+  data: ClinicInput
+): Promise<{ clinic?: ClinicResult; error?: string }> {
   const profile = await requireActiveProfile()
-  if (!profile) throw new Error("Unauthorized")
+  if (!profile) return { error: "No autorizado" }
+  if (!(await isOwnClinic(profile.id, clinicId))) return { error: "No autorizado" }
 
-  await prisma.doctor_clinics.upsert({
-    where: { doctor_id_clinic_id: { doctor_id: profile.id, clinic_id: clinicId } },
-    update: {},
-    create: { doctor_id: profile.id, clinic_id: clinicId },
-  })
+  const clean = cleanClinicInput(data)
+  if ("error" in clean) return { error: clean.error }
+  if (isDuplicateClinicName(clean.data.name, await ownClinicNames(profile.id), clinicId)) {
+    return { error: CLINIC_ERRORS.duplicate }
+  }
 
-  revalidateTag("doctor-clinics", "max")
+  try {
+    const clinic = await prisma.clinics.update({
+      where: { id: clinicId },
+      data: clean.data,
+      select: clinicSelect,
+    })
+    afterClinicChange()
+    return { clinic }
+  } catch (err) {
+    if (isUniqueViolation(err)) return { error: CLINIC_ERRORS.duplicate }
+    console.error("updateClinic error:", err)
+    return { error: "No se pudieron guardar los datos de la clínica. Intenta de nuevo." }
+  }
+}
+
+/**
+ * Elimina una clínica del doctor, solo si ninguna historia ni ninguna cita la usa.
+ * Las citas tienen la clínica con borrado en cascada: sin este control se perderían.
+ */
+export async function deleteClinic(clinicId: string): Promise<{ success?: true; error?: string }> {
+  const profile = await requireActiveProfile()
+  if (!profile) return { error: "No autorizado" }
+  if (!(await isOwnClinic(profile.id, clinicId))) return { error: "No autorizado" }
+
+  try {
+    const blocked = await prisma.$transaction(async (tx) => {
+      const [histories, appointments] = await Promise.all([
+        tx.medical_histories.count({ where: { clinic_id: clinicId } }),
+        tx.appointments.count({ where: { clinic_id: clinicId } }),
+      ])
+      const block = clinicDeleteBlock(histories, appointments)
+      if (block) return block
+      await tx.clinics.delete({ where: { id: clinicId } })
+      return null
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
+    if (blocked) return { error: blocked }
+    afterClinicChange()
+    return { success: true }
+  } catch (err) {
+    console.error("deleteClinic error:", err)
+    return { error: "No se pudo eliminar la clínica. Intenta de nuevo." }
+  }
 }

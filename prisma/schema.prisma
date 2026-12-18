@@ -507,6 +507,8 @@ model attachments {
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// Cada doctor registra sus propias clínicas (created_by) y solo usa las suyas.
+/// Índice único (created_by, lower(name)) en doc/schema.sql: Prisma no lo puede declarar.
 model clinics {
   id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name              String
