@@ -129,7 +129,7 @@ morecedont-emr-frontend/
 │       │   ├── appointments.ts     # CRUD de citas, scheduleNewPatient, syncPendingAppointments
 │       │   ├── google.ts           # disconnectGoogle
 │       │   ├── attachments.ts      # createAttachmentUpload (URL firmada), save/get/delete archivos
-│       │   ├── clinics.ts          # search/create/associate clínicas
+│       │   ├── clinics.ts          # search/create/update/delete de las clínicas propias
 │       │   ├── patients.ts         # CRUD paciente, transferencia, historia (draft/confirmar), antecedentes, examen, endo, plan…
 │       │   └── payments.ts         # addPayment
 │       └── constants/endodontics.ts # FILE_SIZES (limas), CANAL_CODES, CanalEntry type
@@ -169,8 +169,8 @@ morecedont-emr-frontend/
 | `rate_limit` | Límite de intentos de las actions de auth (clave con hash, contador y vencimiento). |
 | `audit_log` | Acciones de admin y eventos de seguridad (`actor_id`, `action`, `target_id`, `metadata`, `ip`). Sin FK, sin datos clínicos. |
 | `profiles` | Extiende `user` 1:1. Campos: `full_name`, `email`, `phone`, `role` (`doctor`/`admin`), `status` (`pending`/`active`/`rejected`, String con default `'pending'`), `license_number`, `specialty`, `rejection_reason`. |
-| `clinics` | Clínicas creadas por doctores (`created_by` → `profiles.id`). |
-| `doctor_clinics` | M:N doctor↔clínica (PK compuesta). |
+| `clinics` | Clínicas de cada doctor: **`created_by` es el dueño** y solo él la ve, la elige, la edita y la elimina (no se comparten). Índice único `(created_by, lower(name))`. Reglas en `src/lib/clinic-rules.ts`; `isOwnClinic` en `src/lib/clinic-access.ts`. |
+| `doctor_clinics` | Legado: una fila por clínica, la del dueño. Ya no sirve para unirse a la clínica de otro doctor (no hay `associateClinic`). |
 | `patients` | Paciente. `created_by` = quien lo creó; **`current_doctor_id` = doctor dueño actual: es el control de acceso al paciente.** `status` (`patient_status`), `approximate_age`, `referred_by`, `occupation`. |
 | `patient_access` | Acceso compartido a un paciente: el doctor actual le da a otro doctor activo `level` `view` (lee ficha, historias y archivos) o `edit` (además edita historias, pagos y sube archivos). Única por `(patient_id, doctor_id)`. Se borra al traspasar. Reglas en `src/lib/patient-access-rules.ts`. |
 | `patient_transfers` | Historial de transferencias de un paciente entre doctores (`from_doctor_id`, `to_doctor_id`, `transferred_at`, `notes`). Transferir = cambiar `patients.current_doctor_id` + insertar aquí, en una transacción (`transferPatient`). |
@@ -201,6 +201,7 @@ morecedont-emr-frontend/
 - `eruption_status`: `erupted`, `semi`, `not_erupted`
 - `pain_type`, `pain_quality`, `pain_relief`, `percussion_result`, `mobility_grade`, `pulp_chamber_status`, `canal_status`, `periapical_status`, `instrumentation_type`, `obturation_type`, `endodontic_activity` (ver `prisma/schema.prisma` para valores).
 - `endodontics.pain_relief` es una lista (`pain_relief[]`, no nula, vacía por defecto): el alivio del dolor admite varias opciones, incluida `sweet`. En una base anterior se convierte con `scripts/sql/2026-12-pain-relief-array.sql`.
+- Clínicas individuales: en una base anterior, antes de deployar el código que usa solo `clinics.created_by`, se corre `scripts/sql/2026-12-clinicas-individuales.sql` (separa las clínicas compartidas y crea el índice único; rollback en `-rollback.sql`).
 
 ### Migraciones — REGLA CRÍTICA
 
@@ -301,7 +302,7 @@ Es un filtro de navegación. La autorización real la hacen `requireActiveProfil
 | `PatientFilesGallery` (en `patients/[id]/files/`) | `patient`, `attachments: PatientAttachmentRecord[]`, `patientId` | Galería de **todos** los archivos del paciente, agrupados por historia, con filtros (Todos / Imágenes / PDFs / DICOM). |
 | `CanalRow` | `canal: CanalEntry`, `index`, `onChange`, `onRemove`, `readOnly?` | Fila para editar un conducto endodóntico (código, label custom, referencia, longitud, notas). Layout dual: stacked en mobile, horizontal en `md+`. |
 | `FileInstrumentation` | `instrumentationType`, `fileInitial`, `fileFinal`, `fileLength`, `fileNotes` + handlers, `readOnly?` | Selector de tipo (manual/rotatoria) + secuencia de limas (calcula la secuencia desde `FILE_SIZES`). |
-| `ClinicSelector` | `value: SelectedClinic \| null`, `doctorId`, `onChange`, `placeholder?` | Combobox: busca clínicas por nombre con debounce, muestra "propias" arriba, permite crear nueva al vuelo (server actions `searchClinics` / `createClinic` / `associateClinic`). |
+| `ClinicSelector` | `value: SelectedClinic \| null`, `doctorId`, `onChange`, `placeholder?` | Combobox: busca entre las clínicas del doctor con debounce y permite crear una nueva al vuelo (server actions `searchClinics` / `createClinic`). Nunca muestra clínicas de otros doctores. |
 | `Odontogram` | `toothRecords: ToothRecord[]`, callbacks de cambio | Diagrama dental para marcar status vestibular/lingual por diente. |
 | `PatientAvatar` | `fullName`, `size?`, `showStatusDot?`, `isActive?` | Iniciales coloreadas determinísticamente por hash del nombre. Tamaños: `sm`, `md`, `lg`, `xl`. |
 
@@ -489,7 +490,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 - Edición de paciente (`/patients/[id]/edit`).
 - Historia clínica detallada (`/patients/[id]/history/[historyId]`) con tabs: MedicalBackground, DentalExam, Endodontics, TreatmentPlan, Attachments.
 - Edición de historia clínica completa (`EditHistoryWizard`) reusando los steps del wizard de alta.
-- Selector de clínica (`ClinicSelector`) con búsqueda, creación al vuelo y asociación a doctor.
+- Selector de clínica (`ClinicSelector`) con búsqueda y creación al vuelo, solo entre las clínicas del doctor.
 - Subida de archivos clínicos: client-side upload a Supabase Storage + metadata server action + signed URLs.
 - Galería de archivos del paciente (`/patients/[id]/files`) agrupada por historia con filtros por tipo.
 - Acceso compartido a un paciente (`patient_access`): el doctor actual da acceso "ver" o "ver y editar" a otro doctor desde la ficha; el invitado lo encuentra en "Compartidos conmigo" en Pacientes.

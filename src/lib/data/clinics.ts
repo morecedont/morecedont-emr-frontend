@@ -3,14 +3,12 @@ import { prisma } from "@/lib/prisma"
 
 export const getDoctorClinics = unstable_cache(
   async (doctorId: string) => {
-    const rows = await prisma.doctor_clinics.findMany({
-      where: { doctor_id: doctorId },
-      include: { clinics: true },
+    // Las clínicas que registró el doctor: no se comparten con otros doctores.
+    return prisma.clinics.findMany({
+      where: { created_by: doctorId },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
     })
-    return rows.map((dc) => ({
-      id: dc.clinic_id,
-      name: dc.clinics.name,
-    }))
   },
   ["doctor-clinics"],
   { revalidate: 3600, tags: ["doctor-clinics"] }

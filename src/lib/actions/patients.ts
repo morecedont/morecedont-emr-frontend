@@ -9,6 +9,7 @@ import { syncTransferredAppointments } from "@/lib/google/transfer-sync"
 import { editableHistoryWhere } from "@/lib/patient-access"
 import { normalizeGender } from "@/lib/constants/patient"
 import { resolvePatientEmail } from "@/lib/patient-email"
+import { isOwnClinic } from "@/lib/clinic-access"
 
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
@@ -182,13 +183,21 @@ export async function startMedicalHistory(
     const latest = await prisma.medical_histories.findFirst({
       where: { patient_id: patientId },
       orderBy: { created_at: "desc" },
-      select: { clinic_id: true, currency: true },
+      select: { currency: true },
     })
+    // La clínica sale de la última historia de este doctor, nunca de la de otro
+    // (por ejemplo, antes de un traspaso): las clínicas son de cada doctor.
+    const latestOwn = await prisma.medical_histories.findFirst({
+      where: { patient_id: patientId, doctor_id: profile.id, clinic_id: { not: null } },
+      orderBy: { created_at: "desc" },
+      select: { clinic_id: true },
+    })
+    const clinicId = (await isOwnClinic(profile.id, latestOwn?.clinic_id)) ? latestOwn!.clinic_id : null
     const history = await prisma.medical_histories.create({
       data: {
         patient_id: patientId,
         doctor_id: profile.id,
-        clinic_id: latest?.clinic_id ?? null,
+        clinic_id: clinicId,
         currency: latest?.currency ?? "USD",
         status: "draft",
       },
@@ -219,13 +228,19 @@ export async function updateLatestHistoryClinic(
     return { success: false, error: "No autorizado" }
   }
 
+  // Solo una clínica propia, y solo en una historia propia: la historia de otro
+  // doctor (antes de un traspaso) conserva la clínica con la que se creó.
+  if (clinicId !== null && !(await isOwnClinic(profile.id, clinicId))) {
+    return { success: false, error: "No autorizado" }
+  }
+
   const latestHistory = await prisma.medical_histories.findFirst({
-    where: { patient_id: patientId },
+    where: { patient_id: patientId, doctor_id: profile.id },
     orderBy: { created_at: "desc" },
     select: { id: true },
   })
   if (!latestHistory) {
-    return { success: false, error: "No hay historia clínica para actualizar" }
+    return { success: false, error: "Todavía no tienes una historia de este paciente. La clínica se elige al crearla." }
   }
 
   await prisma.medical_histories.update({
@@ -291,6 +306,11 @@ export async function createPatient(
 
   const mail = resolvePatientEmail(personalData.email, personalData.noEmail)
   if ("error" in mail) return { error: mail.error }
+
+  // La clínica tiene que ser una de las que registró el doctor.
+  if (emergencyData.clinicId && !(await isOwnClinic(doctorId, emergencyData.clinicId))) {
+    return { error: "No autorizado" }
+  }
 
   try {
     const patient = await prisma.patients.create({

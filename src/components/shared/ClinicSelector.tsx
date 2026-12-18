@@ -1,7 +1,8 @@
 "use client"
 
 import { useId, useState, useRef, useEffect, useCallback, useTransition } from "react"
-import { searchClinics, createClinic, associateClinic } from "@/lib/actions/clinics"
+import { searchClinics, createClinic } from "@/lib/actions/clinics"
+import { clinicNameKey } from "@/lib/clinic-rules"
 
 export interface SelectedClinic {
   id: string
@@ -15,7 +16,6 @@ interface SearchResult {
   name: string
   address: string | null
   phone: string | null
-  isOwn: boolean
 }
 
 interface ClinicSelectorProps {
@@ -48,7 +48,9 @@ export default function ClinicSelector({
   const [createPhone, setCreatePhone] = useState("")
   const [isCreating, startCreating] = useTransition()
   const [createError, setCreateError] = useState<string | null>(null)
-  const [warning, setWarning] = useState<string | null>(null)
+
+  // "Crear «…»" no sale si ya tienes una clínica con ese nombre: se elige esa.
+  const canCreate = !!query.trim() && !results.some((r) => clinicNameKey(r.name) === clinicNameKey(query))
 
   const containerRef = useRef<HTMLDivElement>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -83,10 +85,8 @@ export default function ClinicSelector({
     debounceRef.current = setTimeout(() => doSearch(val), 300)
   }
 
-  async function handleSelectExisting(result: SearchResult) {
-    if (!result.isOwn) {
-      await associateClinic(result.id)
-    }
+  // Solo salen las clínicas del doctor: cada doctor registra las suyas.
+  function handleSelectExisting(result: SearchResult) {
     onChange({ id: result.id, name: result.name, address: result.address, phone: result.phone })
     setShowDropdown(false)
     setQuery("")
@@ -120,7 +120,6 @@ export default function ClinicSelector({
         setCreateError(result.error)
         return
       }
-      if (result.warning) setWarning(result.warning)
       onChange({
         id: result.clinic!.id,
         name: result.clinic!.name,
@@ -137,7 +136,7 @@ export default function ClinicSelector({
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (!showDropdown) return
-    const totalItems = results.length + (query.trim() ? 1 : 0)
+    const totalItems = results.length + (canCreate ? 1 : 0)
     if (e.key === "ArrowDown") {
       e.preventDefault()
       setHighlightedIndex((i) => Math.min(i + 1, totalItems - 1))
@@ -148,7 +147,7 @@ export default function ClinicSelector({
       e.preventDefault()
       if (highlightedIndex >= 0 && highlightedIndex < results.length) {
         handleSelectExisting(results[highlightedIndex])
-      } else if (highlightedIndex === results.length && query.trim()) {
+      } else if (highlightedIndex === results.length && canCreate) {
         handleSelectCreate()
       }
     } else if (e.key === "Escape") {
@@ -176,18 +175,13 @@ export default function ClinicSelector({
           </div>
           <button
             type="button"
-            onClick={() => { onChange(null); setWarning(null) }}
+            onClick={() => onChange(null)}
             className="h-11 px-4 shrink-0 flex items-center gap-2 text-sm font-semibold text-secondary rounded-lg hover:bg-surface-container transition-colors"
             aria-label={`Cambiar clínica (${value.name})`}
           >
             Cambiar
           </button>
         </div>
-        {warning && (
-          <div className="bg-warning-surface text-warning text-sm rounded-lg p-3">
-            {warning}
-          </div>
-        )}
       </div>
     )
   }
@@ -301,7 +295,7 @@ export default function ClinicSelector({
       {showDropdown && (
         <div id={listId} role="listbox" className="absolute z-40 mt-1.5 w-full max-h-72 overflow-y-auto overscroll-contain rounded-xl bg-surface-container-lowest p-1 shadow-xl shadow-secondary/15 ring-1 ring-outline-variant/20">
           {!results.length && !query.trim() && !isSearching && (
-            <p className="px-3 py-3 text-sm text-secondary">Escribe el nombre de la clínica.</p>
+            <p className="px-3 py-3 text-sm text-secondary">Todavía no tienes clínicas. Escribe el nombre para crear la primera.</p>
           )}
           {results.map((r, i) => (
             <button
@@ -318,14 +312,7 @@ export default function ClinicSelector({
                 <span className="material-symbols-outlined text-[20px]! leading-none">local_hospital</span>
               </span>
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-semibold text-on-surface">{r.name}</span>
-                  {r.isOwn && (
-                    <span className="bg-primary-fixed text-primary text-xs font-bold rounded-full px-2 py-0.5">
-                      Tu clínica
-                    </span>
-                  )}
-                </div>
+                <span className="block text-sm font-semibold text-on-surface">{r.name}</span>
                 {r.address && (
                   <p className="text-xs text-secondary truncate">{r.address}</p>
                 )}
@@ -333,7 +320,7 @@ export default function ClinicSelector({
             </button>
           ))}
 
-          {query.trim() && (
+          {canCreate && (
             <button
               type="button"
               onClick={handleSelectCreate}

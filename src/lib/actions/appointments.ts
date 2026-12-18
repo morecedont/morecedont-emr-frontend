@@ -18,6 +18,7 @@ import {
   type CalendarEventInput,
 } from "@/lib/google/calendar"
 import { resolvePatientEmail } from "@/lib/patient-email"
+import { isOwnClinic } from "@/lib/clinic-access"
 import {
   findOverlaps,
   overlapWarning,
@@ -31,17 +32,8 @@ import {
 
 // ─── Reglas compartidas por crear, agendar paciente nuevo y editar ────────────
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/** La clínica tiene que ser una de las del doctor (doctor_clinics). */
-async function isDoctorClinic(doctorId: string, clinicId: string): Promise<boolean> {
-  if (!UUID_RE.test(clinicId)) return false
-  const link = await prisma.doctor_clinics.findUnique({
-    where: { doctor_id_clinic_id: { doctor_id: doctorId, clinic_id: clinicId } },
-    select: { clinic_id: true },
-  })
-  return link !== null
-}
+/** La clínica tiene que ser una de las que registró el doctor (clinics.created_by). */
+const isDoctorClinic = (doctorId: string, clinicId: string) => isOwnClinic(doctorId, clinicId)
 
 /** Aviso (no bloquea) si la cita se cruza con otra activa del mismo doctor. */
 async function overlapWarningFor(
