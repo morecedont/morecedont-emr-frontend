@@ -9,7 +9,7 @@ import { syncTransferredAppointments } from "@/lib/google/transfer-sync"
 import { editableHistoryWhere } from "@/lib/patient-access"
 import { normalizeGender } from "@/lib/constants/patient"
 import { resolvePatientEmail } from "@/lib/patient-email"
-import { isOwnClinic } from "@/lib/clinic-access"
+import { isOwnClinic, ownClinicFor } from "@/lib/clinic-access"
 
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
@@ -115,13 +115,18 @@ export async function transferPatient(
 
     const appointments = await tx.appointments.findMany({
       where: movableAppointmentsWhere(patientId, profile.id),
-      select: { id: true, gcal_event_id: true },
+      select: { id: true, gcal_event_id: true, clinic_id: true },
     })
-    if (appointments.length > 0) {
+    // Las clínicas son de cada doctor: cada cita pasa con la clínica del doctor nuevo
+    // que corresponde al mismo lugar (la suya con ese nombre, o una copia).
+    const byClinic = new Map<string, string[]>()
+    for (const a of appointments) byClinic.set(a.clinic_id, [...(byClinic.get(a.clinic_id) ?? []), a.id])
+    for (const [clinicId, ids] of byClinic) {
       await tx.appointments.updateMany({
-        where: { id: { in: appointments.map((a) => a.id) } },
+        where: { id: { in: ids } },
         data: {
           doctor_id: targetDoctorId,
+          clinic_id: await ownClinicFor(tx, clinicId, targetDoctorId),
           gcal_event_id: null,
           gcal_sync_status: "pending",
           updated_at: new Date(),
@@ -138,6 +143,7 @@ export async function transferPatient(
   revalidatePath("/agenda")
   revalidateTag(`dashboard-metrics-${profile.id}`, "max")
   revalidateTag(`dashboard-metrics-${targetDoctorId}`, "max")
+  revalidateTag("doctor-clinics", "max") // el doctor nuevo puede recibir una copia de la clínica
   return { success: true, movedAppointments: moved.length }
 }
 

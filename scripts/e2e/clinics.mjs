@@ -107,6 +107,19 @@ r = await run(b, `/patients/${PT}`, "updateLatestHistoryClinic", [PT, CB])
 check("el B elige su clínica en su historia", !r.blocked, r.error)
 check("la historia del A conserva su clínica", (await count(`select count(*)::int n from medical_histories where patient_id = $1 and doctor_id = $2 and clinic_id = $3`, [PT, A, CA_ONLY])) === 1)
 
+// ── 4b. Traspaso: las citas futuras pasan con una clínica del doctor nuevo ─────
+const PX = (await one(`insert into patients (full_name, created_by, current_doctor_id) values ($1, $2, $2) returning id`, [PAT + " con citas", A])).id
+const future = (days) => new Date(Date.now() + days * 86400000).toISOString()
+const AP_SAME = (await one(`insert into appointments (doctor_id, patient_id, clinic_id, scheduled_at) values ($1, $2, $3, $4) returning id`, [A, PX, CA, future(5)])).id
+const AP_COPY = (await one(`insert into appointments (doctor_id, patient_id, clinic_id, scheduled_at) values ($1, $2, $3, $4) returning id`, [A, PX, CA_ONLY, future(6)])).id
+r = await run(a, "/patients", "transferPatient", [PX, B, "Prueba de clínicas"])
+check("el A traspasa al paciente con 2 citas futuras", !r.blocked && /"movedAppointments":2/.test(r.text ?? ""), r.error)
+const apClinic = async (id) => one(`select a.doctor_id, c.id, c.name, c.created_by from appointments a join clinics c on c.id = a.clinic_id where a.id = $1`, [id])
+const same = await apClinic(AP_SAME), copy = await apClinic(AP_COPY)
+check("cita en una clínica con el mismo nombre que una del B: pasa a la del B", same.doctor_id === B && same.id === CB, JSON.stringify(same))
+check("cita en una clínica que el B no tiene: pasa a una copia del B", copy.doctor_id === B && copy.created_by === B && copy.name === ONLY_A && copy.id !== CA_ONLY, JSON.stringify(copy))
+check("la copia queda en las clínicas del B, sin tocar la del A", (await count(`select count(*)::int n from clinics where name = $1`, [ONLY_A])) === 2 && (await count(`select count(*)::int n from doctor_clinics where doctor_id = $1 and clinic_id = $2`, [B, copy.id])) === 1)
+
 // ── 5. "Unirme" ya no existe ──────────────────────────────────────────────────
 r = await run(b, "/agenda", "associateClinic", [CA])
 check("associateClinic ya no existe", r.blocked && (await count(`select count(*)::int n from doctor_clinics where doctor_id = $1 and clinic_id = $2`, [B, CA])) === 0, r.error)
