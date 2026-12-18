@@ -844,12 +844,22 @@ export async function confirmMedicalHistory(
   if (history.status !== "draft") return { error: "Esta historia ya fue confirmada" }
 
   try {
-    await prisma.medical_histories.update({
-      where: { id: historyId },
-      data: { status: "active" },
-    })
+    // Un paciente agendado como nuevo (scheduleNewPatient) queda en "Primera
+    // consulta" hasta que el doctor confirma su primera historia: ahí pasa a activo.
+    await prisma.$transaction([
+      prisma.medical_histories.update({
+        where: { id: historyId },
+        data: { status: "active" },
+      }),
+      prisma.patients.updateMany({
+        where: { id: patientId, status: "pending_first_visit" },
+        data: { status: "active" },
+      }),
+    ])
+    revalidatePath("/patients")
     revalidatePath(`/patients/${patientId}`)
     revalidatePath(`/patients/${patientId}/history/${historyId}`)
+    revalidateTag(`dashboard-metrics-${profile.id}`, "max")
     return {}
   } catch (err) {
     console.error("confirmMedicalHistory error:", err)
