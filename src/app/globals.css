@@ -179,6 +179,15 @@ html {
   animation: pulse-ring 2s infinite;
 }
 
+/* Aparición del aviso (Toast): sube un poco mientras se muestra. */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+.animate-toast-in {
+  animation: toast-in 0.25s ease-out;
+}
+
 /* ── Interactive element cursors ────────────────────────── */
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]),
@@ -209,6 +218,22 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="s
 textarea:not(:disabled) {
   cursor: text;
   caret-color: var(--color-on-surface);
+}
+
+/* ── Foco de los campos ───────────────────────────────────── */
+/* Un campo con foco (input, textarea o el botón de Select, DatePicker y
+   TimePicker, marcado con data-field) lleva un anillo azul redondeado separado
+   del campo por 3 px blancos. Es un box-shadow y no un outline: en algunos
+   navegadores el outline se dibuja con las esquinas cuadradas. Sin capa, así
+   que manda sobre los focus:ring de cada componente. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="range"]):not([type="color"]):focus,
+textarea:focus,
+[data-field]:focus-visible,
+[data-field][aria-expanded="true"] {
+  outline: none;
+  box-shadow:
+    0 0 0 3px var(--color-surface-container-lowest),
+    0 0 0 5px var(--color-primary);
 }
 
 /* ── Material Symbols defaults ───────────────────────────── */

@@ -1,5 +1,7 @@
 "use client"
 
+import DatePicker from "@/components/shared/DatePicker"
+import RequiredMark from "@/components/shared/RequiredMark"
 import { useState, useTransition, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import { saveEndodontics, type EndodonticData, type EndoSession } from "@/lib/actions/patients"
@@ -345,7 +347,7 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
         {/* Tooth number */}
         <div className="max-w-xs">
           <label className={labelCls}>
-            Número de pieza dental <span className="text-error">*</span>
+            Número de pieza dental <RequiredMark />
           </label>
           <input
             type="number"
@@ -748,8 +750,16 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
             {sessions.map((s, i) => (
               <div key={i} className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-surface-container-low rounded-xl">
                 <div>
-                  <label className={labelCls}>Fecha</label>
-                  <input type="date" value={s.date} onChange={(e) => updateSession(i, "date", e.target.value)} className={inputCls} />
+                  <label id={`session-date-${i}-label`} htmlFor={`session-date-${i}`} className={labelCls}>
+                    Fecha
+                  </label>
+                  <DatePicker
+                    id={`session-date-${i}`}
+                    labelledBy={`session-date-${i}-label`}
+                    value={s.date}
+                    onChange={(v) => updateSession(i, "date", v)}
+                    clearable
+                  />
                 </div>
                 <div>
                   <label className={labelCls}>Actividades</label>

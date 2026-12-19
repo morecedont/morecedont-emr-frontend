@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import { shouldOpenUp } from "@/lib/panel-placement"
 
 export type SelectOption = {
   value: string
@@ -109,9 +110,13 @@ export default function Select({
     return () => document.removeEventListener("pointerdown", onDown)
   }, [open])
 
-  // Con buscador, el foco pasa al campo de búsqueda al abrir.
+  // Al abrir, el foco queda dentro del Select: en el buscador si hay, y si no en el
+  // botón. Safari y Firefox en Mac no dan foco al botón con el clic, y sin foco aquí
+  // las flechas y Escape irían a otro lado (Escape cerraría el modal que lo contiene).
   useEffect(() => {
-    if (open && searchable) searchRef.current?.focus()
+    if (!open) return
+    if (searchable) searchRef.current?.focus()
+    else buttonRef.current?.focus({ preventScroll: true })
   }, [open, searchable])
 
   // Mantiene visible la opción activa al moverse con el teclado.
@@ -125,11 +130,7 @@ export default function Select({
   function openList() {
     if (disabled) return
     // Abre hacia arriba si abajo no entra la lista.
-    const rect = buttonRef.current?.getBoundingClientRect()
-    if (rect) {
-      const below = window.innerHeight - rect.bottom
-      setOpenUp(below < (searchable ? 360 : 300) && rect.top > below)
-    }
+    if (buttonRef.current) setOpenUp(shouldOpenUp(buttonRef.current, searchable ? 360 : 300))
     const index = options.findIndex((o) => o.value === selected)
     setQuery("")
     setActive(index >= 0 ? index : 0)
@@ -177,6 +178,8 @@ export default function Select({
         choose(visible[active])
         break
       case "Escape":
+        // Cierra solo la lista: si está dentro de un modal, el modal sigue abierto.
+        e.stopPropagation()
         close(true)
         break
       case "Tab":
@@ -223,6 +226,7 @@ export default function Select({
         id={id}
         type="button"
         role="combobox"
+        data-field
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}

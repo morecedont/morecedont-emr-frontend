@@ -1,5 +1,8 @@
 "use client"
 
+import DatePicker from "@/components/shared/DatePicker"
+import { venezuelaDate } from "@/lib/venezuela-time"
+import RequiredMark from "@/components/shared/RequiredMark"
 import { useState, useTransition } from "react"
 import { checkDuplicatePatient } from "@/lib/actions/patients"
 import { GENDER_OPTIONS } from "@/lib/constants/patient"
@@ -87,7 +90,7 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
             {/* Full name */}
             <div className="md:col-span-8">
               <label className={labelCls}>
-                Nombre completo <span className="text-error">*</span>
+                Nombre completo <RequiredMark />
               </label>
               <input
                 type="text"
@@ -102,7 +105,7 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
             {/* ID number */}
             <div className="md:col-span-4">
               <label className={labelCls}>
-                Cédula / ID <span className="text-error">*</span>
+                Cédula / ID <RequiredMark />
               </label>
               <input
                 type="text"
@@ -116,16 +119,23 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
 
             {/* DOB */}
             <div className="md:col-span-4">
-              <label className={labelCls}>
-                Fecha de nacimiento <span className="text-error">*</span>
+              <label id="dateOfBirth-label" htmlFor="dateOfBirth" className={labelCls}>
+                Fecha de nacimiento <RequiredMark />
               </label>
-              <input
-                type="date"
+              <DatePicker
+                id="dateOfBirth"
+                labelledBy="dateOfBirth-label"
                 value={data.dateOfBirth}
-                onChange={(e) => set("dateOfBirth", e.target.value)}
-                className={`${inputCls} ${errors.dateOfBirth ? "border-error focus:border-error" : ""}`}
+                onChange={(v) => set("dateOfBirth", v)}
+                max={venezuelaDate()}
+                invalid={!!errors.dateOfBirth}
+                describedBy={errors.dateOfBirth ? "dateOfBirth-error" : undefined}
               />
-              {errors.dateOfBirth && <p className="text-xs text-error mt-1">{errors.dateOfBirth}</p>}
+              {errors.dateOfBirth && (
+                <p id="dateOfBirth-error" className="text-xs text-error mt-1">
+                  {errors.dateOfBirth}
+                </p>
+              )}
             </div>
 
             {/* Gender */}
@@ -173,7 +183,7 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
             {/* Phone */}
             <div className="md:col-span-6">
               <label className={labelCls}>
-                Teléfono <span className="text-error">*</span>
+                Teléfono <RequiredMark />
               </label>
               <input
                 type="tel"

@@ -486,7 +486,7 @@ export default function AppointmentModal({
                 </div>
                 <div data-field="age">
                   <label htmlFor={`${uid}-age`} className={labelCls}>
-                    Edad aprox. <span className="font-normal normal-case tracking-normal text-outline">(opcional)</span>
+                    Edad aprox.
                   </label>
                   <input
                     id={`${uid}-age`}
@@ -546,7 +546,7 @@ export default function AppointmentModal({
             {tab === "registered" && (
               <div className="order-last flex flex-col md:order-none md:flex-1">
                 <label htmlFor={`${uid}-notes`} className={labelCls}>
-                  Notas <span className="font-normal normal-case tracking-normal text-outline">(opcional)</span>
+                  Notas
                 </label>
                 <textarea
                   id={`${uid}-notes`}

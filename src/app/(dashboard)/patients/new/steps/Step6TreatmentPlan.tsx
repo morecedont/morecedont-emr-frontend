@@ -1,5 +1,7 @@
 "use client"
 
+import DatePicker from "@/components/shared/DatePicker"
+import { venezuelaDate } from "@/lib/venezuela-time"
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { saveTreatmentPlan, type TreatmentItem, type TreatmentPayment } from "@/lib/actions/patients"
@@ -195,7 +197,7 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, curren
 
         <div className="p-6 sm:p-8">
           {/* Desktop header */}
-          <div className="hidden md:grid grid-cols-[120px_80px_1fr_100px_100px_100px_36px] gap-2 px-3 mb-2">
+          <div className="hidden md:grid grid-cols-[150px_80px_1fr_100px_100px_100px_36px] gap-2 px-3 mb-2">
             {["Fecha", "U.D.", "Actividad clínica", `Costo (${currency})`, `Abono (${currency})`, "Saldo", ""].map((h) => (
               <p key={h} className={labelCls}>{h}</p>
             ))}
@@ -205,8 +207,14 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, curren
             {payments.map((row, i) => {
               const balance = (parseFloat(row.cost) || 0) - (parseFloat(row.payment) || 0)
               return (
-                <div key={i} className="grid grid-cols-1 md:grid-cols-[120px_80px_1fr_100px_100px_100px_36px] gap-2 items-end p-3 md:p-0 bg-surface-container-low md:bg-transparent rounded-xl md:rounded-none">
-                  <input type="date" value={row.date} onChange={(e) => updatePayment(i, "date", e.target.value)} className={inputCls} />
+                <div key={i} className="grid grid-cols-1 md:grid-cols-[150px_80px_1fr_100px_100px_100px_36px] gap-2 items-end p-3 md:p-0 bg-surface-container-low md:bg-transparent rounded-xl md:rounded-none">
+                  <DatePicker
+                    id={`payment-date-${i}`}
+                    ariaLabel="Fecha del pago"
+                    value={row.date}
+                    onChange={(v) => updatePayment(i, "date", v)}
+                    max={venezuelaDate()}
+                  />
                   <input type="text" value={row.toothUnit} onChange={(e) => updatePayment(i, "toothUnit", e.target.value)} placeholder="U.D." className={inputCls} />
                   <input type="text" value={row.clinicalActivity} onChange={(e) => updatePayment(i, "clinicalActivity", e.target.value)} placeholder="Actividad" className={inputCls} />
                   <input type="number" value={row.cost} onChange={(e) => updatePayment(i, "cost", e.target.value)} placeholder="0.00" min={0} step="0.01" className={inputCls} />

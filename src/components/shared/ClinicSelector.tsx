@@ -1,5 +1,6 @@
 "use client"
 
+import RequiredMark from "@/components/shared/RequiredMark"
 import { useId, useState, useRef, useEffect, useCallback, useTransition } from "react"
 import { searchClinics, createClinic } from "@/lib/actions/clinics"
 import { clinicNameKey } from "@/lib/clinic-rules"
@@ -193,7 +194,7 @@ export default function ClinicSelector({
         <h4 className="font-bold text-on-surface text-sm">Nueva clínica</h4>
         <div>
           <label className="block text-xs font-semibold text-secondary mb-1">
-            Nombre <span className="text-error">*</span>
+            Nombre <RequiredMark />
           </label>
           <input
             type="text"
