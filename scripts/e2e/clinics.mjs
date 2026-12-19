@@ -75,9 +75,11 @@ check("el A tampoco ve la del B", r.text.includes(CA) && !r.text.includes(CB), r
 const listB = await get(b, "/patients")
 // La fila del paciente traspasado puede mostrar el nombre de la clínica de la
 // historia que creó el A: eso es historia. Lo que no puede salir es la opción.
-const option = (id) => new RegExp(`<option[^>]*value="${id}"`)
-check("el filtro de Pacientes del B no trae la clínica del A", !option(CA_ONLY).test(listB.html))
-check("el filtro de Pacientes del A sí la trae", option(CA_ONLY).test((await get(a, "/patients")).html))
+// El filtro es el Select de Morecedont: cada opción es un role="option" con el
+// nombre en un <span>, y la lista se renderiza en el servidor aunque esté cerrada.
+const option = (name) => new RegExp(`role="option"[^>]*><span>${name}</span>`)
+check("el filtro de Pacientes del B no trae la clínica del A", !option(ONLY_A).test(listB.html))
+check("el filtro de Pacientes del A sí la trae", option(ONLY_A).test((await get(a, "/patients")).html))
 
 // ── 3. Usar la clínica del A: no pasa ─────────────────────────────────────────
 const when = new Date(Date.now() + 3 * 86400000).toISOString()
