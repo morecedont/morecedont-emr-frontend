@@ -69,6 +69,8 @@
   --font-headline: var(--font-manrope), sans-serif;
   --font-body:     var(--font-inter), sans-serif;
   --font-label:    var(--font-inter), sans-serif;
+  /* Títulos del rediseño (Plus Jakarta Sans); los demás siguen con --font-headline. */
+  --font-display:  var(--font-jakarta), sans-serif;
 
   /* Border radius */
   --radius-DEFAULT: 0.25rem;
@@ -86,6 +88,46 @@
   /* Dashboard / app-shell tokens */
   --color-sidebar:           #2E3A59;   /* same as brand-footer */
   --color-sidebar-active:    #4C6FFF;   /* active nav item */
+
+  /* Rediseño (mockup "Morecedont · Rediseño"): paleta nueva, aparte de la actual.
+     La usan solo las pantallas ya rediseñadas (menú, barra superior, Inicio);
+     las demás pasan a ella en su tarjeta. */
+  --color-navy:              #0B1B3F;   /* menú lateral, tarjeta oscura, texto fuerte */
+  --color-navy-raised:       #13265A;   /* tarjeta "Próxima" sobre el menú */
+  --color-navy-chip:         #1A2C5C;   /* píldoras de conteo sobre el menú */
+  --color-navy-line:         #1E3266;   /* divisor del pie del menú */
+  --color-navy-text:         #7F90BD;   /* títulos de sección sobre el menú */
+  --color-navy-text-soft:    #8FA0CC;   /* texto secundario sobre el menú */
+  --color-navy-link:         #A9B7DC;   /* texto de apoyo en la tarjeta "Próxima" */
+  --color-navy-nav:          #C8D3EE;   /* ítems del menú sin elegir */
+  --color-sky:               #7CC4FF;   /* globito de conteo del menú angosto */
+  --color-sky-soft:          #9DC3FF;   /* acentos claros sobre azul marino */
+  --color-brand:             #2F5BFF;   /* azul de marca del rediseño */
+  --color-brand-soft:        #5B8CFF;   /* puntito de "Próxima" */
+  --shadow-glow:             0 8px 20px -8px rgb(47 91 255 / 0.85);   /* brillo del ítem activo y del logo */
+  --color-canvas:            #EEF2FA;   /* fondo de página del rediseño */
+  --color-hairline:          #E6EBF6;   /* bordes y divisores suaves */
+  --color-brand-deep:        #1C3FD1;   /* texto azul sobre azul claro y hover del azul de marca (contraste AA) */
+  --color-brand-tint:        #E4EBFF;   /* fondo azul claro (hover, chips, avatares) */
+  --color-brand-wash:        #F2F6FF;   /* fondo azul muy suave de tarjetas dentro de tarjetas */
+  --color-muted:             #56628A;   /* texto secundario: sin opacidad, siempre este */
+  --color-navy-hover:        #12245A;   /* hover de la tarjeta oscura */
+  --color-ok:                #116B3E;   /* texto verde (confirmada, activo) */
+  --color-ok-bg:             #DDF5E8;   /* fondo de chip verde */
+  --color-wa:                #8A4B06;   /* texto ámbar (agendada) */
+  --color-wa-bg:             #FDF0D5;   /* fondo de chip ámbar */
+  --color-neutral-chip:      #EDF0F6;   /* fondo de chip neutro (inactivo) */
+  --color-neutral-chip-text: #4A5675;   /* texto de chip neutro */
+  --color-danger-chip:       #FDE8E8;   /* fondo de chip rojo (no vino) */
+  --color-danger-chip-text:  #B42318;   /* texto de chip rojo */
+  /* Puntos y barras de estado: solo puntos, bordes y barras, nunca texto (contraste 3:1). */
+  --color-dot-confirmed:     #18A058;
+  --color-dot-scheduled:     #C98400;
+  --color-dot-done:          #8792AB;
+  --color-dot-missed:        #D92D20;
+  --color-track:             #E3E9F8;   /* riel de las barras y línea de la agenda del día */
+  --color-bar-inactive:      #5C6B95;   /* barra de inactivos sobre la tarjeta oscura */
+  --color-bar-soft:          #C9D2E8;   /* barra "sin clínica" */
 
   /* Agenda / appointment accent tokens */
   --color-teal-accent:       #0D9488;   /* citas confirmadas + CTAs de agenda */
