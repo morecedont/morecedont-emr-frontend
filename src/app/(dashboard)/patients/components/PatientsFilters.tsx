@@ -2,7 +2,8 @@
 
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect, useRef } from "react"
+import Select from "@/components/shared/Select"
 
 type Clinic = {
   id: string
@@ -24,6 +25,25 @@ export default function PatientsFilters({ clinics }: PatientsFiltersProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [showStatusFilter, setShowStatusFilter] = useState(false)
+  const statusRef = useRef<HTMLDivElement>(null)
+
+  // Un solo menú abierto: "Más filtros" se cierra al tocar fuera (por ejemplo,
+  // al abrir la lista de clínicas) o con Escape, igual que el Select.
+  useEffect(() => {
+    if (!showStatusFilter) return
+    const onDown = (e: PointerEvent) => {
+      if (!statusRef.current?.contains(e.target as Node)) setShowStatusFilter(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowStatusFilter(false)
+    }
+    document.addEventListener("pointerdown", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("pointerdown", onDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [showStatusFilter])
 
   const currentClinic = searchParams.get("clinic") ?? ""
   const currentStatus = searchParams.get("status") ?? ""
@@ -45,29 +65,25 @@ export default function PatientsFilters({ clinics }: PatientsFiltersProps) {
   return (
     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
       {/* Clinic filter */}
-      <div className="relative flex-1 sm:flex-none sm:w-52">
-        <select
+      <div className="flex-1 sm:flex-none sm:w-72">
+        <Select
+          id="patients-clinic-filter"
+          ariaLabel="Filtrar por clínica"
           value={currentClinic}
-          onChange={(e) => updateParam("clinic", e.target.value)}
-          className="w-full text-base h-11 px-3 pr-8 bg-white border border-outline-variant/30 rounded-lg text-sm text-on-surface focus:ring-2 focus:ring-primary/20 outline-none appearance-none cursor-pointer"
-        >
-          <option value="">Todas las clínicas</option>
-          {clinics.map((clinic) => (
-            <option key={clinic.id} value={clinic.id}>
-              {clinic.name}
-            </option>
-          ))}
-        </select>
-        <span
-          aria-hidden="true"
-          className="material-symbols-outlined pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[18px] text-outline"
-        >
-          expand_more
-        </span>
+          onChange={(v) => updateParam("clinic", v)}
+          searchable={clinics.length > 8}
+          searchPlaceholder="Buscar clínica"
+          compact
+          className="w-full h-11 px-3 bg-surface-container-lowest border border-outline-variant/30 rounded-lg text-on-surface outline-none focus:ring-2 focus:ring-primary/20"
+          options={[
+            { value: "", label: "Todas las clínicas" },
+            ...clinics.map((clinic) => ({ value: clinic.id, label: clinic.name })),
+          ]}
+        />
       </div>
 
       {/* More filters */}
-      <div className="relative">
+      <div ref={statusRef} className="relative">
         <button
           onClick={() => setShowStatusFilter((v) => !v)}
           className={`h-11 px-4 flex items-center gap-2 border rounded-lg text-sm font-medium transition-colors ${
@@ -90,6 +106,7 @@ export default function PatientsFilters({ clinics }: PatientsFiltersProps) {
             <p className="text-[10px] font-bold text-secondary uppercase tracking-wider px-2 py-1">
               Estado
             </p>
+            <div className="flex flex-col gap-0.5">
             {STATUS_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
@@ -106,6 +123,7 @@ export default function PatientsFilters({ clinics }: PatientsFiltersProps) {
                 {opt.label}
               </button>
             ))}
+            </div>
           </div>
         )}
       </div>
