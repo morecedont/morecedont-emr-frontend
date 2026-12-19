@@ -38,6 +38,8 @@ type Props = {
   className: string
   /** Ancho de la lista. Por defecto, el del botón. */
   panelClassName?: string
+  /** Botón y opciones en texto chico (14 px), para filtros. Los formularios quedan en 16 px; el buscador siempre en 16 px (iOS hace zoom con menos). */
+  compact?: boolean
 }
 
 // Quita tildes y mayúsculas para buscar ("me" encuentra México).
@@ -80,6 +82,7 @@ export default function Select({
   searchPlaceholder = "Buscar",
   className,
   panelClassName = "w-full",
+  compact = false,
 }: Props) {
   const [inner, setInner] = useState(defaultValue)
   const selected = value ?? inner
@@ -238,7 +241,7 @@ export default function Select({
         disabled={disabled}
         onClick={() => (open ? close(false) : openList())}
         onKeyDown={onButtonKeyDown}
-        className={`flex items-center justify-between gap-2 text-left text-base cursor-pointer disabled:cursor-not-allowed ${open ? "border-primary ring-2 ring-primary/20" : ""} ${className}`}
+        className={`flex items-center justify-between gap-2 text-left ${compact ? "text-sm" : "text-base"} cursor-pointer disabled:cursor-not-allowed ${open ? "border-primary ring-2 ring-primary/20" : ""} ${className}`}
       >
         <span className={`truncate ${current ? "text-on-surface" : "text-outline/60"}`}>
           {current ? (current.triggerLabel ?? current.label) : placeholder}
@@ -292,7 +295,7 @@ export default function Select({
           role="listbox"
           aria-labelledby={id}
           tabIndex={-1}
-          className="max-h-64 overflow-y-auto overscroll-contain"
+          className={`max-h-64 overflow-y-auto overscroll-contain ${compact ? "space-y-0.5" : ""}`}
         >
           {visible.length === 0 && (
             <li role="presentation" className="px-3 py-3 text-sm text-outline">
@@ -318,7 +321,7 @@ export default function Select({
                   // pointerdown + preventDefault: el foco no se mueve al elegir.
                   onPointerDown={(e) => e.preventDefault()}
                   onClick={() => choose(option)}
-                  className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-base transition-colors ${
+                  className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 ${compact ? "text-sm" : "text-base"} transition-colors ${
                     isSelected ? "font-semibold text-primary" : "text-on-surface"
                   } ${i === active ? (isSelected ? "bg-primary-fixed" : "bg-surface-container-low") : isSelected ? "bg-primary-fixed/60" : ""}`}
                 >
