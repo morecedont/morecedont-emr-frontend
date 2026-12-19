@@ -11,15 +11,16 @@ import {
 interface AttachmentsTabProps {
   historyId: string
   patientId: string
-  doctorId: string
   canDelete: boolean
+  /** Subir archivos: doctor actual o acceso "edit". Por defecto, igual que canDelete. */
+  canUpload?: boolean
 }
 
 export default function AttachmentsTab({
   historyId,
   patientId,
-  doctorId,
   canDelete,
+  canUpload = canDelete,
 }: AttachmentsTabProps) {
   const [attachments, setAttachments] = useState<AttachmentRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -54,11 +55,10 @@ export default function AttachmentsTab({
 
   return (
     <div className="space-y-6">
-      {canDelete && (
+      {canUpload && (
         <FileUploader
           medicalHistoryId={historyId}
           patientId={patientId}
-          doctorId={doctorId}
           onUploadComplete={handleUploadComplete}
         />
       )}

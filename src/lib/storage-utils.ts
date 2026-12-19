@@ -36,3 +36,20 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
+
+// Límites de subida (los valida el navegador para avisar rápido y el servidor
+// antes de firmar la URL). El bucket tiene el mismo límite de tamaño.
+export const MAX_UPLOAD_BYTES = 150 * 1024 * 1024 // 150 MB
+export const ALLOWED_UPLOAD_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+  "application/dicom",
+  "application/octet-stream",
+]
+
+/** ¿Se puede subir? DICOM a veces llega sin tipo: se acepta por la extensión .dcm. */
+export function isAllowedUpload(mimeType: string, filename: string): boolean {
+  return ALLOWED_UPLOAD_TYPES.includes(mimeType) || filename.toLowerCase().endsWith(".dcm")
+}

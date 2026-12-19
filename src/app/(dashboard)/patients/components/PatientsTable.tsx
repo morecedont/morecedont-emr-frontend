@@ -3,8 +3,10 @@
 import { useState } from "react"
 import Link from "next/link"
 import { format } from "date-fns"
+import { es } from "date-fns/locale"
 import TransferPatientModal from "./TransferPatientModal"
 import Pagination from "./Pagination"
+import type { PatientStatus } from "@/lib/patient-rules"
 
 export type PatientRow = {
   id: string
@@ -14,7 +16,9 @@ export type PatientRow = {
   idNumber: string | null
   lastVisitDate: string | null // ISO string
   clinicName: string | null
-  status: "active" | "pending" | "inactive" | "first_visit_pending"
+  status: PatientStatus
+  /** Paciente de otro doctor compartido conmigo: no se puede traspasar. */
+  sharedLevel?: "view" | "edit" | null
 }
 
 const AVATAR_CLASSES = [
@@ -34,6 +38,15 @@ function getAvatarClass(name: string): string {
   return AVATAR_CLASSES[Math.abs(hash) % AVATAR_CLASSES.length]
 }
 
+function SharedLabel({ level }: { level: "view" | "edit" }) {
+  return (
+    <span className="inline-flex items-center gap-1 h-8 px-2 text-xs font-medium text-secondary">
+      <span className="material-symbols-outlined text-[14px]">group</span>
+      {level === "edit" ? "Ver y editar" : "Solo ver"}
+    </span>
+  )
+}
+
 function getInitials(name: string): string {
   return name
     .split(" ")
@@ -46,7 +59,7 @@ function getInitials(name: string): string {
 function formatLastVisit(iso: string | null): string {
   if (!iso) return "—"
   try {
-    return format(new Date(iso), "MMM dd, yyyy")
+    return format(new Date(iso), "d MMM yyyy", { locale: es })
   } catch {
     return "—"
   }
@@ -63,17 +76,9 @@ function StatusBadge({ status }: { status: PatientRow["status"] }) {
   }
   if (status === "active") {
     return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-green-100 text-green-700">
-        <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-        Estable
-      </span>
-    )
-  }
-  if (status === "pending") {
-    return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-yellow-100 text-yellow-700">
-        <span className="w-1.5 h-1.5 rounded-full bg-yellow-500" />
-        Pendiente
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-success-container text-success">
+        <span className="w-1.5 h-1.5 rounded-full bg-success-accent" />
+        Activo
       </span>
     )
   }
@@ -90,6 +95,8 @@ interface PatientsTableProps {
   totalCount: number
   totalPages: number
   currentPage: number
+  hasFilters: boolean
+  isSharedView: boolean
 }
 
 const PAGE_SIZE = 10
@@ -99,31 +106,47 @@ export default function PatientsTable({
   totalCount,
   totalPages,
   currentPage,
+  hasFilters,
+  isSharedView,
 }: PatientsTableProps) {
   const [transferPatient, setTransferPatient] = useState<PatientRow | null>(null)
 
   if (patients.length === 0) {
     return (
       <div className="bg-white rounded-2xl border border-outline-variant/10 shadow-sm overflow-hidden">
-        <div className="p-10 sm:p-16 flex flex-col items-center justify-center text-center gap-4">
-          <span className="material-symbols-outlined text-outline text-5xl">
-            person_search
-          </span>
-          <div>
-            <p className="font-bold text-on-surface mb-1">
-              Aún no tienes pacientes registrados
-            </p>
-            <p className="text-sm text-secondary">
-              Agrega tu primer paciente para comenzar.
-            </p>
+        {hasFilters ? (
+          <div className="p-10 sm:p-16 flex flex-col items-center justify-center text-center gap-3">
+            <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">filter_list</span>
+            </div>
+            <p className="font-bold text-on-surface">Sin resultados</p>
+            <p className="text-sm text-secondary">Ningún paciente coincide con la búsqueda o los filtros.</p>
+            <Link href={isSharedView ? "/patients?view=shared" : "/patients"} className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">close</span>
+              Limpiar filtros
+            </Link>
           </div>
-          <Link
-            href="/patients/new"
-            className="inline-flex items-center justify-center h-11 px-6 bg-primary text-white font-semibold rounded-lg hover:shadow-lg transition-all text-sm"
-          >
-            Agregar paciente
-          </Link>
-        </div>
+        ) : isSharedView ? (
+          <div className="p-10 sm:p-16 flex flex-col items-center justify-center text-center gap-3">
+            <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">group</span>
+            </div>
+            <p className="font-bold text-on-surface">Nadie ha compartido pacientes contigo</p>
+            <p className="text-sm text-secondary">Cuando otro doctor te dé acceso a un paciente, aparecerá aquí.</p>
+          </div>
+        ) : (
+          <div className="p-10 sm:p-16 flex flex-col items-center justify-center text-center gap-3">
+            <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">person_search</span>
+            </div>
+            <p className="font-bold text-on-surface">Aún no tienes pacientes registrados</p>
+            <p className="text-sm text-secondary">Agrega tu primer paciente para comenzar.</p>
+            <Link href="/patients/new" className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+              <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add</span>
+              Nuevo paciente
+            </Link>
+          </div>
+        )}
       </div>
     )
   }
@@ -163,7 +186,7 @@ export default function PatientsTable({
               {patients.map((patient) => (
                 <tr
                   key={patient.id}
-                  className="hover:bg-[#F9FAFC] transition-colors cursor-pointer"
+                  className="hover:bg-surface-container-low transition-colors cursor-pointer"
                 >
                   {/* Full name + avatar */}
                   <td className="px-6 py-5">
@@ -223,19 +246,23 @@ export default function PatientsTable({
                         className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
                         aria-label="Ver paciente"
                       >
-                        <span className="material-symbols-outlined text-lg">
+                        <span className="material-symbols-outlined text-lg" aria-hidden="true">
                           visibility
                         </span>
                       </Link>
-                      <button
-                        onClick={() => setTransferPatient(patient)}
-                        className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
-                        aria-label="Traspasar paciente"
-                      >
-                        <span className="material-symbols-outlined text-lg">
-                          swap_horiz
-                        </span>
-                      </button>
+                      {patient.sharedLevel ? (
+                        <SharedLabel level={patient.sharedLevel} />
+                      ) : (
+                        <button
+                          onClick={() => setTransferPatient(patient)}
+                          className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
+                          aria-label="Traspasar paciente"
+                        >
+                          <span className="material-symbols-outlined text-lg" aria-hidden="true">
+                            swap_horiz
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -270,7 +297,7 @@ export default function PatientsTable({
               {patients.map((patient) => (
                 <tr
                   key={patient.id}
-                  className="hover:bg-[#F9FAFC] transition-colors"
+                  className="hover:bg-surface-container-low transition-colors"
                 >
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-3">
@@ -307,21 +334,27 @@ export default function PatientsTable({
                   <td className="px-4 py-4 text-right">
                     <div className="flex justify-end gap-1">
                       <Link
+                        aria-label="Ver paciente"
                         href={`/patients/${patient.id}`}
                         className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
                       >
-                        <span className="material-symbols-outlined text-lg">
+                        <span className="material-symbols-outlined text-lg" aria-hidden="true">
                           visibility
                         </span>
                       </Link>
-                      <button
-                        onClick={() => setTransferPatient(patient)}
-                        className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
-                      >
-                        <span className="material-symbols-outlined text-lg">
-                          swap_horiz
-                        </span>
-                      </button>
+                      {patient.sharedLevel ? (
+                        <SharedLabel level={patient.sharedLevel} />
+                      ) : (
+                        <button
+                          aria-label="Traspasar paciente"
+                          onClick={() => setTransferPatient(patient)}
+                          className="p-1.5 hover:bg-surface-container rounded-md text-gray-400 hover:text-sidebar-active transition-all"
+                        >
+                          <span className="material-symbols-outlined text-lg" aria-hidden="true">
+                            swap_horiz
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -366,15 +399,19 @@ export default function PatientsTable({
                     </span>
                     Ver
                   </Link>
-                  <button
-                    onClick={() => setTransferPatient(patient)}
-                    className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium border border-outline-variant/30 rounded-lg text-secondary hover:bg-surface-container transition-colors"
-                  >
-                    <span className="material-symbols-outlined text-[14px]">
-                      swap_horiz
-                    </span>
-                    Traspasar
-                  </button>
+                  {patient.sharedLevel ? (
+                    <SharedLabel level={patient.sharedLevel} />
+                  ) : (
+                    <button
+                      onClick={() => setTransferPatient(patient)}
+                      className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-medium border border-outline-variant/30 rounded-lg text-secondary hover:bg-surface-container transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">
+                        swap_horiz
+                      </span>
+                      Traspasar
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

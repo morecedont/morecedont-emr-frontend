@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
+import { normalizeGender } from "@/lib/constants/patient"
 import PatientEditForm from "./PatientEditForm"
 
 export default async function EditPatientPage({
@@ -52,11 +53,13 @@ export default async function EditPatientPage({
               dateOfBirth: patient.date_of_birth
                 ? patient.date_of_birth.toISOString().substring(0, 10)
                 : "",
-              gender: patient.gender ?? "",
+              gender: normalizeGender(patient.gender),
               bloodType: patient.blood_type ?? "",
               occupation: patient.occupation ?? "",
               phone: patient.phone ?? "",
               email: patient.email ?? "",
+              // Un paciente sin correo tiene que decidirse al editarlo: escribirlo o marcar "No tiene correo".
+              noEmail: false,
               address: patient.address ?? "",
             }}
           />

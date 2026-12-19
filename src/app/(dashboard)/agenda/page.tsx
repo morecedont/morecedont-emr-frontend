@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { startOfMonth, addMonths, isValid, parse, format } from "date-fns"
+import { fromVenezuela, venezuelaDate } from "@/lib/venezuela-time"
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import type { Appointment } from "@/types/appointments"
@@ -8,12 +8,15 @@ import AgendaClient from "./components/AgendaClient"
 
 export const dynamic = "force-dynamic"
 
-function resolveMonth(raw: string | undefined): Date {
-  if (raw) {
-    const parsed = parse(raw, "yyyy-MM", new Date())
-    if (isValid(parsed)) return startOfMonth(parsed)
-  }
-  return startOfMonth(new Date())
+/** Mes "yyyy-MM" pedido, o el actual en Venezuela. */
+function resolveMonth(raw: string | undefined): string {
+  if (raw && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw)) return raw
+  return venezuelaDate().slice(0, 7)
+}
+
+function nextMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number)
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`
 }
 
 export default async function AgendaPage({
@@ -25,8 +28,10 @@ export default async function AgendaPage({
   if (!profile) redirect("/login")
 
   const { month } = await searchParams
-  const monthStart = resolveMonth(month)
-  const monthEnd = startOfMonth(addMonths(monthStart, 1))
+  const monthKey = resolveMonth(month)
+  // Del 1.º del mes a las 00:00 de Venezuela al 1.º del mes siguiente.
+  const monthStart = fromVenezuela(`${monthKey}-01`)
+  const monthEnd = fromVenezuela(`${nextMonth(monthKey)}-01`)
 
   const [rows, googleConnection] = await Promise.all([
     prisma.appointments.findMany({
@@ -64,7 +69,7 @@ export default async function AgendaPage({
   return (
     <AgendaClient
       appointments={appointments}
-      month={format(monthStart, "yyyy-MM")}
+      month={monthKey}
       doctorId={profile.id}
       isGoogleConnected={googleConnection.connected}
       googleEmail={googleConnection.email}

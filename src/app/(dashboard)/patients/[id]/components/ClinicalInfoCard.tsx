@@ -14,7 +14,7 @@ export type ClinicalInfo = {
 }
 
 const lbl = "text-xs text-gray-400 uppercase tracking-wide mb-0.5"
-const val = "text-sm text-[#1E1E2F] font-medium"
+const val = "text-sm text-on-surface font-medium"
 
 export default function ClinicalInfoCard({
   info,
@@ -76,7 +76,7 @@ export default function ClinicalInfoCard({
             className="text-secondary hover:text-sidebar-active transition-colors"
             aria-label="Editar clínica preferida"
           >
-            <span className="material-symbols-outlined text-[18px]">edit</span>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
           </button>
         )}
       </div>

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
+import Image from "next/image"
 import type { AttachmentRecord } from "@/lib/actions/attachments"
 import { getFileCategory } from "@/lib/storage-utils"
 
@@ -79,10 +80,11 @@ export default function FilePreviewModal({
           <div className="flex items-center gap-2 shrink-0">
             {file.signedUrl && (
               <button
+                aria-label="Descargar archivo"
                 onClick={handleDownload}
                 className="h-9 px-3 flex items-center gap-1.5 text-xs font-semibold text-secondary border border-outline-variant/30 rounded-lg hover:bg-surface-container transition-colors"
               >
-                <span className="material-symbols-outlined text-[16px]">
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   download
                 </span>
                 <span className="hidden sm:inline">Descargar</span>
@@ -91,9 +93,9 @@ export default function FilePreviewModal({
             <button
               onClick={onClose}
               className="h-9 w-9 flex items-center justify-center text-secondary hover:bg-surface-container rounded-lg transition-colors"
-              aria-label="Cerrar"
+              aria-label="Cerrar vista previa"
             >
-              <span className="material-symbols-outlined text-[20px]">close</span>
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
             </button>
           </div>
         </div>
@@ -101,10 +103,14 @@ export default function FilePreviewModal({
         {/* Content */}
         <div className="flex-1 overflow-auto flex items-center justify-center bg-surface-container-lowest min-h-0">
           {category === "image" && file.signedUrl && (
-            <img
+            <Image
               src={file.signedUrl}
               alt={file.fileName}
-              className="max-w-full max-h-[80vh] object-contain"
+              width={0}
+              height={0}
+              unoptimized
+              sizes="100vw"
+              className="w-auto h-auto max-w-full max-h-[80vh] object-contain"
             />
           )}
 

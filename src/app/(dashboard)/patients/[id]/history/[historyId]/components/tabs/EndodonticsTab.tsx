@@ -25,7 +25,7 @@ export type EndoRecord = {
   pain_type: string | null
   pain_intensity: number | null
   pain_quality: string | null
-  pain_relief: string | null
+  pain_relief: string[]
   percussion_vertical: string | null
   percussion_horizontal: string | null
   palpation_apical: string | null
@@ -53,6 +53,7 @@ export type EndoRecord = {
 }
 
 interface EndodonticsTabProps {
+  canEdit?: boolean
   records: EndoRecord[]
   patientId: string
   historyId: string
@@ -73,22 +74,22 @@ const ACTIVITY_LABELS: Record<string, string> = {
 }
 
 const ACTIVITY_COLORS: Record<string, string> = {
-  opening: "bg-blue-50 text-blue-700",
-  biopulpectomy: "bg-blue-50 text-blue-700",
-  necropulpectomy: "bg-blue-50 text-blue-700",
-  conductometry: "bg-purple-50 text-purple-700",
-  instrumentation: "bg-purple-50 text-purple-700",
-  medication: "bg-yellow-50 text-yellow-700",
-  conometry: "bg-orange-50 text-orange-700",
-  obturation: "bg-orange-50 text-orange-700",
-  coronal_sealing: "bg-orange-50 text-orange-700",
-  postop_control: "bg-green-50 text-green-700",
-  distance_control: "bg-green-50 text-green-700",
+  opening: "bg-cat-blue-surface text-cat-blue",
+  biopulpectomy: "bg-cat-blue-surface text-cat-blue",
+  necropulpectomy: "bg-cat-blue-surface text-cat-blue",
+  conductometry: "bg-cat-purple-surface text-cat-purple",
+  instrumentation: "bg-cat-purple-surface text-cat-purple",
+  medication: "bg-cat-yellow-surface text-cat-yellow",
+  conometry: "bg-cat-orange-surface text-cat-orange",
+  obturation: "bg-cat-orange-surface text-cat-orange",
+  coronal_sealing: "bg-cat-orange-surface text-cat-orange",
+  postop_control: "bg-cat-green-surface text-cat-green",
+  distance_control: "bg-cat-green-surface text-cat-green",
 }
 
 const PAIN_TYPE_LABELS: Record<string, string> = { spontaneous: "Espontáneo", provoked: "Provocado" }
 const PAIN_QUALITY_LABELS: Record<string, string> = { acute: "Agudo", dull: "Sordo", pulsating: "Pulsátil" }
-const PAIN_RELIEF_LABELS: Record<string, string> = { cold: "Frío", heat: "Calor", analgesics: "Analgésicos" }
+const PAIN_RELIEF_LABELS: Record<string, string> = { cold: "Frío", heat: "Calor", sweet: "Dulce", analgesics: "Analgésicos" }
 const PERCUSSION_LABELS: Record<string, string> = { positive: "Positivo", negative: "Negativo" }
 const MOBILITY_LABELS: Record<string, string> = { grade_1: "Grado I", grade_2: "Grado II", grade_3: "Grado III" }
 const PULP_LABELS: Record<string, string> = { normal: "Normal", calcified: "Calcificada", open: "Abierta" }
@@ -97,13 +98,13 @@ const PERIAPICAL_LABELS: Record<string, string> = { radiolucency: "Radiolucidez"
 const OBTURATION_LABELS: Record<string, string> = { lateral_condensation: "Condensación lateral", thermoplastic: "Termoplástica" }
 
 function getIrrigationBadgeColor(protocol: string): string {
-  if (protocol.startsWith("NaOCl")) return "bg-red-50 text-red-700"
-  if (protocol.startsWith("EDTA") || protocol.startsWith("Ácido cítrico")) return "bg-blue-50 text-blue-700"
-  if (protocol.startsWith("CHX")) return "bg-green-50 text-green-700"
-  if (protocol.startsWith("Agua ozonizada") || protocol.startsWith("Gas de ozono")) return "bg-cyan-50 text-cyan-700"
-  if (protocol.startsWith("Solución")) return "bg-gray-50 text-gray-600"
-  if (protocol.startsWith("Láser")) return "bg-purple-50 text-purple-700"
-  return "bg-teal-50 text-teal-700"
+  if (protocol.startsWith("NaOCl")) return "bg-cat-red-surface text-cat-red"
+  if (protocol.startsWith("EDTA") || protocol.startsWith("Ácido cítrico")) return "bg-cat-blue-surface text-cat-blue"
+  if (protocol.startsWith("CHX")) return "bg-cat-green-surface text-cat-green"
+  if (protocol.startsWith("Agua ozonizada") || protocol.startsWith("Gas de ozono")) return "bg-cat-cyan-surface text-cat-cyan"
+  if (protocol.startsWith("Solución")) return "bg-surface-container-low text-on-surface-variant"
+  if (protocol.startsWith("Láser")) return "bg-cat-purple-surface text-cat-purple"
+  return "bg-cat-teal-surface text-cat-teal"
 }
 
 function Badge({ label, color = "bg-surface-container text-secondary" }: { label: string; color?: string }) {
@@ -119,7 +120,7 @@ function PainBar({ value }: { value: number }) {
             key={i}
             className={`w-4 h-2 rounded-sm ${
               i < value
-                ? value <= 3 ? "bg-green-400" : value <= 6 ? "bg-yellow-400" : "bg-red-500"
+                ? value <= 3 ? "bg-success-accent" : value <= 6 ? "bg-amber-accent" : "bg-error"
                 : "bg-surface-container"
             }`}
           />
@@ -139,20 +140,24 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   )
 }
 
-export default function EndodonticsTab({ records, patientId, historyId }: EndodonticsTabProps) {
+export default function EndodonticsTab({ records, patientId, historyId, canEdit = true }: EndodonticsTabProps) {
   if (records.length === 0) {
     return (
-      <div className="py-12 text-center">
-        <span className="material-symbols-outlined text-outline text-5xl">dentistry</span>
-        <p className="font-bold text-on-surface mt-3">No hay registros de endodoncia</p>
-        <p className="text-sm text-secondary mt-1">Agrega registros de endodoncia para este paciente.</p>
-        <a
-          href={`/patients/${patientId}/history/${historyId}/edit`}
-          className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg"
-        >
-          <span className="material-symbols-outlined text-[16px]">add</span>
-          Agregar endodoncia
-        </a>
+      <div className="flex flex-col items-center gap-2 py-8 text-center">
+        <div className="w-12 h-12 rounded-full bg-surface-container-lowest flex items-center justify-center">
+          <span aria-hidden="true" className="material-symbols-outlined text-outline text-2xl">dentistry</span>
+        </div>
+        <p className="text-sm font-bold text-on-surface">No hay registros de endodoncia</p>
+        <p className="text-sm text-secondary">{canEdit ? "Agrega registros de endodoncia para este paciente." : "Esta historia no tiene endodoncias."}</p>
+        {canEdit && (
+          <a
+            href={`/patients/${patientId}/history/${historyId}/edit`}
+            className="h-11 inline-flex items-center gap-1.5 text-sm font-semibold text-sidebar-active hover:underline"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add</span>
+            Agregar endodoncia
+          </a>
+        )}
       </div>
     )
   }
@@ -183,9 +188,14 @@ export default function EndodonticsTab({ records, patientId, historyId }: Endodo
                 </div>
               )}
               <div className="flex flex-wrap gap-1.5">
-                {rec.pain_type && <Badge label={PAIN_TYPE_LABELS[rec.pain_type] ?? rec.pain_type} color="bg-orange-50 text-orange-700" />}
-                {rec.pain_quality && <Badge label={PAIN_QUALITY_LABELS[rec.pain_quality] ?? rec.pain_quality} color="bg-orange-50 text-orange-700" />}
-                {rec.pain_relief && <Badge label={`Alivio: ${PAIN_RELIEF_LABELS[rec.pain_relief] ?? rec.pain_relief}`} color="bg-blue-50 text-blue-700" />}
+                {rec.pain_type && <Badge label={PAIN_TYPE_LABELS[rec.pain_type] ?? rec.pain_type} color="bg-cat-orange-surface text-cat-orange" />}
+                {rec.pain_quality && <Badge label={PAIN_QUALITY_LABELS[rec.pain_quality] ?? rec.pain_quality} color="bg-cat-orange-surface text-cat-orange" />}
+                {rec.pain_relief.length > 0 && (
+                  <Badge
+                    label={`Alivio: ${rec.pain_relief.map((v) => PAIN_RELIEF_LABELS[v] ?? v).join(", ")}`}
+                    color="bg-cat-blue-surface text-cat-blue"
+                  />
+                )}
               </div>
             </div>
 
@@ -206,7 +216,7 @@ export default function EndodonticsTab({ records, patientId, historyId }: Endodo
                   <Badge label={`Palp. gingival: ${PERCUSSION_LABELS[rec.palpation_gum] ?? rec.palpation_gum}`} />
                 )}
                 {rec.mobility_grade && (
-                  <Badge label={`Movilidad: ${MOBILITY_LABELS[rec.mobility_grade] ?? rec.mobility_grade}`} color="bg-yellow-50 text-yellow-700" />
+                  <Badge label={`Movilidad: ${MOBILITY_LABELS[rec.mobility_grade] ?? rec.mobility_grade}`} color="bg-cat-yellow-surface text-cat-yellow" />
                 )}
               </div>
               {rec.thermal_tests && <InfoRow label="Pruebas térmicas" value={rec.thermal_tests} />}
@@ -218,7 +228,7 @@ export default function EndodonticsTab({ records, patientId, historyId }: Endodo
               <div className="flex flex-wrap gap-1.5">
                 {rec.pulp_chamber && <Badge label={`Cámara: ${PULP_LABELS[rec.pulp_chamber] ?? rec.pulp_chamber}`} />}
                 {rec.canals && <Badge label={`Conductos: ${CANAL_LABELS[rec.canals] ?? rec.canals}`} />}
-                {rec.periapical_zone && <Badge label={`Periapical: ${PERIAPICAL_LABELS[rec.periapical_zone] ?? rec.periapical_zone}`} color="bg-red-50 text-red-700" />}
+                {rec.periapical_zone && <Badge label={`Periapical: ${PERIAPICAL_LABELS[rec.periapical_zone] ?? rec.periapical_zone}`} color="bg-cat-red-surface text-cat-red" />}
               </div>
             </div>
 
@@ -283,7 +293,7 @@ export default function EndodonticsTab({ records, patientId, historyId }: Endodo
                   {/* Mobile cards */}
                   <div className="md:hidden space-y-2">
                     {rec.endodontic_canals.map((canal) => (
-                      <div key={canal.id} className="bg-white border border-outline-variant/20 rounded-lg p-3">
+                      <div key={canal.id} className="bg-surface-container-lowest border border-outline-variant/20 rounded-lg p-3">
                         <div className="flex justify-between items-center mb-1">
                           <span className="font-semibold text-sidebar-active">{canal.canal_code}</span>
                           {canal.length_mm && (
@@ -323,7 +333,7 @@ export default function EndodonticsTab({ records, patientId, historyId }: Endodo
               <div className="bg-surface-container-low rounded-xl p-4 space-y-3">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-secondary">Protocolo</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {rec.obturation && <Badge label={OBTURATION_LABELS[rec.obturation] ?? rec.obturation} color="bg-purple-50 text-purple-700" />}
+                  {rec.obturation && <Badge label={OBTURATION_LABELS[rec.obturation] ?? rec.obturation} color="bg-cat-purple-surface text-cat-purple" />}
                   {rec.irrigation_protocols.map((p) => (
                     <Badge key={p} label={p} color={getIrrigationBadgeColor(p)} />
                   ))}

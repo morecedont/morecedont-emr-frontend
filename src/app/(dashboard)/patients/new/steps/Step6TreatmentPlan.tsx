@@ -13,7 +13,6 @@ const labelCls = "block text-xs font-semibold text-on-surface-variant mb-1"
 interface Step6Props {
   medicalHistoryId: string
   patientId: string
-  doctorId: string
   currency: string
   initialItems?: ItemRow[]
   initialPayments?: PaymentRow[]
@@ -24,7 +23,7 @@ interface Step6Props {
 export type ItemRow = { description: string; cost: string }
 export type PaymentRow = { date: string; toothUnit: string; clinicalActivity: string; cost: string; payment: string }
 
-export default function Step6TreatmentPlan({ medicalHistoryId, patientId, doctorId, currency, initialItems, initialPayments, onComplete, onBack }: Step6Props) {
+export default function Step6TreatmentPlan({ medicalHistoryId, patientId, currency, initialItems, initialPayments, onComplete, onBack }: Step6Props) {
   const router = useRouter()
   const [items, setItems] = useState<ItemRow[]>(initialItems ?? [{ description: "", cost: "" }])
   const [payments, setPayments] = useState<PaymentRow[]>(initialPayments ?? [{ date: "", toothUnit: "", clinicalActivity: "", cost: "", payment: "" }])
@@ -100,8 +99,8 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, doctor
   if (success) {
     return (
       <div className="bg-white rounded-xl shadow-sm border border-outline-variant/10 p-12 flex flex-col items-center justify-center text-center gap-4">
-        <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center">
-          <span className="material-symbols-outlined text-green-600 text-4xl">check_circle</span>
+        <div className="w-16 h-16 rounded-full bg-success-container flex items-center justify-center">
+          <span className="material-symbols-outlined text-success text-4xl">check_circle</span>
         </div>
         <h2 className="text-xl font-bold text-on-surface">Historia clínica guardada</h2>
         <p className="text-secondary text-sm">Redirigiendo al expediente del paciente...</p>
@@ -162,7 +161,7 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, doctor
                   className="h-10 flex items-center justify-center text-error hover:bg-error/10 rounded-lg transition-colors"
                   aria-label="Eliminar fila"
                 >
-                  <span className="material-symbols-outlined text-[18px]">close</span>
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
                 </button>
               </div>
             ))}
@@ -212,11 +211,11 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, doctor
                   <input type="text" value={row.clinicalActivity} onChange={(e) => updatePayment(i, "clinicalActivity", e.target.value)} placeholder="Actividad" className={inputCls} />
                   <input type="number" value={row.cost} onChange={(e) => updatePayment(i, "cost", e.target.value)} placeholder="0.00" min={0} step="0.01" className={inputCls} />
                   <input type="number" value={row.payment} onChange={(e) => updatePayment(i, "payment", e.target.value)} placeholder="0.00" min={0} step="0.01" className={inputCls} />
-                  <div className={`h-10 flex items-center px-3 rounded-lg text-sm font-bold ${balance > 0 ? "text-error bg-error-container/20" : "text-green-700 bg-green-50"}`}>
+                  <div className={`h-10 flex items-center px-3 rounded-lg text-sm font-bold ${balance > 0 ? "text-error bg-error-container/20" : "text-success bg-success-surface"}`}>
                     {balance.toFixed(2)}
                   </div>
-                  <button type="button" onClick={() => removePayment(i)} className="h-10 flex items-center justify-center text-error hover:bg-error/10 rounded-lg transition-colors">
-                    <span className="material-symbols-outlined text-[18px]">close</span>
+                  <button type="button" aria-label={`Quitar pago ${i + 1}`} onClick={() => removePayment(i)} className="h-10 flex items-center justify-center text-error hover:bg-error/10 rounded-lg transition-colors">
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
                   </button>
                 </div>
               )
@@ -230,7 +229,7 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, doctor
             </button>
             <p className="text-sm font-bold text-on-surface">
               Saldo total:{" "}
-              <span className={totalBalance > 0 ? "text-error" : "text-green-600"}>
+              <span className={totalBalance > 0 ? "text-error" : "text-success"}>
                 {currency} {totalBalance.toFixed(2)}
               </span>
             </p>
@@ -253,7 +252,6 @@ export default function Step6TreatmentPlan({ medicalHistoryId, patientId, doctor
           <FileUploader
             medicalHistoryId={medicalHistoryId}
             patientId={patientId}
-            doctorId={doctorId}
             onUploadComplete={(att) => setUploadedFiles((prev) => [...prev, att])}
           />
           {uploadedFiles.length > 0 && (

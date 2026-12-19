@@ -4,7 +4,13 @@ export const metadata = {
   title: "Iniciar sesión — Morecedont",
 }
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reset?: string | string[] }>
+}) {
+  const { reset } = await searchParams
+
   return (
     <div className="bg-geometric min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
       {/* Decorative blobs */}
@@ -22,8 +28,7 @@ export default function LoginPage() {
         <div className="flex flex-col items-center mb-10">
           <div className="w-14 h-14 bg-gradient-to-br from-primary to-primary-container rounded-xl flex items-center justify-center shadow-lg mb-4">
             <span
-              className="material-symbols-outlined text-white text-[28px]"
-              style={{ fontVariationSettings: '"FILL" 1' }}
+              className="material-symbols-outlined material-symbols-filled text-white text-[28px]"
             >
               medical_services
             </span>
@@ -47,10 +52,19 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {reset === "ok" && (
+            <div
+              role="status"
+              className="flex items-center gap-2 px-3 py-2.5 mb-5 bg-primary-fixed rounded-lg text-on-primary-fixed text-sm"
+            >
+              <span className="material-symbols-outlined text-[16px] shrink-0">check_circle</span>
+              <span>Listo, tu contraseña cambió. Inicia sesión con la nueva.</span>
+            </div>
+          )}
           <LoginForm />
 
           {/* Divider */}
-          <div className="relative my-7" style={{ display: "none" }}>
+          <div className="relative my-7 hidden">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-outline-variant/20" />
             </div>
@@ -64,8 +78,7 @@ export default function LoginPage() {
           {/* Google SSO */}
           <button
             type="button"
-            style={{ display: "none" }}
-            className="w-full flex items-center justify-center gap-3 bg-surface-container-lowest/50 hover:bg-surface-container border border-outline-variant/30 text-on-surface font-medium text-sm py-3 rounded-lg transition-all duration-200"
+            className="w-full hidden items-center justify-center gap-3 bg-surface-container-lowest/50 hover:bg-surface-container border border-outline-variant/30 text-on-surface font-medium text-sm py-3 rounded-lg transition-all duration-200"
           >
             <svg
               aria-hidden="true"
@@ -106,14 +119,13 @@ export default function LoginPage() {
             </a>
             <a
               href="#"
-              style={{ display: "none" }}
-              className="hover:text-primary transition-colors"
+              className="hidden hover:text-primary transition-colors"
             >
               Cumplimiento HIPAA
             </a>
           </div>
           <div className="flex items-center gap-2 py-2 px-4 bg-surface-container-low rounded-full">
-            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-success-accent animate-pulse" />
             <span className="text-[10px] font-bold text-secondary uppercase tracking-widest">
               Todos los sistemas operacionales
             </span>

@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server"
+import { getProfile, getSessionUserId } from "@/lib/session"
 import Navbar from "./(home)/components/Navbar"
 import HeroSection from "./(home)/components/HeroSection"
 import ProblemSection from "./(home)/components/ProblemSection"
@@ -9,28 +9,22 @@ import ForWhomSection from "./(home)/components/ForWhomSection"
 import FAQSection from "./(home)/components/FAQSection"
 import CTASection from "./(home)/components/CTASection"
 import Footer from "./(home)/components/Footer"
+import LandingAnalytics from "./(home)/components/LandingAnalytics"
 
 export default async function HomePage() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const userId = await getSessionUserId()
 
-  let userStatus: "active" | "pending" | "rejected" | null = null
+  type UserStatus = "active" | "pending" | "rejected"
+  let userStatus: UserStatus | null = null
 
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("status")
-      .eq("id", user.id)
-      .single()
-
-    userStatus = (profile?.status as typeof userStatus) ?? "active"
+  if (userId) {
+    const profile = await getProfile()
+    userStatus = (profile?.status as UserStatus | undefined) ?? "active"
   }
 
   return (
     <>
-      <Navbar isAuthenticated={!!user} userStatus={userStatus} />
+      <Navbar isAuthenticated={!!userId} userStatus={userStatus} />
       <main>
         <HeroSection />
         <ProblemSection />
@@ -42,6 +36,7 @@ export default async function HomePage() {
         <CTASection />
       </main>
       <Footer />
+      <LandingAnalytics />
     </>
   )
 }

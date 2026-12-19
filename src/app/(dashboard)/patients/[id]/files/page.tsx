@@ -3,6 +3,7 @@ import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import { getPatientAttachmentsWithUrls } from "@/lib/actions/attachments"
 import PatientFilesGallery from "./PatientFilesGallery"
+import { canReadPatient, isOwner, resolvePatientRole } from "@/lib/patient-access"
 
 export default async function PatientFilesPage({
   params,
@@ -15,19 +16,27 @@ export default async function PatientFilesPage({
 
   const patient = await prisma.patients.findUnique({
     where: { id },
-    select: { full_name: true, id: true, current_doctor_id: true },
+    select: {
+      full_name: true,
+      id: true,
+      current_doctor_id: true,
+      patient_access: { where: { doctor_id: profile.id }, select: { level: true } },
+    },
   })
   if (!patient) notFound()
-  if (patient.current_doctor_id !== profile.id) notFound()
+  // Doctor actual o acceso compartido (ver o editar).
+  const role = resolvePatientRole(patient.current_doctor_id, patient.patient_access[0]?.level, profile.id)
+  if (!canReadPatient(role)) notFound()
 
   const result = await getPatientAttachmentsWithUrls(id)
   const attachments = result.attachments ?? []
 
   return (
     <PatientFilesGallery
-      patient={patient}
+      patient={{ id: patient.id, full_name: patient.full_name }}
       attachments={attachments}
       patientId={id}
+      canDelete={isOwner(role)}
     />
   )
 }

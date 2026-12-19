@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import type { PatientStatus } from "@/lib/patient-rules"
 
 export type RecentPatient = {
   id: string
@@ -8,7 +9,7 @@ export type RecentPatient = {
   idNumber: string | null
   lastVisit: string
   procedure: string | null
-  isActive: boolean
+  status: PatientStatus
 }
 
 const AVATAR_CLASSES = [
@@ -37,6 +38,21 @@ function getInitials(name: string): string {
     .toUpperCase()
 }
 
+const STATUS_BADGE: Record<PatientStatus, { label: string; className: string }> = {
+  active: { label: "activo", className: "bg-success-container text-success" },
+  inactive: { label: "inactivo", className: "bg-surface-container-highest text-secondary" },
+  first_visit_pending: { label: "primera consulta", className: "bg-warning-container text-warning" },
+}
+
+function StatusBadge({ status, className = "" }: { status: PatientStatus; className?: string }) {
+  const badge = STATUS_BADGE[status]
+  return (
+    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider whitespace-nowrap ${badge.className} ${className}`}>
+      {badge.label}
+    </span>
+  )
+}
+
 interface RecentPatientsTableProps {
   patients: RecentPatient[]
 }
@@ -53,17 +69,15 @@ export default function RecentPatientsTable({
             Ver todos
           </Link>
         </div>
-        <div className="flex-1 flex flex-col items-center justify-center p-10 sm:p-16 text-center gap-4">
-          <span className="material-symbols-outlined text-outline text-5xl">person_search</span>
-          <div>
-            <p className="font-bold text-on-surface mb-1">Aún no tienes pacientes registrados</p>
-            <p className="text-sm text-secondary">Agrega tu primer paciente para comenzar.</p>
+        <div className="flex-1 flex flex-col items-center justify-center p-10 sm:p-16 text-center gap-3">
+          <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+            <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">person_search</span>
           </div>
-          <Link
-            href="/patients/new"
-            className="inline-flex items-center justify-center h-11 px-6 bg-primary text-on-primary font-semibold rounded-lg hover:shadow-lg transition-all text-sm"
-          >
-            Agregar paciente
+          <p className="font-bold text-on-surface">Aún no tienes pacientes registrados</p>
+          <p className="text-sm text-secondary">Agrega tu primer paciente para comenzar.</p>
+          <Link href="/patients/new" className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add</span>
+            Nuevo paciente
           </Link>
         </div>
       </div>
@@ -122,15 +136,7 @@ export default function RecentPatientsTable({
                   {patient.procedure ?? "—"}
                 </td>
                 <td className="px-4 lg:px-6 py-4 text-right">
-                  {patient.isActive ? (
-                    <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-bold text-green-700">
-                      activo
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-500">
-                      inactivo
-                    </span>
-                  )}
+                  <StatusBadge status={patient.status} />
                 </td>
               </tr>
             ))}
@@ -155,15 +161,7 @@ export default function RecentPatientsTable({
                 <p className="text-xs text-outline truncate">{patient.procedure}</p>
               )}
             </div>
-            {patient.isActive ? (
-              <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-1 text-xs font-bold text-green-700 shrink-0">
-                activo
-              </span>
-            ) : (
-              <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500 shrink-0">
-                inactivo
-              </span>
-            )}
+            <StatusBadge status={patient.status} className="shrink-0" />
           </div>
         ))}
       </div>

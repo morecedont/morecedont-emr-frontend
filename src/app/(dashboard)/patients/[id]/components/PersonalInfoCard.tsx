@@ -1,9 +1,10 @@
 import Link from "next/link"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
+import { normalizeGender } from "@/lib/constants/patient"
 
 const lbl = "text-xs text-gray-400 uppercase tracking-wide mb-0.5"
-const val = "text-sm text-[#1E1E2F] font-medium"
+const val = "text-sm text-on-surface font-medium"
 
 export type PersonalInfo = {
   id: string
@@ -46,7 +47,7 @@ export default function PersonalInfoCard({
           <p className={val}>{patient.fullName}</p>
         </div>
         <div>
-          <p className={lbl}>DNI / ID</p>
+          <p className={lbl}>Cédula / ID</p>
           <p className={val}>{patient.idNumber ?? "—"}</p>
         </div>
         <div>
@@ -55,7 +56,7 @@ export default function PersonalInfoCard({
         </div>
         <div>
           <p className={lbl}>Género</p>
-          <p className={val}>{patient.gender ?? "—"}</p>
+          <p className={val}>{normalizeGender(patient.gender) || "—"}</p>
         </div>
         {patient.occupation && (
           <div>

@@ -32,8 +32,7 @@ export default async function PendingPage() {
             {/* Illustration */}
             <div className="relative inline-flex items-center justify-center w-32 h-32 bg-surface-container-low rounded-full mx-auto">
               <span
-                className="material-symbols-outlined text-primary text-[3.75rem] leading-none"
-                style={{ fontVariationSettings: '"FILL" 0, "wght" 300' }}
+                className="material-symbols-outlined material-symbols-light text-primary text-[3.75rem] leading-none"
               >
                 hourglass_empty
               </span>

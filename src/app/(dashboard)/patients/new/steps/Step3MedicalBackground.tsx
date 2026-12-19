@@ -295,7 +295,7 @@ export default function Step3MedicalBackground({
             Antecedentes médicos
           </h2>
           <p className="text-secondary mt-1 text-sm">
-            Seleccione las condiciones aplicables al paciente.
+            Selecciona las condiciones aplicables al paciente.
           </p>
         </div>
 
@@ -309,7 +309,7 @@ export default function Step3MedicalBackground({
               >
                 <div className="flex items-center gap-3 mb-5">
                   <div className={`w-9 h-9 ${card.iconBg} ${card.iconColor} rounded-lg flex items-center justify-center shrink-0`}>
-                    <span className="material-symbols-outlined text-[18px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+                    <span className="material-symbols-outlined material-symbols-filled text-[18px]">
                       {card.icon}
                     </span>
                   </div>
@@ -369,7 +369,7 @@ export default function Step3MedicalBackground({
                   <div>
                     <h3 className="font-bold text-on-surface text-sm">Antecedentes Familiares</h3>
                     <p className="text-xs text-secondary mt-0.5">
-                      Indique si algún familiar directo (padres, hermanos, abuelos) ha padecido las siguientes condiciones
+                      Indica si algún familiar directo (padres, hermanos, abuelos) ha padecido las siguientes condiciones
                     </p>
                   </div>
                 </div>
@@ -412,7 +412,7 @@ export default function Step3MedicalBackground({
                 <textarea
                   value={bgData.family_other}
                   onChange={(e) => setBgData((prev) => ({ ...prev, family_other: e.target.value }))}
-                  placeholder="Describa otros antecedentes familiares relevantes..."
+                  placeholder="Describe otros antecedentes familiares relevantes..."
                   rows={2}
                   className="w-full text-base bg-white border border-outline-variant/30 rounded-lg px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all resize-none"
                 />
@@ -482,6 +482,7 @@ export default function Step3MedicalBackground({
                   >
                     {tag}
                     <button
+                      aria-label={`Quitar alergia ${tag}`}
                       type="button"
                       onClick={() => removeTag(i)}
                       className="hover:opacity-70 leading-none"

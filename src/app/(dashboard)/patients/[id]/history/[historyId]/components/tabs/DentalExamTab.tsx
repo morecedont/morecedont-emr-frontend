@@ -24,6 +24,7 @@ export type DentalExamData = {
 } | null
 
 export type DentalExamTabProps = {
+  canEdit?: boolean
   exam: DentalExamData
   toothRecords: ToothRecord[]
   patientId: string
@@ -46,13 +47,14 @@ const ERUPTION_LABELS: Record<string, string> = {
   not_erupted: "No erupcionado",
 }
 
-export default function DentalExamTab({ exam, toothRecords, patientId, historyId }: DentalExamTabProps) {
+export default function DentalExamTab({ exam, toothRecords, patientId, historyId, canEdit = true }: DentalExamTabProps) {
   if (!exam) {
     return (
       <div className="py-12 text-center">
         <span className="material-symbols-outlined text-outline text-5xl">search</span>
         <p className="font-bold text-on-surface mt-3">Sin examen clínico registrado</p>
-        <p className="text-sm text-secondary mt-1">Completa el formulario de examen clínico.</p>
+        {canEdit && <p className="text-sm text-secondary mt-1">Completa el formulario de examen clínico.</p>}
+        {canEdit && (
         <a
           href={`/patients/${patientId}/history/${historyId}/edit`}
           className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg"
@@ -60,6 +62,7 @@ export default function DentalExamTab({ exam, toothRecords, patientId, historyId
           <span className="material-symbols-outlined text-[16px]">add</span>
           Agregar examen
         </a>
+        )}
       </div>
     )
   }
@@ -77,12 +80,14 @@ export default function DentalExamTab({ exam, toothRecords, patientId, historyId
       <div className="bg-surface-container-low rounded-xl p-5">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-extrabold text-on-surface">Lista de problemas</h3>
+          {canEdit && (
           <a
             href={`/patients/${patientId}/history/${historyId}/edit`}
             className="text-xs font-semibold text-sidebar-active hover:underline"
           >
             Editar
           </a>
+          )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {PROBLEMS.map(({ field, label }) => {
@@ -93,7 +98,7 @@ export default function DentalExamTab({ exam, toothRecords, patientId, historyId
                 <span className="text-sm text-on-surface">{label}</span>
                 <span
                   className={`px-3 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide ${
-                    isYes ? "bg-red-50 text-red-600" : "bg-surface-container text-outline"
+                    isYes ? "bg-error-surface text-error" : "bg-surface-container text-outline"
                   }`}
                 >
                   {isYes ? "SÍ" : "NO"}
@@ -106,7 +111,7 @@ export default function DentalExamTab({ exam, toothRecords, patientId, historyId
           {exam.eruption_status && (
             <div className="flex items-center justify-between py-2 border-b border-outline/10 last:border-0 sm:col-span-2">
               <span className="text-sm text-on-surface">Estado de erupción</span>
-              <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 uppercase tracking-wide">
+              <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-cat-blue-surface text-cat-blue uppercase tracking-wide">
                 {ERUPTION_LABELS[exam.eruption_status] ?? exam.eruption_status}
               </span>
             </div>
@@ -126,12 +131,14 @@ export default function DentalExamTab({ exam, toothRecords, patientId, historyId
       <div className="bg-surface-container-low rounded-xl p-5">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-extrabold text-on-surface">Odontograma</h3>
+          {canEdit && (
           <a
             href={`/patients/${patientId}/history/${historyId}/edit`}
             className="text-xs font-semibold text-sidebar-active hover:underline"
           >
             Editar
           </a>
+          )}
         </div>
         <div className="overflow-x-auto">
           <Odontogram toothRecords={toothRecords} readOnly />

@@ -1,7 +1,8 @@
 "use client"
 
-import { useState, useRef, useEffect, useCallback, useTransition } from "react"
-import { searchClinics, createClinic, associateClinic } from "@/lib/actions/clinics"
+import { useId, useState, useRef, useEffect, useCallback, useTransition } from "react"
+import { searchClinics, createClinic } from "@/lib/actions/clinics"
+import { clinicNameKey } from "@/lib/clinic-rules"
 
 export interface SelectedClinic {
   id: string
@@ -15,7 +16,6 @@ interface SearchResult {
   name: string
   address: string | null
   phone: string | null
-  isOwn: boolean
 }
 
 interface ClinicSelectorProps {
@@ -23,6 +23,8 @@ interface ClinicSelectorProps {
   doctorId: string
   onChange: (clinic: SelectedClinic | null) => void
   placeholder?: string
+  /** Nombre accesible del buscador cuando el <label> visible no apunta a él. */
+  ariaLabel?: string
 }
 
 const fieldCls =
@@ -31,12 +33,14 @@ const fieldCls =
 export default function ClinicSelector({
   value,
   onChange,
-  placeholder = "Buscar o crear clínica...",
+  placeholder = "Busca o crea una clínica",
+  ariaLabel = "Clínica",
 }: ClinicSelectorProps) {
   const [query, setQuery] = useState("")
   const [results, setResults] = useState<SearchResult[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [showDropdown, setShowDropdown] = useState(false)
+  const listId = useId()
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [createName, setCreateName] = useState("")
@@ -44,7 +48,9 @@ export default function ClinicSelector({
   const [createPhone, setCreatePhone] = useState("")
   const [isCreating, startCreating] = useTransition()
   const [createError, setCreateError] = useState<string | null>(null)
-  const [warning, setWarning] = useState<string | null>(null)
+
+  // "Crear «…»" no sale si ya tienes una clínica con ese nombre: se elige esa.
+  const canCreate = !!query.trim() && !results.some((r) => clinicNameKey(r.name) === clinicNameKey(query))
 
   const containerRef = useRef<HTMLDivElement>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -62,11 +68,6 @@ export default function ClinicSelector({
   }, [])
 
   const doSearch = useCallback(async (q: string) => {
-    if (q.trim().length < 1) {
-      setResults([])
-      setShowDropdown(false)
-      return
-    }
     setIsSearching(true)
     try {
       const res = await searchClinics(q)
@@ -84,10 +85,8 @@ export default function ClinicSelector({
     debounceRef.current = setTimeout(() => doSearch(val), 300)
   }
 
-  async function handleSelectExisting(result: SearchResult) {
-    if (!result.isOwn) {
-      await associateClinic(result.id)
-    }
+  // Solo salen las clínicas del doctor: cada doctor registra las suyas.
+  function handleSelectExisting(result: SearchResult) {
     onChange({ id: result.id, name: result.name, address: result.address, phone: result.phone })
     setShowDropdown(false)
     setQuery("")
@@ -121,7 +120,6 @@ export default function ClinicSelector({
         setCreateError(result.error)
         return
       }
-      if (result.warning) setWarning(result.warning)
       onChange({
         id: result.clinic!.id,
         name: result.clinic!.name,
@@ -138,7 +136,7 @@ export default function ClinicSelector({
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (!showDropdown) return
-    const totalItems = results.length + (query.trim() ? 1 : 0)
+    const totalItems = results.length + (canCreate ? 1 : 0)
     if (e.key === "ArrowDown") {
       e.preventDefault()
       setHighlightedIndex((i) => Math.min(i + 1, totalItems - 1))
@@ -149,10 +147,12 @@ export default function ClinicSelector({
       e.preventDefault()
       if (highlightedIndex >= 0 && highlightedIndex < results.length) {
         handleSelectExisting(results[highlightedIndex])
-      } else if (highlightedIndex === results.length && query.trim()) {
+      } else if (highlightedIndex === results.length && canCreate) {
         handleSelectCreate()
       }
     } else if (e.key === "Escape") {
+      // Cierra solo la lista, no el modal que la contiene.
+      e.stopPropagation()
       setShowDropdown(false)
       setHighlightedIndex(-1)
       inputRef.current?.blur()
@@ -163,32 +163,25 @@ export default function ClinicSelector({
   if (value) {
     return (
       <div className="space-y-2">
-        <div className="bg-[#F0F4FF] border border-sidebar-active rounded-lg p-3 flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2 min-w-0">
-            <span className="material-symbols-outlined text-sidebar-active text-[20px] shrink-0 mt-0.5">
-              local_hospital
-            </span>
-            <div className="min-w-0">
-              <p className="font-semibold text-on-surface text-sm truncate">{value.name}</p>
-              {value.address && (
-                <p className="text-xs text-secondary truncate">{value.address}</p>
-              )}
-            </div>
+        <div className="flex items-center gap-3 rounded-lg border border-primary bg-primary-fixed/40 py-1.5 pl-2 pr-1">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary-fixed text-primary" aria-hidden="true">
+            <span className="material-symbols-outlined text-[20px]! leading-none">local_hospital</span>
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-on-surface text-sm line-clamp-2 break-words">{value.name}</p>
+            {value.address && (
+              <p className="text-xs text-secondary truncate">{value.address}</p>
+            )}
           </div>
           <button
             type="button"
-            onClick={() => { onChange(null); setWarning(null) }}
-            className="shrink-0 text-secondary hover:text-error transition-colors"
-            aria-label="Limpiar selección"
+            onClick={() => onChange(null)}
+            className="h-11 px-4 shrink-0 flex items-center gap-2 text-sm font-semibold text-secondary rounded-lg hover:bg-surface-container transition-colors"
+            aria-label={`Cambiar clínica (${value.name})`}
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            Cambiar
           </button>
         </div>
-        {warning && (
-          <div className="bg-yellow-50 border border-yellow-200 text-yellow-700 text-sm rounded-lg p-3">
-            {warning}
-          </div>
-        )}
       </div>
     )
   }
@@ -196,7 +189,7 @@ export default function ClinicSelector({
   // Create form state
   if (showCreateForm) {
     return (
-      <div className="bg-[#F9FAFC] border border-outline-variant/20 rounded-lg p-4 space-y-4">
+      <div className="bg-surface border border-outline-variant/20 rounded-lg p-4 space-y-4">
         <h4 className="font-bold text-on-surface text-sm">Nueva clínica</h4>
         <div>
           <label className="block text-xs font-semibold text-secondary mb-1">
@@ -262,18 +255,25 @@ export default function ClinicSelector({
   return (
     <div ref={containerRef} className="relative">
       <div className="relative">
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-outline text-[18px] pointer-events-none">
-          search
+        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-secondary text-[20px]! leading-none pointer-events-none">
+          local_hospital
         </span>
         <input
           ref={inputRef}
           type="text"
+          role="combobox"
+          aria-expanded={showDropdown}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-label={ariaLabel}
           value={query}
           onChange={(e) => handleQueryChange(e.target.value)}
-          onFocus={() => { if (query.trim().length >= 1) setShowDropdown(true) }}
+          onFocus={() => { if (results.length || query.trim()) setShowDropdown(true); else doSearch("") }}
+          onClick={() => { if (!showDropdown) doSearch(query) }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="w-full h-11 text-base bg-white border border-outline-variant/40 rounded-lg pl-10 pr-10 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-outline/50"
+          autoComplete="off"
+          className="w-full h-11 text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg pl-10 pr-10 text-on-surface focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-outline/60"
         />
         {isSearching && (
           <span className="absolute right-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-outline text-[18px] animate-spin">
@@ -282,38 +282,37 @@ export default function ClinicSelector({
         )}
         {query && !isSearching && (
           <button
+            aria-label="Limpiar búsqueda"
             type="button"
             onClick={() => { setQuery(""); setResults([]); setShowDropdown(false) }}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface transition-colors"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         )}
       </div>
 
       {showDropdown && (
-        <div className="absolute z-50 w-full bg-white border border-outline-variant/20 rounded-lg shadow-lg mt-1 max-h-60 overflow-y-auto">
+        <div id={listId} role="listbox" className="absolute z-40 mt-1.5 w-full max-h-72 overflow-y-auto overscroll-contain rounded-xl bg-surface-container-lowest p-1 shadow-xl shadow-secondary/15 ring-1 ring-outline-variant/20">
+          {!results.length && !query.trim() && !isSearching && (
+            <p className="px-3 py-3 text-sm text-secondary">Todavía no tienes clínicas. Escribe el nombre para crear la primera.</p>
+          )}
           {results.map((r, i) => (
             <button
               key={r.id}
               type="button"
               onClick={() => handleSelectExisting(r)}
-              className={`w-full text-left px-4 py-3 flex items-start gap-3 border-b border-outline-variant/10 last:border-0 transition-colors ${
-                highlightedIndex === i ? "bg-[#F0F4FF]" : "hover:bg-[#F9FAFC]"
+              role="option"
+              aria-selected={highlightedIndex === i}
+              className={`w-full min-h-11 text-left rounded-lg px-2 py-1.5 flex items-center gap-3 transition-colors ${
+                highlightedIndex === i ? "bg-surface-container-low" : "hover:bg-surface-container-low"
               }`}
             >
-              <span className="material-symbols-outlined text-secondary text-[18px] shrink-0 mt-0.5">
-                local_hospital
+              <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary-fixed/60 text-primary">
+                <span className="material-symbols-outlined text-[20px]! leading-none">local_hospital</span>
               </span>
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-semibold text-on-surface">{r.name}</span>
-                  {r.isOwn && (
-                    <span className="bg-[#E6EAF5] text-sidebar-active text-[10px] font-bold rounded-full px-2 py-0.5 uppercase">
-                      Tu clínica
-                    </span>
-                  )}
-                </div>
+                <span className="block text-sm font-semibold text-on-surface">{r.name}</span>
                 {r.address && (
                   <p className="text-xs text-secondary truncate">{r.address}</p>
                 )}
@@ -321,17 +320,22 @@ export default function ClinicSelector({
             </button>
           ))}
 
-          {query.trim() && (
+          {canCreate && (
             <button
               type="button"
               onClick={handleSelectCreate}
-              className={`w-full text-left px-4 py-3 flex items-center gap-3 transition-colors ${
-                highlightedIndex === results.length ? "bg-[#F0F4FF]" : "hover:bg-[#F9FAFC]"
+              role="option"
+              aria-selected={highlightedIndex === results.length}
+              className={`w-full min-h-11 text-left rounded-lg px-2 py-1.5 flex items-center gap-3 transition-colors ${
+                highlightedIndex === results.length ? "bg-surface-container-low" : "hover:bg-surface-container-low"
               }`}
             >
-              <span className="material-symbols-outlined text-sidebar-active text-[18px] shrink-0">add</span>
-              <span className="text-sm text-sidebar-active font-semibold">
-                Crear &ldquo;{query}&rdquo; como nueva clínica
+              <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-on-primary">
+                <span className="material-symbols-outlined text-[20px]! leading-none">add</span>
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-primary truncate">Crear «{query.trim()}»</span>
+                <span className="block text-xs text-secondary">Queda guardada en tus clínicas</span>
               </span>
             </button>
           )}

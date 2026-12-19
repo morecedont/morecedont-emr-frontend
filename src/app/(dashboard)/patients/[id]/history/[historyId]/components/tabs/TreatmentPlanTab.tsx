@@ -21,18 +21,24 @@ export type TreatmentPayment = {
 }
 
 interface TreatmentPlanTabProps {
+  canEdit?: boolean
   items: TreatmentItem[]
   payments: TreatmentPayment[]
   currency: string
   historyId: string
 }
 
+// Receta de input del design system. text-base evita el zoom de iOS al enfocar y
+// h-11 deja el alto mínimo de 44 px para tocar.
+const inputCls =
+  "w-full h-11 px-3 text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+
 function fmt(val: string): string {
   const n = parseFloat(val)
   return isNaN(n) ? "0.00" : n.toFixed(2)
 }
 
-export default function TreatmentPlanTab({ items, payments, currency, historyId }: TreatmentPlanTabProps) {
+export default function TreatmentPlanTab({ items, payments, currency, historyId, canEdit = true }: TreatmentPlanTabProps) {
   const [showForm, setShowForm] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -45,9 +51,14 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
     payment: "",
   })
 
+  // Total del plan: suma de los ítems. Los totales de pagos salen de sus filas,
+  // con el mismo saldo por fila que guarda la base y que muestra el alta.
   const totalCost = items.reduce((acc, i) => acc + parseFloat(i.cost), 0)
+  const paymentBalance = (p: TreatmentPayment) =>
+    p.balance !== null ? parseFloat(p.balance) : parseFloat(p.cost) - parseFloat(p.payment)
+  const totalPaymentsCost = payments.reduce((acc, p) => acc + parseFloat(p.cost), 0)
   const totalPaid = payments.reduce((acc, p) => acc + parseFloat(p.payment), 0)
-  const totalBalance = totalCost - totalPaid
+  const totalBalance = payments.reduce((acc, p) => acc + paymentBalance(p), 0)
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -80,8 +91,12 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
         </div>
 
         {items.length === 0 ? (
-          <div className="px-5 pb-6 text-center">
-            <p className="text-sm text-secondary">Sin ítems de tratamiento registrados.</p>
+          <div className="flex flex-col items-center gap-2 px-5 pb-6 text-center">
+            <div className="w-12 h-12 rounded-full bg-surface-container-lowest flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-2xl">medical_services</span>
+            </div>
+            <p className="text-sm font-bold text-on-surface">Sin ítems de tratamiento</p>
+            <p className="text-sm text-secondary">Aún no hay procedimientos en este plan.</p>
           </div>
         ) : (
           <>
@@ -137,6 +152,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
       <div className="bg-surface-container-low rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4">
           <h3 className="font-extrabold text-on-surface">Historial de pagos</h3>
+          {canEdit && (
           <button
             onClick={() => setShowForm((v) => !v)}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-sidebar-active text-white text-xs font-semibold rounded-lg"
@@ -144,10 +160,11 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
             <span className="material-symbols-outlined text-[14px]">add</span>
             Agregar pago
           </button>
+          )}
         </div>
 
         {/* Inline add form */}
-        {showForm && (
+        {canEdit && showForm && (
           <form onSubmit={handleSubmit} className="mx-5 mb-4 p-4 bg-surface-container rounded-xl space-y-3">
             <p className="text-xs font-bold uppercase tracking-widest text-secondary mb-2">Nuevo pago</p>
             {error && <p className="text-xs text-error">{error}</p>}
@@ -158,7 +175,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
                   type="date"
                   value={form.payment_date}
                   onChange={(e) => setForm((f) => ({ ...f, payment_date: e.target.value }))}
-                  className="w-full h-9 px-3 text-sm bg-surface border border-outline/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-sidebar-active"
+                  className={inputCls}
                   required
                 />
               </div>
@@ -169,7 +186,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
                   value={form.tooth_unit}
                   onChange={(e) => setForm((f) => ({ ...f, tooth_unit: e.target.value }))}
                   placeholder="Ej: 14"
-                  className="w-full h-9 px-3 text-sm bg-surface border border-outline/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-sidebar-active"
+                  className={inputCls}
                 />
               </div>
               <div className="col-span-2 sm:col-span-3">
@@ -179,7 +196,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
                   value={form.clinical_activity}
                   onChange={(e) => setForm((f) => ({ ...f, clinical_activity: e.target.value }))}
                   placeholder="Ej: Endodoncia pieza 14"
-                  className="w-full h-9 px-3 text-sm bg-surface border border-outline/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-sidebar-active"
+                  className={inputCls}
                   required
                 />
               </div>
@@ -192,7 +209,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
                   value={form.cost}
                   onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))}
                   placeholder="0.00"
-                  className="w-full h-9 px-3 text-sm bg-surface border border-outline/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-sidebar-active"
+                  className={inputCls}
                 />
               </div>
               <div>
@@ -204,7 +221,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
                   value={form.payment}
                   onChange={(e) => setForm((f) => ({ ...f, payment: e.target.value }))}
                   placeholder="0.00"
-                  className="w-full h-9 px-3 text-sm bg-surface border border-outline/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-sidebar-active"
+                  className={inputCls}
                 />
               </div>
             </div>
@@ -228,8 +245,12 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
         )}
 
         {payments.length === 0 ? (
-          <div className="px-5 pb-6 text-center">
-            <p className="text-sm text-secondary">Sin pagos registrados.</p>
+          <div className="flex flex-col items-center gap-2 px-5 pb-6 text-center">
+            <div className="w-12 h-12 rounded-full bg-surface-container-lowest flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-2xl">history</span>
+            </div>
+            <p className="text-sm font-bold text-on-surface">Sin pagos registrados</p>
+            <p className="text-sm text-secondary">Los pagos del tratamiento aparecerán aquí.</p>
           </div>
         ) : (
           <>
@@ -248,7 +269,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
                 </thead>
                 <tbody>
                   {payments.map((p) => {
-                    const bal = p.balance !== null ? parseFloat(p.balance) : parseFloat(p.cost) - parseFloat(p.payment)
+                    const bal = paymentBalance(p)
                     return (
                       <tr key={p.id} className="border-b border-outline/10 last:border-0">
                         <td className="px-4 py-3 text-secondary whitespace-nowrap">
@@ -258,7 +279,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
                         <td className="px-4 py-3 text-on-surface">{p.clinical_activity}</td>
                         <td className="px-4 py-3 text-right text-on-surface">{fmt(p.cost)}</td>
                         <td className="px-4 py-3 text-right text-on-surface">{fmt(p.payment)}</td>
-                        <td className={`px-4 py-3 text-right font-semibold ${bal <= 0 ? "text-green-600" : "text-error"}`}>
+                        <td className={`px-4 py-3 text-right font-semibold ${bal <= 0 ? "text-success" : "text-error"}`}>
                           {bal.toFixed(2)}
                         </td>
                       </tr>
@@ -268,9 +289,9 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
                 <tfoot>
                   <tr className="border-t-2 border-outline/20">
                     <td colSpan={3} className="px-4 py-3 text-right font-extrabold text-on-surface">Totales</td>
-                    <td className="px-4 py-3 text-right font-extrabold text-on-surface">{totalCost.toFixed(2)}</td>
+                    <td className="px-4 py-3 text-right font-extrabold text-on-surface">{totalPaymentsCost.toFixed(2)}</td>
                     <td className="px-4 py-3 text-right font-extrabold text-on-surface">{totalPaid.toFixed(2)}</td>
-                    <td className={`px-4 py-3 text-right font-extrabold ${totalBalance <= 0 ? "text-green-600" : "text-error"}`}>
+                    <td className={`px-4 py-3 text-right font-extrabold ${totalBalance <= 0 ? "text-success" : "text-error"}`}>
                       {totalBalance.toFixed(2)}
                     </td>
                   </tr>
@@ -281,7 +302,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
             {/* Mobile cards */}
             <div className="md:hidden divide-y divide-outline/10">
               {payments.map((p) => {
-                const bal = p.balance !== null ? parseFloat(p.balance) : parseFloat(p.cost) - parseFloat(p.payment)
+                const bal = paymentBalance(p)
                 return (
                   <div key={p.id} className="px-5 py-3 space-y-1">
                     <div className="flex justify-between">
@@ -294,7 +315,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
                     <div className="flex gap-4 text-xs">
                       <span className="text-secondary">Costo: {fmt(p.cost)}</span>
                       <span className="text-secondary">Abono: {fmt(p.payment)}</span>
-                      <span className={`font-semibold ${bal <= 0 ? "text-green-600" : "text-error"}`}>
+                      <span className={`font-semibold ${bal <= 0 ? "text-success" : "text-error"}`}>
                         Saldo: {bal.toFixed(2)}
                       </span>
                     </div>
@@ -302,9 +323,9 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId 
                 )
               })}
               <div className="px-5 py-3 grid grid-cols-3 gap-2 text-xs font-bold">
-                <span>Total: {totalCost.toFixed(2)}</span>
+                <span>Costo: {totalPaymentsCost.toFixed(2)}</span>
                 <span>Abonado: {totalPaid.toFixed(2)}</span>
-                <span className={totalBalance <= 0 ? "text-green-600" : "text-error"}>Saldo: {totalBalance.toFixed(2)}</span>
+                <span className={totalBalance <= 0 ? "text-success" : "text-error"}>Saldo: {totalBalance.toFixed(2)}</span>
               </div>
             </div>
           </>

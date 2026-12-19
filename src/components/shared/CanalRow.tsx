@@ -1,6 +1,8 @@
 "use client"
 
+import { useId } from "react"
 import { CANAL_CODES, type CanalEntry } from "@/lib/constants/endodontics"
+import Select from "@/components/shared/Select"
 
 interface CanalRowProps {
   canal: CanalEntry
@@ -17,6 +19,7 @@ const selectCls =
 const labelCls = "block text-xs font-semibold text-secondary mb-1"
 
 export default function CanalRow({ canal, index, onChange, onRemove, readOnly }: CanalRowProps) {
+  const uid = useId()
   const isCustom = canal.canal_code === "custom"
 
   function handleCodeChange(code: string) {
@@ -36,26 +39,27 @@ export default function CanalRow({ canal, index, onChange, onRemove, readOnly }:
       <div className="flex flex-col gap-3 md:hidden">
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1">
-            <p className={labelCls}>Canal</p>
-            <select
+            <label htmlFor={`${uid}-code-m`} className={labelCls}>Canal</label>
+            <Select
+              id={`${uid}-code-m`}
               value={canal.canal_code || ""}
-              onChange={(e) => handleCodeChange(e.target.value)}
+              onChange={handleCodeChange}
               disabled={readOnly}
               className={selectCls}
-            >
-              <option value="">Seleccionar</option>
-              {CANAL_CODES.map((c) => (
-                <option key={c.code} value={c.code}>{c.label}</option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "Seleccionar" },
+                ...CANAL_CODES.map((c) => ({ value: c.code, label: c.label })),
+              ]}
+            />
           </div>
           {!readOnly && (
             <button
+              aria-label={`Quitar conducto ${index + 1}`}
               type="button"
               onClick={() => onRemove(index)}
               className="mt-6 w-8 h-8 flex items-center justify-center text-red-400 hover:text-red-600 transition-colors shrink-0"
             >
-              <span className="material-symbols-outlined text-[18px]">close</span>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
             </button>
           )}
         </div>
@@ -115,18 +119,18 @@ export default function CanalRow({ canal, index, onChange, onRemove, readOnly }:
       {/* Desktop: horizontal layout */}
       <div className="hidden md:flex items-end gap-3">
         <div className="flex-shrink-0 w-48">
-          <p className={labelCls}>Canal</p>
-          <select
+          <label htmlFor={`${uid}-code-d`} className={labelCls}>Canal</label>
+          <Select
+            id={`${uid}-code-d`}
             value={canal.canal_code || ""}
-            onChange={(e) => handleCodeChange(e.target.value)}
+            onChange={handleCodeChange}
             disabled={readOnly}
             className={selectCls}
-          >
-            <option value="">Seleccionar</option>
-            {CANAL_CODES.map((c) => (
-              <option key={c.code} value={c.code}>{c.label}</option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: "Seleccionar" },
+              ...CANAL_CODES.map((c) => ({ value: c.code, label: c.label })),
+            ]}
+          />
         </div>
         {isCustom && (
           <div className="w-32">
@@ -179,11 +183,12 @@ export default function CanalRow({ canal, index, onChange, onRemove, readOnly }:
         </div>
         {!readOnly && (
           <button
+            aria-label={`Quitar conducto ${index + 1}`}
             type="button"
             onClick={() => onRemove(index)}
             className="mb-0.5 w-8 h-9 flex items-center justify-center text-red-400 hover:text-red-600 transition-colors shrink-0"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         )}
       </div>

@@ -2,7 +2,20 @@
 
 import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
-import { deleteStorageFile, getSignedUrls } from "@/lib/storage"
+import {
+  canReadHistory,
+  canReadPatient,
+  editableHistoryWhere,
+  getHistoryAccess,
+  getPatientRole,
+} from "@/lib/patient-access"
+import {
+  createSignedUploadUrl,
+  deleteStorageFile,
+  getSignedUrls,
+  storageFileExists,
+} from "@/lib/storage"
+import { MAX_UPLOAD_BYTES, buildStoragePath, isAllowedUpload } from "@/lib/storage-utils"
 import { revalidatePath } from "next/cache"
 
 export type AttachmentRecord = {
@@ -15,7 +28,41 @@ export type AttachmentRecord = {
   description?: string | null
 }
 
-// Save attachment metadata to DB after client uploads to storage
+/**
+ * Paso 1 de la subida: valida que la historia sea de un paciente del doctor de la
+ * sesión, arma la ruta en su carpeta y devuelve una URL firmada para subir ese
+ * archivo desde el navegador. Después se llama a saveAttachment con la ruta.
+ */
+export async function createAttachmentUpload(data: {
+  medicalHistoryId: string
+  fileName: string
+  fileType: string
+  fileSize: number
+}): Promise<{ upload?: { path: string; signedUrl: string }; error?: string }> {
+  const profile = await requireActiveProfile()
+  if (!profile) return { error: "No autorizado" }
+
+  if (!data.fileName || typeof data.fileSize !== "number" || data.fileSize <= 0) {
+    return { error: "Archivo no válido" }
+  }
+  if (data.fileSize > MAX_UPLOAD_BYTES) return { error: "Supera el límite de 150 MB" }
+  if (!isAllowedUpload(data.fileType ?? "", data.fileName)) return { error: "Tipo de archivo no permitido" }
+
+  // Sube el doctor actual o quien tiene acceso "edit". La ruta va siempre a la
+  // carpeta del doctor de la sesión.
+  const history = await prisma.medical_histories.findFirst({
+    where: editableHistoryWhere(data.medicalHistoryId, profile.id),
+    select: { id: true, patient_id: true },
+  })
+  if (!history) return { error: "No autorizado" }
+
+  const path = buildStoragePath(profile.id, history.patient_id, history.id, data.fileName)
+  const signedUrl = await createSignedUploadUrl(path)
+  if (!signedUrl) return { error: "No se pudo preparar la subida. Intenta de nuevo." }
+  return { upload: { path, signedUrl } }
+}
+
+// Paso 2: registra el archivo en la base, una vez que llegó al bucket.
 export async function saveAttachment(data: {
   medicalHistoryId: string
   patientId: string
@@ -29,13 +76,11 @@ export async function saveAttachment(data: {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
-  const history = await prisma.medical_histories.findUnique({
-    where: { id: data.medicalHistoryId },
-    include: { patients: { select: { current_doctor_id: true } } },
+  const history = await prisma.medical_histories.findFirst({
+    where: editableHistoryWhere(data.medicalHistoryId, profile.id),
+    select: { id: true, patient_id: true },
   })
-  if (!history || history.patients.current_doctor_id !== profile.id) {
-    return { error: "No autorizado" }
-  }
+  if (!history) return { error: "No autorizado" }
 
   // El archivo tiene que estar en la carpeta del doctor de la sesión, para este
   // paciente y esta historia (la ruta que arma buildStoragePath).
@@ -47,6 +92,9 @@ export async function saveAttachment(data: {
     fileName.includes("/")
   ) {
     return { error: "No autorizado" }
+  }
+  if (!(await storageFileExists(data.fileUrl))) {
+    return { error: "El archivo no terminó de subirse. Intenta de nuevo." }
   }
 
   const attachment = await prisma.attachments.create({
@@ -83,13 +131,10 @@ export async function getAttachmentsWithUrls(
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
-  const history = await prisma.medical_histories.findUnique({
-    where: { id: medicalHistoryId },
-    include: { patients: { select: { current_doctor_id: true } } },
-  })
-
-  if (!history) return { error: "No encontrado" }
-  if (history.patients.current_doctor_id !== profile.id) return { error: "No autorizado" }
+  // Lee quien puede leer la historia: acceso al paciente, o porque la creó.
+  const access = await getHistoryAccess(medicalHistoryId, profile.id)
+  if (!access) return { error: "No encontrado" }
+  if (!canReadHistory(access.role, access.isCreator)) return { error: "No autorizado" }
 
   const attachments = await prisma.attachments.findMany({
     where: { medical_history_id: medicalHistoryId },
@@ -131,11 +176,10 @@ export async function getPatientAttachmentsWithUrls(
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
-  const patient = await prisma.patients.findUnique({
-    where: { id: patientId },
-    select: { current_doctor_id: true },
-  })
-  if (!patient || patient.current_doctor_id !== profile.id) return { error: "No autorizado" }
+  // Todos los archivos del paciente: doctor actual o acceso compartido.
+  if (!canReadPatient(await getPatientRole(patientId, profile.id))) {
+    return { error: "No autorizado" }
+  }
 
   const attachments = await prisma.attachments.findMany({
     where: {

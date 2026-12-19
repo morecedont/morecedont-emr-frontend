@@ -14,7 +14,8 @@ Lo leen las skills de MAE Labs (`mae-cierre`, `mae-clickup`, `mae-security-gate`
 - `npm run lint`
 - `npx tsc --noEmit` (necesita el cliente de Prisma: `npx prisma generate` si falla por tipos de `@prisma/client`)
 - `npm run build` (`prisma generate && next build`; necesita las env de `.env`)
-- **Tests:** el repo no tiene suite ni CI. No inventar `npm test`.
+- **Tests:** no hay `npm test`. Están `npm run test:unit`, `npm run test:migrate-accounts` (con `npm run db:local`) y `npm run test:e2e` (con la base local y `next dev`; ver `scripts/e2e/README.md`).
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`) corre lint, tipos, unitarias, build, migración y e2e en cada PR. Se lee con `gh pr checks <n>`; el check se llama "Lint, tipos, build y pruebas".
 
 ## Diseño
 - **Skills de diseño que mandan:** `.claude/skills/design-system/SKILL.md`, `.claude/skills/responsive-mobile-first/SKILL.md` y `DESIGN.md`. El hook `.claude/hooks/responsive-check.sh` bloquea al escribir `.tsx` y `.jsx`.

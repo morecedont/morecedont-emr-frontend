@@ -16,7 +16,7 @@ interface NewPatientWizardProps {
 
 const EMPTY_PERSONAL: PersonalFormData = {
   fullName: "", idNumber: "", dateOfBirth: "", gender: "",
-  bloodType: "", occupation: "", phone: "", email: "", address: "",
+  bloodType: "", occupation: "", phone: "", email: "", noEmail: false, address: "",
 }
 
 const EMPTY_EMERGENCY: EmergencyFormData = {
@@ -94,7 +94,6 @@ export default function NewPatientWizard({ doctorId }: NewPatientWizardProps) {
         <Step6TreatmentPlan
           medicalHistoryId={medicalHistoryId}
           patientId={patientId}
-          doctorId={doctorId}
           currency={emergencyData.currency}
           onBack={() => setStep(5)}
         />

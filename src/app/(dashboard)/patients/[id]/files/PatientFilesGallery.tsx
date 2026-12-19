@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { formatDistanceToNow } from "date-fns"
@@ -16,9 +17,11 @@ interface Props {
   patient: { id: string; full_name: string }
   attachments: PatientAttachmentRecord[]
   patientId: string
+  /** Solo el doctor actual del paciente borra archivos (no quien tiene acceso compartido). */
+  canDelete: boolean
 }
 
-export default function PatientFilesGallery({ patient, attachments: initialAttachments, patientId }: Props) {
+export default function PatientFilesGallery({ patient, attachments: initialAttachments, patientId, canDelete }: Props) {
   const [attachments, setAttachments] = useState(initialAttachments)
   const [activeFilter, setActiveFilter] = useState<FilterType>("all")
   const [previewFile, setPreviewFile] = useState<PatientAttachmentRecord | null>(null)
@@ -83,24 +86,24 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
     setPreviewFiles(groupFiles)
   }
 
-  const filterLabels: { key: FilterType; label: string }[] = [
-    { key: "all", label: "Todos" },
-    { key: "image", label: "Imágenes" },
-    { key: "pdf", label: "PDFs" },
-    { key: "dicom", label: "DICOM" },
+  const filterLabels: { key: FilterType; label: string; empty: string }[] = [
+    { key: "all", label: "Todos", empty: "No hay archivos" },
+    { key: "image", label: "Imágenes", empty: "No hay imágenes" },
+    { key: "pdf", label: "PDFs", empty: "No hay archivos PDF" },
+    { key: "dicom", label: "DICOM", empty: "No hay archivos DICOM" },
   ]
 
   return (
     <div className="min-h-screen bg-surface-container-low">
       <div className="px-4 sm:px-6 lg:px-8 pt-4 pb-2">
         <nav className="flex items-center gap-1.5 text-xs font-medium text-secondary flex-wrap">
-          <Link href="/patients" className="hover:text-[#4C6FFF] transition-colors">
+          <Link href="/patients" className="hover:text-primary transition-colors">
             Pacientes
           </Link>
           <span className="material-symbols-outlined text-[14px]">chevron_right</span>
           <Link
             href={`/patients/${patientId}`}
-            className="hover:text-[#4C6FFF] transition-colors truncate max-w-[120px]"
+            className="hover:text-primary transition-colors truncate max-w-[120px]"
           >
             {patient.full_name}
           </Link>
@@ -126,20 +129,13 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
 
         {/* Filters + empty state */}
         {attachments.length === 0 ? (
-          <div className="flex flex-col items-center gap-4 py-20 text-center">
-            <span className="material-symbols-outlined text-[52px] text-secondary/30">
-              attach_file
-            </span>
-            <p className="text-base font-semibold text-on-surface">
-              Este paciente no tiene archivos adjuntos
-            </p>
-            <p className="text-sm text-secondary max-w-sm">
-              Los archivos se adjuntan desde dentro de cada historia clínica
-            </p>
-            <Link
-              href={`/patients/${patientId}`}
-              className="mt-2 h-10 px-5 inline-flex items-center gap-2 bg-[#4C6FFF] text-white text-sm font-semibold rounded-xl shadow-sm hover:bg-[#3B5EEE] transition-colors"
-            >
+          <div className="flex flex-col items-center gap-3 py-20 text-center">
+            <div className="w-16 h-16 rounded-full bg-surface-container-lowest flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">attach_file</span>
+            </div>
+            <p className="font-bold text-on-surface">Este paciente no tiene archivos</p>
+            <p className="text-sm text-secondary">Los archivos se adjuntan desde cada historia clínica.</p>
+            <Link href={`/patients/${patientId}`} className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
               Ver historias
             </Link>
           </div>
@@ -153,8 +149,8 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                   onClick={() => setActiveFilter(key)}
                   className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
                     activeFilter === key
-                      ? "bg-[#4C6FFF] text-white"
-                      : "bg-[#E6EAF5] text-[#6B7280] hover:bg-[#d5dcf0]"
+                      ? "bg-primary text-white"
+                      : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high"
                   }`}
                 >
                   {label}
@@ -164,19 +160,15 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
 
             {/* No results for filter */}
             {groupedByHistory.length === 0 ? (
-              <div className="flex flex-col items-center gap-4 py-16 text-center">
-                <span className="material-symbols-outlined text-[44px] text-secondary/30">
-                  filter_list
-                </span>
-                <p className="text-sm font-semibold text-on-surface">
-                  No hay archivos de tipo{" "}
-                  {filterLabels.find((f) => f.key === activeFilter)?.label.toLowerCase()} para este paciente
-                </p>
-                <button
-                  onClick={() => setActiveFilter("all")}
-                  className="h-9 px-4 text-sm font-semibold text-[#4C6FFF] border border-[#4C6FFF]/30 rounded-xl hover:bg-[#4C6FFF]/5 transition-colors"
-                >
-                  Ver todos
+              <div className="flex flex-col items-center gap-3 py-16 text-center">
+                <div className="w-16 h-16 rounded-full bg-surface-container-lowest flex items-center justify-center">
+                  <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">filter_list</span>
+                </div>
+                <p className="font-bold text-on-surface">Sin resultados</p>
+                <p className="text-sm text-secondary">{filterLabels.find((f) => f.key === activeFilter)?.empty} para este paciente.</p>
+                <button type="button" onClick={() => setActiveFilter("all")} className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[16px]">close</span>
+                  Limpiar filtros
                 </button>
               </div>
             ) : (
@@ -186,23 +178,23 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                     {/* Group header */}
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
                       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                        <span className="text-sm font-semibold text-[#1E1E2F]">
+                        <span className="text-sm font-semibold text-on-surface">
                           Historia Clínica —{" "}
                           {format(new Date(group.historyCreatedAt), "MMM yyyy", { locale: es })}
                         </span>
                         {group.clinicName && (
-                          <span className="bg-[#E6EAF5] text-[#6B7280] text-xs px-2 py-0.5 rounded-full">
+                          <span className="bg-surface-container text-on-surface-variant text-xs px-2 py-0.5 rounded-full">
                             {group.clinicName}
                           </span>
                         )}
-                        <span className="text-xs text-[#9CA3AF]">
+                        <span className="text-xs text-outline">
                           {group.files.length}{" "}
                           {group.files.length === 1 ? "archivo" : "archivos"}
                         </span>
                       </div>
                       <Link
                         href={`/patients/${patientId}/history/${group.historyId}`}
-                        className="text-xs text-[#4C6FFF] hover:underline flex items-center gap-1 self-start sm:self-auto"
+                        className="text-xs text-primary hover:underline flex items-center gap-1 self-start sm:self-auto"
                       >
                         Ver historia
                         <span className="material-symbols-outlined text-[12px]">arrow_forward</span>
@@ -223,27 +215,31 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                           >
                             {/* Thumbnail — clickable for preview */}
                             <button
+                              aria-label={`Ver archivo ${file.fileName}`}
                               onClick={() => openPreview(file, group.files)}
                               className="aspect-square relative overflow-hidden w-full hover:opacity-90 transition-opacity"
                             >
                               {category === "image" && file.signedUrl ? (
-                                <img
+                                <Image
                                   src={file.signedUrl}
                                   alt={file.fileName}
-                                  className="w-full h-full object-cover"
+                                  fill
+                                  unoptimized
+                                  sizes="(min-width: 768px) 25vw, 50vw"
+                                  className="object-cover"
                                 />
                               ) : category === "pdf" ? (
-                                <div className="w-full h-full bg-[#E6EAF5] flex flex-col items-center justify-center gap-2">
-                                  <span className="material-symbols-outlined text-[#4C6FFF] text-[40px]">
+                                <div className="w-full h-full bg-surface-container flex flex-col items-center justify-center gap-2">
+                                  <span className="material-symbols-outlined text-primary text-[40px]" aria-hidden="true">
                                     picture_as_pdf
                                   </span>
-                                  <span className="text-xs font-bold text-[#4C6FFF] uppercase tracking-widest">
+                                  <span className="text-xs font-bold text-primary uppercase tracking-widest">
                                     PDF
                                   </span>
                                 </div>
                               ) : category === "dicom" ? (
-                                <div className="w-full h-full bg-[#2E3A59] flex flex-col items-center justify-center gap-2">
-                                  <span className="material-symbols-outlined text-white/70 text-[40px]">
+                                <div className="w-full h-full bg-brand-footer flex flex-col items-center justify-center gap-2">
+                                  <span className="material-symbols-outlined text-white/70 text-[40px]" aria-hidden="true">
                                     biotech
                                   </span>
                                   <span className="text-xs font-bold text-white/70 uppercase tracking-widest">
@@ -252,7 +248,7 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                                 </div>
                               ) : (
                                 <div className="w-full h-full bg-surface-container flex flex-col items-center justify-center gap-2">
-                                  <span className="material-symbols-outlined text-secondary text-[40px]">
+                                  <span className="material-symbols-outlined text-secondary text-[40px]" aria-hidden="true">
                                     draft
                                   </span>
                                 </div>
@@ -273,7 +269,7 @@ export default function PatientFilesGallery({ patient, attachments: initialAttac
                                 </p>
                               </div>
 
-                              {isConfirming ? (
+                              {!canDelete ? null : isConfirming ? (
                                 <div className="flex items-center gap-1.5">
                                   <p className="text-[11px] text-error flex-1">¿Eliminar?</p>
                                   <button

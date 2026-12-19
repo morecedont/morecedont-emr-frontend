@@ -1,6 +1,8 @@
 "use client"
 
 import { format, addMinutes } from "date-fns"
+import { venezuelaDate, venezuelaTime } from "@/lib/venezuela-time"
+import { parseDateValue } from "@/components/shared/DatePicker"
 import { es } from "date-fns/locale"
 import type { Appointment, AppointmentStatus } from "@/types/appointments"
 
@@ -27,24 +29,26 @@ function capitalize(s: string) {
 interface AgendaViewProps {
   appointments: Appointment[]
   onAppointmentClick?: (appointment: Appointment) => void
+  onNewAppointment: () => void
 }
 
 export default function AgendaView({
   appointments,
   onAppointmentClick,
+  onNewAppointment,
 }: AgendaViewProps) {
   if (appointments.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center text-center py-20 px-6">
-        <span className="material-symbols-outlined text-secondary/40 text-5xl mb-3">
-          event_busy
-        </span>
-        <p className="font-headline font-bold text-on-surface">
-          Sin citas este mes
-        </p>
-        <p className="text-sm text-on-surface-variant mt-1">
-          Tocá el botón + para agendar la primera.
-        </p>
+      <div className="flex flex-col items-center justify-center gap-3 text-center py-20 px-6">
+        <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
+          <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">event_busy</span>
+        </div>
+        <p className="font-bold text-on-surface">Sin citas este mes</p>
+        <p className="text-sm text-secondary">Agenda la primera cita del mes.</p>
+        <button type="button" onClick={onNewAppointment} className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
+          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add</span>
+          Agendar cita
+        </button>
       </div>
     )
   }
@@ -52,7 +56,7 @@ export default function AgendaView({
   // Agrupar por día, manteniendo el orden ascendente que viene del server.
   const groups = new Map<string, Appointment[]>()
   for (const a of appointments) {
-    const key = format(new Date(a.scheduled_at), "yyyy-MM-dd")
+    const key = venezuelaDate(new Date(a.scheduled_at))
     const bucket = groups.get(key)
     if (bucket) bucket.push(a)
     else groups.set(key, [a])
@@ -61,7 +65,7 @@ export default function AgendaView({
   return (
     <div className="flex flex-col gap-8 px-4 pb-28">
       {[...groups.entries()].map(([key, dayAppts]) => {
-        const dayDate = new Date(dayAppts[0].scheduled_at)
+        const dayDate = parseDateValue(key) ?? new Date(dayAppts[0].scheduled_at)
         return (
           <section key={key}>
             <header className="mb-4">
@@ -99,7 +103,7 @@ export default function AgendaView({
                               : "text-teal-accent"
                           }`}
                         >
-                          {format(start, "HH:mm")} - {format(end, "HH:mm")}
+                          {venezuelaTime(start)} - {venezuelaTime(end)}
                         </span>
                         <h3 className="font-headline font-extrabold text-on-surface text-lg truncate">
                           {a.patient.full_name}

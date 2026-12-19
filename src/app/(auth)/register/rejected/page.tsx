@@ -1,28 +1,13 @@
 import Link from "next/link"
-import { createClient } from "@/lib/supabase/server"
+import { getProfile } from "@/lib/session"
 
 export const metadata = {
   title: "Solicitud rechazada — Morecedont",
 }
 
 export default async function RejectedPage() {
-  const supabase = await createClient()
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  let rejectionReason: string | null = null
-
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("rejection_reason")
-      .eq("id", user.id)
-      .single()
-
-    rejectionReason = profile?.rejection_reason ?? null
-  }
+  const profile = await getProfile()
+  const rejectionReason = profile?.rejection_reason ?? null
 
   return (
     <div className="bg-background min-h-screen flex flex-col items-center justify-center p-6">

@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
 import { Inter, Manrope } from "next/font/google"
-import Script from "next/script"
 import "./globals.css"
 
 const inter = Inter({
@@ -36,23 +35,17 @@ export default function RootLayout({
       className={`${inter.variable} ${manrope.variable} h-full antialiased scroll-smooth`}
     >
       <head>
+        {/* display=block: mientras la fuente de íconos carga no se muestra su nombre
+            ("mail", "lock"…) como texto. El tamaño fijo está en globals.css.
+            La regla de ESLint piensa en fuentes de texto; en una de íconos, block es lo indicado. */}
+        {/* eslint-disable-next-line @next/next/google-font-display */}
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block"
         />
       </head>
       <body className="min-h-full flex flex-col font-body text-on-surface bg-background">
         {children}
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-7F59XEEHLN"
-          strategy="afterInteractive"
-        />
-        <Script id="gtag-init" strategy="afterInteractive">{`
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-          gtag('config', 'G-7F59XEEHLN');
-        `}</Script>
       </body>
     </html>
   )

@@ -171,7 +171,7 @@ export default function Step4DentalExam({ medicalHistoryId, patientId, initialDa
           Examen clínico y odontograma
         </h2>
         <p className="text-secondary mt-1 text-sm">
-          Registre los problemas detectados y el estado de cada pieza dental.
+          Registra los problemas detectados y el estado de cada pieza dental.
         </p>
       </div>
 
@@ -209,7 +209,7 @@ export default function Step4DentalExam({ medicalHistoryId, patientId, initialDa
               type="text"
               value={examData.problem_other}
               onChange={(e) => setExamData((prev) => ({ ...prev, problem_other: e.target.value }))}
-              placeholder="Describa otro problema detectado"
+              placeholder="Describe otro problema detectado"
               className={inputCls}
             />
           </div>
@@ -274,7 +274,7 @@ export default function Step4DentalExam({ medicalHistoryId, patientId, initialDa
           </div>
           <p className="mt-2 flex items-center gap-1 text-xs text-secondary sm:hidden">
             <span className="material-symbols-outlined text-[14px]">swipe</span>
-            Deslizá horizontalmente para ver todas las piezas.
+            Desliza horizontalmente para ver todas las piezas.
           </p>
         </div>
 
@@ -294,11 +294,12 @@ export default function Step4DentalExam({ medicalHistoryId, patientId, initialDa
               <div className="flex items-center justify-between mb-3">
                 <h4 className="font-bold text-on-surface">Diente {openTooth}</h4>
                 <button
+                  aria-label="Cerrar selector de estado"
                   type="button"
                   onClick={() => setOpenTooth(null)}
                   className="h-11 w-11 flex items-center justify-center rounded-lg text-secondary hover:bg-surface-container transition-colors"
                 >
-                  <span className="material-symbols-outlined">close</span>
+                  <span className="material-symbols-outlined" aria-hidden="true">close</span>
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

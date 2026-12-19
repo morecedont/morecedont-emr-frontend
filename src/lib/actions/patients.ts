@@ -2,9 +2,14 @@
 
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
-import { Prisma } from "@prisma/client"
+import { Prisma, type pain_relief } from "@prisma/client"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { deleteStorageFile } from "@/lib/storage"
+import { syncTransferredAppointments } from "@/lib/google/transfer-sync"
+import { editableHistoryWhere } from "@/lib/patient-access"
+import { normalizeGender } from "@/lib/constants/patient"
+import { resolvePatientEmail } from "@/lib/patient-email"
+import { isOwnClinic, ownClinicFor } from "@/lib/clinic-access"
 
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
@@ -31,11 +36,43 @@ export async function searchDoctors(query: string) {
 
 // ─── Transfer patient to another doctor ──────────────────────────────────────
 
+// Citas que pasan al doctor nuevo con el traspaso: las futuras que siguen en pie.
+// Las pasadas, las canceladas y las cerradas quedan con quien las atendió.
+function movableAppointmentsWhere(patientId: string, doctorId: string) {
+  return {
+    patient_id: patientId,
+    doctor_id: doctorId,
+    scheduled_at: { gte: new Date() },
+    status: { in: ["scheduled", "confirmed"] as ("scheduled" | "confirmed")[] },
+  }
+}
+
+// Para el modal: cuántas citas futuras pasan al doctor nuevo.
+export async function getTransferPreview(
+  patientId: string
+): Promise<{ futureAppointments?: number; error?: string }> {
+  const profile = await requireActiveProfile()
+  if (!profile) return { error: "No autorizado" }
+
+  const patient = await prisma.patients.findUnique({
+    where: { id: patientId },
+    select: { current_doctor_id: true },
+  })
+  if (!patient || patient.current_doctor_id !== profile.id) {
+    return { error: "No autorizado" }
+  }
+
+  const futureAppointments = await prisma.appointments.count({
+    where: movableAppointmentsWhere(patientId, profile.id),
+  })
+  return { futureAppointments }
+}
+
 export async function transferPatient(
   patientId: string,
   targetDoctorId: string,
   notes?: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; movedAppointments?: number; error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { success: false, error: "No autorizado" }
 
@@ -55,31 +92,80 @@ export async function transferPatient(
     return { success: false, error: "Doctor no encontrado o no activo" }
   }
 
-  await prisma.$transaction([
-    prisma.patients.update({
-      where: { id: patientId },
+  // Paciente, registro del traspaso y citas futuras cambian juntos. El evento de
+  // Google de cada cita se limpia acá y se rehace después, fuera de la transacción.
+  const moved = await prisma.$transaction(async (tx) => {
+    const updated = await tx.patients.updateMany({
+      where: { id: patientId, current_doctor_id: profile.id },
       data: { current_doctor_id: targetDoctorId },
-    }),
-    prisma.patient_transfers.create({
+    })
+    if (updated.count === 0) return null
+
+    // Los accesos compartidos eran del doctor anterior: el nuevo decide a quién darlos.
+    await tx.patient_access.deleteMany({ where: { patient_id: patientId } })
+
+    await tx.patient_transfers.create({
       data: {
         patient_id: patientId,
         from_doctor_id: profile.id,
         to_doctor_id: targetDoctorId,
         notes: notes ?? null,
       },
-    }),
-  ])
+    })
+
+    const appointments = await tx.appointments.findMany({
+      where: movableAppointmentsWhere(patientId, profile.id),
+      select: { id: true, gcal_event_id: true, clinic_id: true },
+    })
+    // Las clínicas son de cada doctor: cada cita pasa con la clínica del doctor nuevo
+    // que corresponde al mismo lugar (la suya con ese nombre, o una copia).
+    const byClinic = new Map<string, string[]>()
+    for (const a of appointments) byClinic.set(a.clinic_id, [...(byClinic.get(a.clinic_id) ?? []), a.id])
+    for (const [clinicId, ids] of byClinic) {
+      await tx.appointments.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          doctor_id: targetDoctorId,
+          clinic_id: await ownClinicFor(tx, clinicId, targetDoctorId),
+          gcal_event_id: null,
+          gcal_sync_status: "pending",
+          updated_at: new Date(),
+        },
+      })
+    }
+    return appointments.map((a) => ({ id: a.id, previousEventId: a.gcal_event_id }))
+  })
+  if (!moved) return { success: false, error: "No autorizado" }
+
+  await syncTransferredAppointments(profile.id, targetDoctorId, moved)
 
   revalidatePath("/patients")
-  return { success: true }
+  revalidatePath("/agenda")
+  revalidateTag(`dashboard-metrics-${profile.id}`, "max")
+  revalidateTag(`dashboard-metrics-${targetDoctorId}`, "max")
+  revalidateTag("doctor-clinics", "max") // el doctor nuevo puede recibir una copia de la clínica
+  return { success: true, movedAppointments: moved.length }
 }
 
 // ─── Medical history actions ─────────────────────────────────────────────────
 
-export async function createMedicalHistory(
-  patientId: string,
-  clinicId: string | null,
-  currency: "USD" | "VES" | "EUR"
+// Un borrador vacío: sin ninguna sección guardada ni archivos. Se reusa al
+// empezar una historia y es lo único que la limpieza de borradores borra.
+const emptyDraftWhere = {
+  status: "draft",
+  medical_backgrounds: null,
+  dental_exams: null,
+  endodontics: { none: {} },
+  treatment_items: { none: {} },
+  treatment_payments: { none: {} },
+  attachments: { none: {} },
+} satisfies Prisma.medical_historiesWhereInput
+
+// Empieza una historia nueva del paciente. Si el doctor ya tiene un borrador
+// vacío de ese paciente, lo reusa: volver atrás o recargar no deja borradores
+// de más. La llama el navegador desde `history/new`, nunca el render de una página.
+export async function startMedicalHistory(
+  patientId: string
 ): Promise<{ medicalHistoryId?: string; error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
@@ -93,19 +179,41 @@ export async function createMedicalHistory(
   }
 
   try {
+    const emptyDraft = await prisma.medical_histories.findFirst({
+      where: { ...emptyDraftWhere, patient_id: patientId, doctor_id: profile.id },
+      orderBy: { created_at: "desc" },
+      select: { id: true },
+    })
+    if (emptyDraft) return { medicalHistoryId: emptyDraft.id }
+
+    const latest = await prisma.medical_histories.findFirst({
+      where: { patient_id: patientId },
+      orderBy: { created_at: "desc" },
+      select: { currency: true },
+    })
+    // La clínica sale de la última historia de este doctor, nunca de la de otro
+    // (por ejemplo, antes de un traspaso): las clínicas son de cada doctor.
+    const latestOwn = await prisma.medical_histories.findFirst({
+      where: { patient_id: patientId, doctor_id: profile.id, clinic_id: { not: null } },
+      orderBy: { created_at: "desc" },
+      select: { clinic_id: true },
+    })
+    const clinicId = (await isOwnClinic(profile.id, latestOwn?.clinic_id)) ? latestOwn!.clinic_id : null
     const history = await prisma.medical_histories.create({
       data: {
         patient_id: patientId,
         doctor_id: profile.id,
-        clinic_id: clinicId || null,
-        currency,
+        clinic_id: clinicId,
+        currency: latest?.currency ?? "USD",
         status: "draft",
       },
+      select: { id: true },
     })
+    revalidatePath(`/patients/${patientId}`)
     return { medicalHistoryId: history.id }
   } catch (err) {
-    console.error("createMedicalHistory error:", err)
-    return { error: "Error al crear historia clínica" }
+    console.error("startMedicalHistory error:", err)
+    return { error: "No se pudo crear la historia clínica. Intenta de nuevo." }
   }
 }
 
@@ -126,13 +234,19 @@ export async function updateLatestHistoryClinic(
     return { success: false, error: "No autorizado" }
   }
 
+  // Solo una clínica propia, y solo en una historia propia: la historia de otro
+  // doctor (antes de un traspaso) conserva la clínica con la que se creó.
+  if (clinicId !== null && !(await isOwnClinic(profile.id, clinicId))) {
+    return { success: false, error: "No autorizado" }
+  }
+
   const latestHistory = await prisma.medical_histories.findFirst({
-    where: { patient_id: patientId },
+    where: { patient_id: patientId, doctor_id: profile.id },
     orderBy: { created_at: "desc" },
     select: { id: true },
   })
   if (!latestHistory) {
-    return { success: false, error: "No hay historia clínica para actualizar" }
+    return { success: false, error: "Todavía no tienes una historia de este paciente. La clínica se elige al crearla." }
   }
 
   await prisma.medical_histories.update({
@@ -175,6 +289,8 @@ export type PersonalData = {
   occupation: string
   phone: string
   email: string
+  /** "No tiene correo": se guarda sin correo y la cita no le avisa al paciente. */
+  noEmail: boolean
   address: string
 }
 
@@ -194,16 +310,24 @@ export async function createPatient(
   const profile = await requireActiveProfile()
   if (!profile || profile.id !== doctorId) return { error: "No autorizado" }
 
+  const mail = resolvePatientEmail(personalData.email, personalData.noEmail)
+  if ("error" in mail) return { error: mail.error }
+
+  // La clínica tiene que ser una de las que registró el doctor.
+  if (emergencyData.clinicId && !(await isOwnClinic(doctorId, emergencyData.clinicId))) {
+    return { error: "No autorizado" }
+  }
+
   try {
     const patient = await prisma.patients.create({
       data: {
         full_name: personalData.fullName,
         id_number: personalData.idNumber || null,
         date_of_birth: personalData.dateOfBirth ? new Date(personalData.dateOfBirth) : null,
-        gender: personalData.gender || null,
+        gender: normalizeGender(personalData.gender) || null,
         blood_type: personalData.bloodType || null,
         phone: personalData.phone || null,
-        email: personalData.email || null,
+        email: mail.email,
         address: personalData.address || null,
         occupation: personalData.occupation || null,
         created_by: doctorId,
@@ -234,13 +358,13 @@ export async function createPatient(
   }
 }
 
-// Verifica que el doctor es el propietario actual del paciente de la historia
+// Puede editar la historia: doctor actual del paciente o acceso compartido "edit".
 async function verifyPatientAccess(medicalHistoryId: string, doctorId: string): Promise<boolean> {
   const history = await prisma.medical_histories.findFirst({
-    where: { id: medicalHistoryId },
-    include: { patients: { select: { current_doctor_id: true } } },
+    where: editableHistoryWhere(medicalHistoryId, doctorId),
+    select: { id: true },
   })
-  return !!history && history.patients.current_doctor_id === doctorId
+  return !!history
 }
 
 export type MedicalBackgroundData = {
@@ -407,7 +531,7 @@ export type EndodonticData = {
   painType: string | null
   painIntensity: number | null
   painQuality: string | null
-  painRelief: string | null
+  painRelief: string[]
   percussionVertical: string | null
   percussionHorizontal: string | null
   palpationApical: string | null
@@ -446,6 +570,14 @@ export type CanalEntry = {
   notes: string
 }
 
+const PAIN_RELIEF_VALUES: readonly pain_relief[] = ["cold", "heat", "sweet", "analgesics"]
+
+// Solo los valores del enum y sin repetir: lo que llegue de más se descarta.
+function cleanPainRelief(values: unknown): pain_relief[] {
+  if (!Array.isArray(values)) return []
+  return PAIN_RELIEF_VALUES.filter((v) => values.includes(v))
+}
+
 export async function saveEndodontics(
   medicalHistoryId: string,
   data: EndodonticData,
@@ -468,7 +600,7 @@ export async function saveEndodontics(
       pain_type: data.painType as never,
       pain_intensity: data.painIntensity,
       pain_quality: data.painQuality as never,
-      pain_relief: data.painRelief as never,
+      pain_relief: cleanPainRelief(data.painRelief),
       percussion_vertical: data.percussionVertical as never,
       percussion_horizontal: data.percussionHorizontal as never,
       palpation_apical: data.palpationApical as never,
@@ -563,6 +695,8 @@ export type PatientUpdateData = {
   occupation: string
   phone: string
   email: string
+  /** "No tiene correo": se guarda sin correo y la cita no le avisa al paciente. */
+  noEmail: boolean
   address: string
 }
 
@@ -581,6 +715,9 @@ export async function updatePatient(
     return { error: "No autorizado" }
   }
 
+  const mail = resolvePatientEmail(data.email, data.noEmail)
+  if ("error" in mail) return { error: mail.error }
+
   try {
     await prisma.patients.update({
       where: { id: patientId },
@@ -588,10 +725,10 @@ export async function updatePatient(
         full_name: data.fullName,
         id_number: data.idNumber || null,
         date_of_birth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
-        gender: data.gender || null,
+        gender: normalizeGender(data.gender) || null,
         blood_type: data.bloodType || null,
         phone: data.phone || null,
-        email: data.email || null,
+        email: mail.email,
         address: data.address || null,
         occupation: data.occupation || null,
       },
@@ -600,6 +737,42 @@ export async function updatePatient(
   } catch (err) {
     console.error("updatePatient error:", err)
     return { error: "Error al actualizar el paciente" }
+  }
+}
+
+/**
+ * Agrega o corrige el correo de un paciente desde la agenda, sin abrir la ficha.
+ * Solo el doctor actual (como editar la ficha).
+ */
+export async function setPatientEmail(
+  patientId: string,
+  email: string
+): Promise<{ error?: string; email?: string }> {
+  const profile = await requireActiveProfile()
+  if (!profile) return { error: "No autorizado" }
+
+  const patient = await prisma.patients.findUnique({
+    where: { id: patientId },
+    select: { current_doctor_id: true },
+  })
+  if (!patient || patient.current_doctor_id !== profile.id) {
+    return { error: "No autorizado" }
+  }
+
+  const mail = resolvePatientEmail(email, false)
+  if ("error" in mail) return { error: mail.error }
+
+  try {
+    await prisma.patients.update({
+      where: { id: patientId },
+      data: { email: mail.email },
+    })
+    revalidatePath(`/patients/${patientId}`)
+    revalidatePath("/agenda")
+    return { email: mail.email ?? undefined }
+  } catch (err) {
+    console.error("setPatientEmail:", err)
+    return { error: "No se pudo guardar el correo" }
   }
 }
 
@@ -659,22 +832,34 @@ export async function confirmMedicalHistory(
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
+  // Confirma el doctor actual del paciente (CLAUDE.md, regla 11), no quien creó
+  // el borrador: después de un traspaso, el anterior ya no lo puede tocar.
   const history = await prisma.medical_histories.findUnique({
     where: { id: historyId },
-    select: { doctor_id: true, status: true, patient_id: true },
+    select: { status: true, patient_id: true, patients: { select: { current_doctor_id: true } } },
   })
   if (!history) return { error: "Historia no encontrada" }
-  if (history.doctor_id !== profile.id) return { error: "No autorizado" }
+  if (history.patients.current_doctor_id !== profile.id) return { error: "No autorizado" }
   if (history.patient_id !== patientId) return { error: "No autorizado" }
   if (history.status !== "draft") return { error: "Esta historia ya fue confirmada" }
 
   try {
-    await prisma.medical_histories.update({
-      where: { id: historyId },
-      data: { status: "active" },
-    })
+    // Un paciente agendado como nuevo (scheduleNewPatient) queda en "Primera
+    // consulta" hasta que el doctor confirma su primera historia: ahí pasa a activo.
+    await prisma.$transaction([
+      prisma.medical_histories.update({
+        where: { id: historyId },
+        data: { status: "active" },
+      }),
+      prisma.patients.updateMany({
+        where: { id: patientId, status: "pending_first_visit" },
+        data: { status: "active" },
+      }),
+    ])
+    revalidatePath("/patients")
     revalidatePath(`/patients/${patientId}`)
     revalidatePath(`/patients/${patientId}/history/${historyId}`)
+    revalidateTag(`dashboard-metrics-${profile.id}`, "max")
     return {}
   } catch (err) {
     console.error("confirmMedicalHistory error:", err)
@@ -692,14 +877,15 @@ export async function discardDraftHistory(
   const history = await prisma.medical_histories.findUnique({
     where: { id: historyId },
     select: {
-      doctor_id: true,
       status: true,
       patient_id: true,
+      patients: { select: { current_doctor_id: true } },
       attachments: { select: { file_url: true } },
     },
   })
   if (!history) return { error: "Historia no encontrada" }
-  if (history.doctor_id !== profile.id) return { error: "No autorizado" }
+  // Igual que al confirmar: descarta el doctor actual del paciente.
+  if (history.patients.current_doctor_id !== profile.id) return { error: "No autorizado" }
   if (history.patient_id !== patientId) return { error: "No autorizado" }
   if (history.status !== "draft") {
     return { error: "Solo se pueden descartar historias en borrador" }
@@ -727,10 +913,10 @@ export async function cleanupOrphanedDrafts(patientId: string): Promise<void> {
       where: {
         patient_id: patientId,
         doctor_id: profile.id,
-        status: "draft",
+        // Solo si el paciente sigue siendo suyo: tras un traspaso no le borra nada.
+        patients: { current_doctor_id: profile.id },
+        ...emptyDraftWhere,
         created_at: { lt: cutoff },
-        medical_backgrounds: null,
-        treatment_items: { none: {} },
       },
       select: {
         id: true,

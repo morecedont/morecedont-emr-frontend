@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { getPendingRequestsCount } from "@/lib/actions/admin"
 import Sidebar from "./Sidebar"
 import TopBar from "./TopBar"
 
@@ -9,6 +10,39 @@ interface DashboardShellProps {
   doctorName: string
   doctorRole: string | null
   isAdmin: boolean
+  /** Solicitudes de acceso esperando aprobación (0 si no es admin). */
+  pendingRequests: number
+}
+
+// Cada cuánto se vuelve a contar mientras la pestaña está a la vista.
+const PENDING_REFRESH_MS = 60_000
+
+// El layout no se vuelve a renderizar al navegar: el número inicial viene del
+// servidor y se actualiza cada minuto, al volver a la pestaña y cuando una action
+// (aprobar, rechazar) refresca la página.
+function usePendingRequests(initial: number, isAdmin: boolean) {
+  const [count, setCount] = useState(initial)
+  const [prevInitial, setPrevInitial] = useState(initial)
+  if (initial !== prevInitial) {
+    setPrevInitial(initial)
+    setCount(initial)
+  }
+
+  useEffect(() => {
+    if (!isAdmin) return
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return
+      getPendingRequestsCount().then(setCount).catch(() => {})
+    }
+    const id = setInterval(refresh, PENDING_REFRESH_MS)
+    document.addEventListener("visibilitychange", refresh)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener("visibilitychange", refresh)
+    }
+  }, [isAdmin])
+
+  return isAdmin ? count : 0
 }
 
 export default function DashboardShell({
@@ -16,8 +50,10 @@ export default function DashboardShell({
   doctorName,
   doctorRole,
   isAdmin,
+  pendingRequests,
 }: DashboardShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const pending = usePendingRequests(pendingRequests, isAdmin)
 
   return (
     <div className="min-h-screen bg-background">
@@ -36,13 +72,14 @@ export default function DashboardShell({
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         } lg:translate-x-0`}
       >
-        <Sidebar onClose={() => setSidebarOpen(false)} isAdmin={isAdmin} />
+        <Sidebar onClose={() => setSidebarOpen(false)} isAdmin={isAdmin} pendingRequests={pending} />
       </div>
 
       {/* Content shifted right on desktop */}
       <div className="lg:pl-64">
         <TopBar
           onMenuClick={() => setSidebarOpen(true)}
+          pendingRequests={pending}
           doctorName={doctorName}
           doctorRole={doctorRole}
         />

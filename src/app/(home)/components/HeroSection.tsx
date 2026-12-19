@@ -1,5 +1,6 @@
 import Image from "next/image"
-import Link from "next/link"
+
+// Links a la app con <a>, no <Link>: así Analytics no sigue a la app (ver LandingAnalytics.tsx).
 
 export default function HeroSection() {
   return (
@@ -26,12 +27,12 @@ export default function HeroSection() {
             segura.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-            <Link
+            <a
               href="/register"
               className="inline-flex items-center justify-center h-11 sm:h-auto px-8 py-3 sm:py-4 bg-primary text-on-primary font-bold rounded-lg shadow-xl shadow-primary/20 hover:scale-105 transition-all"
             >
               Solicitar acceso
-            </Link>
+            </a>
             <a
               href="#como-funciona"
               className="inline-flex items-center justify-center h-11 sm:h-auto px-8 py-3 sm:py-4 bg-surface-container-lowest text-on-surface font-bold border border-outline-variant/20 rounded-lg hover:bg-white transition-all gap-2"

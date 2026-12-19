@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { saveEndodontics, type EndodonticData, type EndoSession } from "@/lib/actions/patients"
 import CanalRow from "@/components/shared/CanalRow"
 import FileInstrumentation from "@/components/shared/FileInstrumentation"
+import Select from "@/components/shared/Select"
 import { type CanalEntry, IRRIGATION_PROTOCOLS, SEALER_CEMENT_GROUPS, SEALER_CEMENT_OPTIONS } from "@/lib/constants/endodontics"
 
 const inputCls =
@@ -45,6 +46,22 @@ function Radio({
   )
 }
 
+function CheckboxOption({
+  value, current, label, onChange,
+}: { value: string; current: string[]; label: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex items-center gap-2 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={current.includes(value)}
+        onChange={() => onChange(value)}
+        className="text-sidebar-active focus:ring-sidebar-active/20"
+      />
+      <span className="text-sm text-on-surface">{label}</span>
+    </label>
+  )
+}
+
 function FieldGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
@@ -59,7 +76,7 @@ export type InitialEndoData = {
   painType?: string | null
   painIntensity?: number | null
   painQuality?: string | null
-  painRelief?: string | null
+  painRelief?: string[] | null
   percussionVertical?: string | null
   percussionHorizontal?: string | null
   palpationApical?: string | null
@@ -102,7 +119,7 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
   const [painType, setPainType] = useState(initialData?.painType ?? "")
   const [painIntensity, setPainIntensity] = useState(initialData?.painIntensity ?? 5)
   const [painQuality, setPainQuality] = useState(initialData?.painQuality ?? "")
-  const [painRelief, setPainRelief] = useState(initialData?.painRelief ?? "")
+  const [painRelief, setPainRelief] = useState<string[]>(initialData?.painRelief ?? [])
   const [percV, setPercV] = useState(initialData?.percussionVertical ?? "")
   const [percH, setPercH] = useState(initialData?.percussionHorizontal ?? "")
   const [palA, setPalA] = useState(initialData?.palpationApical ?? "")
@@ -143,6 +160,10 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
       return updated
     })
   }
+  function togglePainRelief(value: string) {
+    setPainRelief((prev) => prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value])
+  }
+
   const [openActivityIndex, setOpenActivityIndex] = useState<number | null>(null)
 
   const [instrumentationTypes, setInstrumentationTypes] = useState<string[]>(
@@ -198,7 +219,7 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
       painType: painType || null,
       painIntensity,
       painQuality: painQuality || null,
-      painRelief: painRelief || null,
+      painRelief,
       percussionVertical: percV || null,
       percussionHorizontal: percH || null,
       palpationApical: palA || null,
@@ -366,9 +387,10 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
             </FieldGroup>
             <FieldGroup label="Alivio con">
               <div className="flex gap-3 flex-wrap">
-                <Radio name="pr" value="cold" current={painRelief} label="Frío" onChange={setPainRelief} />
-                <Radio name="pr" value="heat" current={painRelief} label="Calor" onChange={setPainRelief} />
-                <Radio name="pr" value="analgesics" current={painRelief} label="Analgésicos" onChange={setPainRelief} />
+                <CheckboxOption value="cold" current={painRelief} label="Frío" onChange={togglePainRelief} />
+                <CheckboxOption value="heat" current={painRelief} label="Calor" onChange={togglePainRelief} />
+                <CheckboxOption value="sweet" current={painRelief} label="Dulce" onChange={togglePainRelief} />
+                <CheckboxOption value="analgesics" current={painRelief} label="Analgésicos" onChange={togglePainRelief} />
               </div>
             </FieldGroup>
           </div>
@@ -420,30 +442,48 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
           <div className={sectionCard}>
             <h3 className="font-bold text-on-surface">Examen radiográfico</h3>
             <div>
-              <label className={labelCls}>Cámara pulpar</label>
-              <select value={pulpChamber} onChange={(e) => setPulpChamber(e.target.value)} className={selectCls}>
-                <option value="">Seleccionar</option>
-                <option value="normal">Normal</option>
-                <option value="calcified">Calcificada</option>
-                <option value="open">Abierta</option>
-              </select>
+              <label htmlFor="endo-pulp-chamber" className={labelCls}>Cámara pulpar</label>
+              <Select
+                id="endo-pulp-chamber"
+                value={pulpChamber}
+                onChange={setPulpChamber}
+                className={selectCls}
+                options={[
+                  { value: "", label: "Seleccionar" },
+                  { value: "normal", label: "Normal" },
+                  { value: "calcified", label: "Calcificada" },
+                  { value: "open", label: "Abierta" },
+                ]}
+              />
             </div>
             <div>
-              <label className={labelCls}>Conductos</label>
-              <select value={canals} onChange={(e) => setCanals(e.target.value)} className={selectCls}>
-                <option value="">Seleccionar</option>
-                <option value="visible">Visibles</option>
-                <option value="atretic">Atrésicos</option>
-                <option value="curvature">Curvatura</option>
-              </select>
+              <label htmlFor="endo-canals" className={labelCls}>Conductos</label>
+              <Select
+                id="endo-canals"
+                value={canals}
+                onChange={setCanals}
+                className={selectCls}
+                options={[
+                  { value: "", label: "Seleccionar" },
+                  { value: "visible", label: "Visibles" },
+                  { value: "atretic", label: "Atrésicos" },
+                  { value: "curvature", label: "Curvatura" },
+                ]}
+              />
             </div>
             <div>
-              <label className={labelCls}>Zona periapical</label>
-              <select value={periapical} onChange={(e) => setPeriapical(e.target.value)} className={selectCls}>
-                <option value="">Seleccionar</option>
-                <option value="radiolucency">Radiolucidez</option>
-                <option value="thickened_lp">L.P. Engrosado</option>
-              </select>
+              <label htmlFor="endo-periapical" className={labelCls}>Zona periapical</label>
+              <Select
+                id="endo-periapical"
+                value={periapical}
+                onChange={setPeriapical}
+                className={selectCls}
+                options={[
+                  { value: "", label: "Seleccionar" },
+                  { value: "radiolucency", label: "Radiolucidez" },
+                  { value: "thickened_lp", label: "L.P. Engrosado" },
+                ]}
+              />
             </div>
           </div>
 
@@ -546,7 +586,7 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
             <div>
               <label className={labelCls}>Irrigantes</label>
               {irrigationWarning && (
-                <div className="mb-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800">
+                <div className="mb-3 p-3 rounded-lg bg-warning-surface border border-warning-border text-sm text-on-warning-surface">
                   ⚠️ {irrigationWarning}
                 </div>
               )}
@@ -579,12 +619,18 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
               ))}
             </div>
             <div>
-              <label className={labelCls}>Obturación</label>
-              <select value={obturation} onChange={(e) => setObturation(e.target.value)} className={selectCls}>
-                <option value="">Seleccionar</option>
-                <option value="lateral_condensation">Condensación Lateral</option>
-                <option value="thermoplastic">Termoplástica</option>
-              </select>
+              <label htmlFor="endo-obturation" className={labelCls}>Obturación</label>
+              <Select
+                id="endo-obturation"
+                value={obturation}
+                onChange={setObturation}
+                className={selectCls}
+                options={[
+                  { value: "", label: "Seleccionar" },
+                  { value: "lateral_condensation", label: "Condensación Lateral" },
+                  { value: "thermoplastic", label: "Termoplástica" },
+                ]}
+              />
             </div>
 
             {/* Cemento sellador (material) — distinto de la técnica de obturación */}
@@ -599,7 +645,7 @@ export default function Step5Endodontics({ medicalHistoryId, patientId, initialD
                   <span className={`flex items-center gap-2 min-w-0 ${sealerCement ? "text-on-surface" : "text-outline/50"}`}>
                     {sealerCement ? (
                       <>
-                        <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${SEALER_CEMENT_OPTIONS.find((o) => o.value === sealerCement)?.badgeColor ?? "bg-teal-50 text-teal-700"}`}>
+                        <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${SEALER_CEMENT_OPTIONS.find((o) => o.value === sealerCement)?.badgeColor ?? "bg-cat-teal-surface text-cat-teal"}`}>
                           {SEALER_CEMENT_OPTIONS.find((o) => o.value === sealerCement)?.family ?? "Sellador"}
                         </span>
                         <span className="truncate">

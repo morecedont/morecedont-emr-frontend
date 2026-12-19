@@ -2,22 +2,42 @@
 
 import { useTransition, useState } from "react"
 import { signIn } from "@/lib/actions/auth"
+import { isValidEmail } from "@/lib/validation"
+
+type FieldErrors = { email?: string; password?: string }
+
+function FieldError({ id, msg }: { id: string; msg?: string }) {
+  if (!msg) return null
+  return (
+    <p id={id} role="alert" className="text-xs text-error mt-1.5 flex items-center gap-1">
+      <span className="material-symbols-outlined text-[13px]">error</span>
+      {msg}
+    </p>
+  )
+}
 
 export default function LoginForm() {
   const [isPending, startTransition] = useTransition()
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError(null)
     const form = new FormData(e.currentTarget)
+    const email = (form.get("email") as string) ?? ""
+    const password = (form.get("password") as string) ?? ""
+
+    const errs: FieldErrors = {}
+    if (!email.trim()) errs.email = "Ingresa tu correo."
+    else if (!isValidEmail(email)) errs.email = "Ingresa un correo válido."
+    if (!password) errs.password = "Ingresa tu contraseña."
+    setFieldErrors(errs)
+    if (errs.email || errs.password) return
 
     startTransition(async () => {
-      const result = await signIn(
-        form.get("email") as string,
-        form.get("password") as string
-      )
+      const result = await signIn(email, password)
       if (result?.error) {
         setError(result.error)
       }
@@ -49,10 +69,14 @@ export default function LoginForm() {
             autoComplete="email"
             placeholder="doctor@clinica.com"
             aria-label="Correo electrónico"
+            aria-required="true"
+            aria-invalid={!!fieldErrors.email}
+            aria-describedby={fieldErrors.email ? "email-error" : undefined}
             disabled={isPending}
             className="block w-full pl-10 pr-4 py-3 bg-surface-container-lowest border border-outline-variant/30 rounded-lg text-base text-on-surface placeholder:text-outline/60 outline-none transition-all duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60"
           />
         </div>
+        <FieldError id="email-error" msg={fieldErrors.email} />
       </div>
 
       {/* Password */}
@@ -86,6 +110,9 @@ export default function LoginForm() {
             autoComplete="current-password"
             placeholder="••••••••"
             aria-label="Contraseña"
+            aria-required="true"
+            aria-invalid={!!fieldErrors.password}
+            aria-describedby={fieldErrors.password ? "password-error" : undefined}
             disabled={isPending}
             className="block w-full pl-10 pr-11 py-3 bg-surface-container-lowest border border-outline-variant/30 rounded-lg text-base text-on-surface placeholder:text-outline/60 outline-none transition-all duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60"
           />
@@ -100,6 +127,7 @@ export default function LoginForm() {
             </span>
           </button>
         </div>
+        <FieldError id="password-error" msg={fieldErrors.password} />
       </div>
 
       {/* Error */}

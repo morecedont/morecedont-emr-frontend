@@ -21,9 +21,23 @@ const NAV_ITEMS: {
 interface SidebarProps {
   onClose?: () => void
   isAdmin: boolean
+  /** Solicitudes esperando aprobación: número que titila junto a "Solicitudes". */
+  pendingRequests: number
 }
 
-export default function Sidebar({ onClose, isAdmin }: SidebarProps) {
+// Número en el azul de la marca sobre el fondo del botón "Agendar cita", con un halo que titila (sin animación si el sistema pide menos movimiento).
+function PendingBadge({ count }: { count: number }) {
+  return (
+    <span aria-hidden="true" className="ml-auto relative flex h-6 min-w-6 shrink-0">
+      <span className="absolute inset-0 rounded-full bg-teal-surface/70 animate-ping motion-reduce:animate-none" />
+      <span className="relative inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-teal-surface border border-teal-border px-1.5 text-[13px] font-extrabold leading-none text-primary tabular-nums">
+        {count > 99 ? "99+" : count}
+      </span>
+    </span>
+  )
+}
+
+export default function Sidebar({ onClose, isAdmin, pendingRequests }: SidebarProps) {
   const pathname = usePathname()
 
   return (
@@ -31,10 +45,7 @@ export default function Sidebar({ onClose, isAdmin }: SidebarProps) {
       {/* Logo */}
       <div className="px-6 mb-10 flex items-center gap-3">
         <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center shrink-0">
-          <span
-            className="material-symbols-outlined text-white"
-            style={{ fontVariationSettings: '"FILL" 1' }}
-          >
+          <span className="material-symbols-filled text-white">
             medical_services
           </span>
         </div>
@@ -73,6 +84,14 @@ export default function Sidebar({ onClose, isAdmin }: SidebarProps) {
                 {item.icon}
               </span>
               {item.label}
+              {item.href === "/solicitudes" && pendingRequests > 0 && (
+                <>
+                  <PendingBadge count={pendingRequests} />
+                  <span className="sr-only">
+                    , {pendingRequests} {pendingRequests === 1 ? "pendiente" : "pendientes"}
+                  </span>
+                </>
+              )}
             </Link>
           )
         })}

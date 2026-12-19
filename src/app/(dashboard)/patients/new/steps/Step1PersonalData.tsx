@@ -2,6 +2,11 @@
 
 import { useState, useTransition } from "react"
 import { checkDuplicatePatient } from "@/lib/actions/patients"
+import { GENDER_OPTIONS } from "@/lib/constants/patient"
+import PatientEmailField from "@/components/shared/PatientEmailField"
+import { resolvePatientEmail } from "@/lib/patient-email"
+import Select from "@/components/shared/Select"
+import { BLOOD_TYPES } from "@/lib/constants/patient"
 
 const inputCls =
   "w-full text-base bg-white border border-outline-variant/40 rounded-lg px-4 py-3 focus:ring-4 focus:ring-primary/10 focus:border-primary outline-none transition-all placeholder:text-outline/50"
@@ -18,6 +23,7 @@ export type PersonalFormData = {
   occupation: string
   phone: string
   email: string
+  noEmail: boolean
   address: string
 }
 
@@ -33,7 +39,7 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
   const [showDuplicateModal, setShowDuplicateModal] = useState(false)
   const [isChecking, startChecking] = useTransition()
 
-  function set(field: keyof PersonalFormData, value: string) {
+  function set(field: Exclude<keyof PersonalFormData, "noEmail">, value: string) {
     onChange({ ...data, [field]: value })
     if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }))
   }
@@ -44,9 +50,8 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
     if (!data.idNumber.trim()) errs.idNumber = "La cédula es requerida"
     if (!data.dateOfBirth) errs.dateOfBirth = "La fecha de nacimiento es requerida"
     if (!data.phone.trim()) errs.phone = "El teléfono es requerido"
-    if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
-      errs.email = "Email inválido"
-    }
+    const mail = resolvePatientEmail(data.email, data.noEmail)
+    if ("error" in mail) errs.email = mail.error
     setErrors(errs)
     return Object.keys(errs).length === 0
   }
@@ -73,7 +78,7 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
             Información del paciente
           </h2>
           <p className="text-secondary mt-1 text-sm">
-            Complete los datos de identificación legal del nuevo paciente.
+            Completa los datos de identificación legal del nuevo paciente.
           </p>
         </div>
 
@@ -125,38 +130,32 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
 
             {/* Gender */}
             <div className="md:col-span-4">
-              <label className={labelCls}>Identidad de género</label>
-              <select
+              <label htmlFor="new-gender" className={labelCls}>Identidad de género</label>
+              <Select
+                id="new-gender"
                 value={data.gender}
-                onChange={(e) => set("gender", e.target.value)}
+                onChange={(v) => set("gender", v)}
                 className={selectCls}
-              >
-                <option value="">Seleccionar</option>
-                <option value="Masculino">Masculino</option>
-                <option value="Femenino">Femenino</option>
-                <option value="Otro">Otro</option>
-                <option value="Prefiero no decir">Prefiero no decir</option>
-              </select>
+                options={[
+                  { value: "", label: "Seleccionar" },
+                  ...GENDER_OPTIONS.map((g) => ({ value: g, label: g })),
+                ]}
+              />
             </div>
 
             {/* Blood type */}
             <div className="md:col-span-4">
-              <label className={labelCls}>Tipo de sangre</label>
-              <select
+              <label htmlFor="new-blood-type" className={labelCls}>Tipo de sangre</label>
+              <Select
+                id="new-blood-type"
                 value={data.bloodType}
-                onChange={(e) => set("bloodType", e.target.value)}
+                onChange={(v) => set("bloodType", v)}
                 className={selectCls}
-              >
-                <option value="">Desconocido</option>
-                <option>A+</option>
-                <option>A-</option>
-                <option>B+</option>
-                <option>B-</option>
-                <option>AB+</option>
-                <option>AB-</option>
-                <option>O+</option>
-                <option>O-</option>
-              </select>
+                options={[
+                  { value: "", label: "Desconocido" },
+                  ...BLOOD_TYPES.map((t) => ({ value: t, label: t })),
+                ]}
+              />
             </div>
 
             {/* Occupation */}
@@ -188,15 +187,20 @@ export default function Step1PersonalData({ data, onChange, onNext, onCancel }: 
 
             {/* Email */}
             <div className="md:col-span-6">
-              <label className={labelCls}>Correo electrónico</label>
-              <input
-                type="email"
-                value={data.email}
-                onChange={(e) => set("email", e.target.value)}
+              <PatientEmailField
+                id="new-patient-email"
+                email={data.email}
+                noEmail={data.noEmail}
+                onEmailChange={(v) => set("email", v)}
+                onNoEmailChange={(v) => {
+                  onChange({ ...data, noEmail: v })
+                  if (errors.email) setErrors((e) => ({ ...e, email: undefined }))
+                }}
+                error={errors.email}
+                labelClassName={labelCls}
+                size="lg"
                 placeholder="paciente@ejemplo.com"
-                className={`${inputCls} ${errors.email ? "border-error focus:border-error" : ""}`}
               />
-              {errors.email && <p className="text-xs text-error mt-1">{errors.email}</p>}
             </div>
 
             {/* Address */}

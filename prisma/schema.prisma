@@ -451,7 +451,6 @@ model users {
   sessions                    sessions[]
   webauthn_challenges         webauthn_challenges[]
   webauthn_credentials        webauthn_credentials[]
-  profiles                    profiles?
 
   @@index([instance_id])
   @@index([is_anonymous])
@@ -508,6 +507,8 @@ model attachments {
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// Cada doctor registra sus propias clínicas (created_by) y solo usa las suyas.
+/// Índice único (created_by, lower(name)) en doc/schema.sql: Prisma no lo puede declarar.
 model clinics {
   id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name              String
@@ -560,6 +561,25 @@ model doctor_clinics {
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// Acceso compartido a un paciente: level 'view' o 'edit' (CHECK en doc/schema.sql).
+/// Lo da, cambia o quita solo el doctor actual del paciente; se borra al traspasar.
+model patient_access {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  patient_id String   @db.Uuid
+  doctor_id  String   @db.Uuid
+  level      String
+  granted_by String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  patients   patients @relation(fields: [patient_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  doctor     profiles @relation("patient_access_doctor", fields: [doctor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  granter    profiles @relation("patient_access_granter", fields: [granted_by], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([patient_id, doctor_id])
+  @@index([doctor_id], map: "idx_patient_access_doctor")
+  @@schema("public")
+}
+
 model patient_transfers {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   patient_id     String   @db.Uuid
@@ -599,7 +619,7 @@ model endodontics {
   pain_type             pain_type?
   pain_intensity        Int?
   pain_quality          pain_quality?
-  pain_relief           pain_relief?
+  pain_relief           pain_relief[]         @default([])
   percussion_vertical   percussion_result?
   percussion_horizontal percussion_result?
   palpation_apical      percussion_result?
@@ -737,6 +757,7 @@ model patients {
   referred_by         String?
   approximate_age     Int?
   patient_transfers   patient_transfers[]
+  patient_access      patient_access[]
   medical_histories   medical_histories[]
   appointments        appointments[]
   creator             profiles            @relation("patients_creator", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -752,7 +773,8 @@ model profiles {
   id                            String                @id @db.Uuid
   full_name                     String
   email                         String                @unique
-  phone                         String?
+  /// E.164 (+584121234567). Uno por cuenta: índice único profiles_phone_key.
+  phone                         String?               @unique
   role                          user_role             @default(doctor)
   created_at                    DateTime              @default(now()) @db.Timestamptz(6)
   status                        String                @default("pending")
@@ -766,9 +788,11 @@ model profiles {
   owned_patients                patients[]            @relation("patients_current_doctor")
   transfers_sent                patient_transfers[]   @relation("patient_transfers_from_doctor")
   transfers_received            patient_transfers[]   @relation("patient_transfers_to_doctor")
+  shared_with_me                patient_access[]      @relation("patient_access_doctor")
+  access_granted                patient_access[]      @relation("patient_access_granter")
   appointments                  appointments[]
   doctor_google_tokens          doctor_google_tokens?
-  users                         users                 @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user                          user                  @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@schema("public")
 }
@@ -1064,6 +1088,7 @@ enum pain_quality {
 enum pain_relief {
   cold
   heat
+  sweet
   analgesics
 
   @@schema("public")
@@ -1115,5 +1140,126 @@ enum user_role {
   doctor
   admin
 
+  @@schema("public")
+}
+
+// ─── Better Auth (login nuevo, reemplaza a Supabase Auth) ─────────────────────
+// Campos de Better Auth 1.7 en camelCase (los usa su adapter de Prisma), columnas
+// en snake_case como el resto de la base. Los IDs son UUID para conservar los de
+// Supabase Auth al migrar: user.id === profiles.id. Ver doc/schema.sql.
+
+model user {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false) @map("email_verified")
+  // 2FA (plugin twoFactor). Obligatorio para cuentas activas: ver proxy.ts y requireActiveProfile().
+  twoFactorEnabled Boolean? @default(false) @map("two_factor_enabled")
+  image         String?
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sessions      session[]
+  accounts      account[]
+  profile       profiles?
+  twoFactors    twoFactor[]
+
+  @@map("user")
+  @@schema("public")
+}
+
+model session {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id") @db.Uuid
+  user      user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+  @@schema("public")
+}
+
+model account {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id") @db.Uuid
+  user                  user      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(6)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("account")
+  @@schema("public")
+}
+
+// Secreto TOTP y códigos de respaldo de cada cuenta (plugin twoFactor de Better Auth).
+// secret y backup_codes van cifrados con BETTER_AUTH_SECRET: si cambia, nadie puede
+// entrar con su app y todos tienen que volver a configurar el 2FA.
+model twoFactor {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  secret                  String
+  backupCodes             String    @map("backup_codes")
+  userId                  String    @map("user_id") @db.Uuid
+  user                    user      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0) @map("failed_verification_count")
+  lockedUntil             DateTime? @map("locked_until") @db.Timestamptz(6)
+
+  @@index([secret])
+  @@index([userId])
+  @@map("two_factor")
+  @@schema("public")
+}
+
+// Límite de intentos de las Server Actions de auth (lib/rate-limit.ts). Una fila
+// por clave ("login:email:...", "login:ip:..."); se reinicia al pasar reset_at.
+model rate_limit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime @map("reset_at") @db.Timestamptz(6)
+
+  @@index([resetAt])
+  @@schema("public")
+}
+
+// Registro de acciones de admin y eventos de seguridad (lib/audit.ts). Sin datos
+// clínicos. Sin FK: la fila queda aunque se borre la cuenta.
+model audit_log {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  targetId  String?  @map("target_id") @db.Uuid
+  metadata  Json?
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([actorId, createdAt])
+  @@index([targetId, createdAt])
+  @@index([action, createdAt])
+  @@schema("public")
+}
+
+model verification {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([identifier])
+  @@map("verification")
   @@schema("public")
 }

@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { getDashboardMetrics } from "@/lib/data/dashboard"
+import ProgressTrack from "@/components/shared/ProgressTrack"
 
 function getInitials(name: string): string {
   return name
@@ -11,11 +12,11 @@ function getInitials(name: string): string {
 }
 
 const AVATAR_COLORS = [
-  "bg-blue-100 text-blue-700",
-  "bg-violet-100 text-violet-700",
+  "bg-cat-blue-surface text-cat-blue",
+  "bg-cat-purple-surface text-cat-purple",
   "bg-teal-surface text-teal-accent",
-  "bg-amber-50 text-amber-600",
-  "bg-rose-100 text-rose-700",
+  "bg-cat-yellow-surface text-cat-yellow",
+  "bg-cat-pink-surface text-cat-pink",
 ]
 
 function avatarColor(name: string): string {
@@ -64,7 +65,10 @@ export default async function BottomMetricsServer({ doctorId }: { doctorId: stri
         </div>
 
         {topClinics.length === 0 ? (
-          <p className="text-xs text-secondary py-4 text-center">Sin datos aún</p>
+          <div className="py-4 text-center">
+            <p className="text-sm font-bold text-on-surface">Sin clínicas aún</p>
+            <p className="text-sm text-secondary mt-1">Aquí verás las clínicas con más pacientes.</p>
+          </div>
         ) : (
           <div className="space-y-3">
             {topClinics.map((clinic, i) => (
@@ -82,12 +86,12 @@ export default async function BottomMetricsServer({ doctorId }: { doctorId: stri
                     {clinic.patient_count}
                   </span>
                 </div>
-                <div className="h-1.5 bg-surface-container rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-primary/60 rounded-full transition-all"
-                    style={{ width: `${(clinic.patient_count / maxClinicCount) * 100}%` }}
-                  />
-                </div>
+                <ProgressTrack
+                  value={clinic.patient_count}
+                  max={maxClinicCount}
+                  label={`${clinic.name}: ${clinic.patient_count} pacientes`}
+                  fillClassName="fill-primary/60"
+                />
               </div>
             ))}
           </div>
@@ -104,7 +108,10 @@ export default async function BottomMetricsServer({ doctorId }: { doctorId: stri
         </div>
 
         {topPatients.length === 0 ? (
-          <p className="text-xs text-secondary py-4 text-center">Sin datos aún</p>
+          <div className="py-4 text-center">
+            <p className="text-sm font-bold text-on-surface">Sin visitas aún</p>
+            <p className="text-sm text-secondary mt-1">Aquí verás tus pacientes más frecuentes.</p>
+          </div>
         ) : (
           <div className="space-y-3">
             {topPatients.map((p) => (

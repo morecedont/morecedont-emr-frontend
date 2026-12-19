@@ -29,7 +29,7 @@ export default function ForgotPasswordForm() {
           mark_email_read
         </span>
         <p className="font-headline font-bold text-on-surface">
-          Revisá tu correo
+          Revisa tu correo
         </p>
         <p className="text-sm text-on-surface-variant">
           Si ese email está registrado, te enviamos un enlace para restablecer
@@ -57,8 +57,8 @@ export default function ForgotPasswordForm() {
           </span>
           <span>
             {linkError === "expired"
-              ? "El enlace expiró o ya se usó. Pedí uno nuevo."
-              : "El enlace no es válido. Pedí uno nuevo."}
+              ? "El enlace expiró o ya se usó. Pide uno nuevo."
+              : "El enlace no es válido. Pide uno nuevo."}
           </span>
         </div>
       )}

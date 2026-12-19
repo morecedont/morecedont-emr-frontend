@@ -24,6 +24,7 @@ export default function EditProgressBar({ currentStep, onStepClick }: EditProgre
 
           return (
             <button
+              aria-label={`Ir al paso ${stepNum}: ${step.label}`}
               key={stepNum}
               type="button"
               onClick={() => onStepClick(stepNum)}
@@ -36,9 +37,9 @@ export default function EditProgressBar({ currentStep, onStepClick }: EditProgre
               }`}
             >
               {isCompleted ? (
-                <span className="material-symbols-outlined text-[14px]">check</span>
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">check</span>
               ) : (
-                <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 bg-white/20">
+                <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 bg-on-primary/20">
                   {stepNum}
                 </span>
               )}
@@ -61,18 +62,19 @@ export default function EditProgressBar({ currentStep, onStepClick }: EditProgre
             <div key={stepNum} className="flex items-center flex-1">
               <div className="flex flex-col items-center gap-1.5 shrink-0">
                 <button
+                  aria-label={`Ir al paso ${stepNum}: ${step.label}`}
                   type="button"
                   onClick={() => onStepClick(stepNum)}
                   className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm transition-all focus:outline-none focus:ring-2 focus:ring-primary/30 ${
                     isCompleted
                       ? "bg-sidebar-active text-white cursor-pointer hover:brightness-110 active:scale-95"
                       : isCurrent
-                      ? "bg-sidebar-active text-white shadow-lg shadow-blue-500/20 cursor-default"
+                      ? "bg-sidebar-active text-white shadow-lg shadow-sidebar-active/20 cursor-default"
                       : "bg-surface-container-highest text-on-surface-variant cursor-pointer hover:bg-surface-container-high active:scale-95"
                   }`}
                 >
                   {isCompleted ? (
-                    <span className="material-symbols-outlined text-[16px]">check</span>
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">check</span>
                   ) : (
                     stepNum
                   )}

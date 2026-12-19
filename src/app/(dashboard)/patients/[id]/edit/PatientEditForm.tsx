@@ -3,6 +3,11 @@
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { updatePatient, type PatientUpdateData } from "@/lib/actions/patients"
+import { GENDER_OPTIONS } from "@/lib/constants/patient"
+import PatientEmailField from "@/components/shared/PatientEmailField"
+import { resolvePatientEmail } from "@/lib/patient-email"
+import Select from "@/components/shared/Select"
+import { BLOOD_TYPES } from "@/lib/constants/patient"
 
 const inputCls =
   "w-full text-base bg-white border border-outline-variant/40 rounded-lg px-4 py-3 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all placeholder:text-outline/50"
@@ -19,9 +24,10 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
   const router = useRouter()
   const [form, setForm] = useState<PatientUpdateData>(initialData)
   const [serverError, setServerError] = useState<string | null>(null)
+  const [emailError, setEmailError] = useState<string | null>(null)
   const [isSaving, startSaving] = useTransition()
 
-  function handleChange(field: keyof PatientUpdateData, value: string) {
+  function handleChange(field: Exclude<keyof PatientUpdateData, "noEmail">, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }))
   }
 
@@ -30,6 +36,12 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
       setServerError("El nombre completo es obligatorio.")
       return
     }
+    const mail = resolvePatientEmail(form.email, form.noEmail)
+    if ("error" in mail) {
+      setEmailError(mail.error)
+      return
+    }
+    setEmailError(null)
     setServerError(null)
     startSaving(async () => {
       const result = await updatePatient(patientId, form)
@@ -59,7 +71,7 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
           </div>
 
           <div>
-            <label className={labelCls}>DNI / Número de identificación</label>
+            <label className={labelCls}>Cédula / ID</label>
             <input
               type="text"
               value={form.idNumber}
@@ -80,31 +92,35 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
           </div>
 
           <div>
-            <label className={labelCls}>Género</label>
-            <select
+            <label htmlFor="edit-gender" className={labelCls}>Género</label>
+            <Select
+              id="edit-gender"
               value={form.gender}
-              onChange={(e) => handleChange("gender", e.target.value)}
+              onChange={(v) => handleChange("gender", v)}
               className={selectCls}
-            >
-              <option value="">Seleccionar</option>
-              <option value="male">Masculino</option>
-              <option value="female">Femenino</option>
-              <option value="other">Otro</option>
-            </select>
+              options={[
+                { value: "", label: "Seleccionar" },
+                ...GENDER_OPTIONS.map((g) => ({ value: g, label: g })),
+                // Un valor viejo que no está en la lista se muestra igual, para no borrarlo al guardar.
+                ...(form.gender && !(GENDER_OPTIONS as readonly string[]).includes(form.gender)
+                  ? [{ value: form.gender, label: form.gender }]
+                  : []),
+              ]}
+            />
           </div>
 
           <div>
-            <label className={labelCls}>Tipo de sangre</label>
-            <select
+            <label htmlFor="edit-blood-type" className={labelCls}>Tipo de sangre</label>
+            <Select
+              id="edit-blood-type"
               value={form.bloodType}
-              onChange={(e) => handleChange("bloodType", e.target.value)}
+              onChange={(v) => handleChange("bloodType", v)}
               className={selectCls}
-            >
-              <option value="">Seleccionar</option>
-              {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "Seleccionar" },
+                ...BLOOD_TYPES.map((t) => ({ value: t, label: t })),
+              ]}
+            />
           </div>
 
           <div>
@@ -129,16 +145,22 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
             />
           </div>
 
-          <div>
-            <label className={labelCls}>Correo electrónico</label>
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => handleChange("email", e.target.value)}
-              placeholder="correo@ejemplo.com"
-              className={inputCls}
-            />
-          </div>
+          <PatientEmailField
+            id="patient-email"
+            email={form.email}
+            noEmail={form.noEmail}
+            onEmailChange={(v) => {
+              handleChange("email", v)
+              setEmailError(null)
+            }}
+            onNoEmailChange={(v) => {
+              setForm((prev) => ({ ...prev, noEmail: v }))
+              setEmailError(null)
+            }}
+            error={emailError}
+            labelClassName={labelCls}
+            size="lg"
+          />
 
           <div className="md:col-span-2">
             <label className={labelCls}>Dirección</label>

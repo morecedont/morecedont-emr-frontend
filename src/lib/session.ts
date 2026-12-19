@@ -1,23 +1,43 @@
 import { cache } from "react"
+import { cookies, headers } from "next/headers"
 import { unstable_cache } from "next/cache"
-import { createClient } from "@/lib/supabase/server"
+import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
+// Headers de la request con las cookies vigentes. Activar el 2FA o cambiar la
+// contraseña renueva la sesión dentro de la Server Action: cookies() ya tiene la
+// cookie nueva, pero headers() sigue con la que Better Auth acaba de invalidar.
+// Sin esto, la página que Next vuelve a renderizar en la misma respuesta no ve
+// sesión, manda a /login y se pierden los códigos de respaldo (o el navegador
+// queda en un ciclo de navegación).
+async function headersWithCurrentCookies(): Promise<Headers> {
+  const result = new Headers(await headers())
+  const cookie = (await cookies())
+    .getAll()
+    .filter((c) => c.value !== "")
+    .map((c) => `${c.name}=${encodeURIComponent(c.value)}`)
+    .join("; ")
+  if (cookie) result.set("cookie", cookie)
+  else result.delete("cookie")
+  return result
+}
+
+// Sesión de Better Auth, validada contra la tabla session en cada request.
+// React cache() la deduplica dentro de un mismo render.
 export const getSession = cache(async () => {
-  const supabase = await createClient()
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  return session
+  return auth.api.getSession({ headers: await headersWithCurrentCookies() })
 })
 
-// JWT validation — per-request. React cache() deduplicates within a render pass.
+// Id del usuario con sesión (cualquier status), o null. Para las pantallas
+// públicas que cambian según haya sesión (landing, /register/rejected).
+export const getSessionUserId = cache(async () => {
+  const session = await getSession()
+  return session?.user.id ?? null
+})
+
 const getUser = cache(async () => {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user
+  const session = await getSession()
+  return session?.user ?? null
 })
 
 // Prisma fetch cached 5 min per user ID across requests.
@@ -38,10 +58,21 @@ export const getProfile = cache(async () => {
   return fetchProfileFromDB(user.id)
 })
 
-// Perfil solo si la cuenta está aprobada. Es el que usan las Server Actions,
-// las páginas del dashboard y los route handlers: una cuenta pending o rejected
-// recibe null igual que alguien sin sesión, aunque llame a la action por POST.
+// Perfil solo si la cuenta está aprobada y tiene el 2FA activo. Es el que usan
+// las Server Actions, las páginas del dashboard y los route handlers: una cuenta
+// pending o rejected, o una activa que todavía no configuró el 2FA, recibe null
+// igual que alguien sin sesión, aunque llame a la action por POST.
 export const requireActiveProfile = cache(async () => {
+  const user = await getUser()
+  if (!user?.twoFactorEnabled) return null
+  const profile = await getProfile()
+  if (!profile || profile.status !== "active") return null
+  return profile
+})
+
+// Cuenta aprobada, tenga o no el 2FA. SOLO para las actions que lo configuran
+// (lib/actions/two-factor.ts): es lo único que puede hacer una cuenta activa sin 2FA.
+export const requireActiveProfileForTwoFactorSetup = cache(async () => {
   const profile = await getProfile()
   if (!profile || profile.status !== "active") return null
   return profile
