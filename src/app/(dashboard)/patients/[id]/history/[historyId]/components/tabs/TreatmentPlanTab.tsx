@@ -1,5 +1,8 @@
 "use client"
 
+import DatePicker from "@/components/shared/DatePicker"
+import { venezuelaDate } from "@/lib/venezuela-time"
+import RequiredMark from "@/components/shared/RequiredMark"
 import { useState, useTransition } from "react"
 import { addPayment } from "@/lib/actions/payments"
 
@@ -44,7 +47,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
   const [error, setError] = useState<string | null>(null)
 
   const [form, setForm] = useState({
-    payment_date: new Date().toISOString().slice(0, 10),
+    payment_date: venezuelaDate(),
     tooth_unit: "",
     clinical_activity: "",
     cost: "",
@@ -63,6 +66,10 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    if (!form.payment_date) {
+      setError("Elige la fecha del pago.")
+      return
+    }
     startTransition(async () => {
       const result = await addPayment(historyId, {
         date: form.payment_date,
@@ -75,7 +82,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
         setError(result.error)
       } else {
         setShowForm(false)
-        setForm({ payment_date: new Date().toISOString().slice(0, 10), tooth_unit: "", clinical_activity: "", cost: "", payment: "" })
+        setForm({ payment_date: venezuelaDate(), tooth_unit: "", clinical_activity: "", cost: "", payment: "" })
         window.location.reload()
       }
     })
@@ -170,13 +177,15 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
             {error && <p className="text-xs text-error">{error}</p>}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="col-span-2 sm:col-span-1">
-                <label className="text-[10px] font-bold uppercase tracking-widest text-secondary block mb-1">Fecha</label>
-                <input
-                  type="date"
+                <label id="payment-date-label" htmlFor="payment-date" className="text-[10px] font-bold uppercase tracking-widest text-secondary block mb-1">
+                  Fecha <RequiredMark />
+                </label>
+                <DatePicker
+                  id="payment-date"
+                  labelledBy="payment-date-label"
                   value={form.payment_date}
-                  onChange={(e) => setForm((f) => ({ ...f, payment_date: e.target.value }))}
-                  className={inputCls}
-                  required
+                  onChange={(v) => setForm((f) => ({ ...f, payment_date: v }))}
+                  max={venezuelaDate()}
                 />
               </div>
               <div>

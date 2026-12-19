@@ -231,7 +231,7 @@ export default function TransferPatientModal({
             {selectedDoctor && (
               <div className="mb-4">
                 <label className="block text-xs font-medium text-secondary mb-1">
-                  Notas del traspaso (opcional)
+                  Notas del traspaso
                 </label>
                 <textarea
                   value={notes}

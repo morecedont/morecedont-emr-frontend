@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { getPendingRequestsCount } from "@/lib/actions/admin"
+import { ToastProvider } from "@/components/shared/Toast"
 import Sidebar from "./Sidebar"
 import TopBar from "./TopBar"
 
@@ -56,6 +57,7 @@ export default function DashboardShell({
   const pending = usePendingRequests(pendingRequests, isAdmin)
 
   return (
+    <ToastProvider>
     <div className="min-h-screen bg-background">
       {/* Mobile overlay */}
       {sidebarOpen && (
@@ -86,5 +88,6 @@ export default function DashboardShell({
         <main className="pt-16 min-h-screen">{children}</main>
       </div>
     </div>
+    </ToastProvider>
   )
 }

@@ -1,5 +1,8 @@
 "use client"
 
+import DatePicker from "@/components/shared/DatePicker"
+import { venezuelaDate } from "@/lib/venezuela-time"
+import RequiredMark from "@/components/shared/RequiredMark"
 import { useState, useTransition } from "react"
 import { createPatient } from "@/lib/actions/patients"
 import type { PersonalFormData } from "./Step1PersonalData"
@@ -107,7 +110,7 @@ export default function Step2EmergencyContact({
           {/* Emergency contact name */}
           <div>
             <label className={labelCls}>
-              Nombre del contacto de emergencia <span className="text-error">*</span>
+              Nombre del contacto de emergencia <RequiredMark />
             </label>
             <input
               type="text"
@@ -124,7 +127,7 @@ export default function Step2EmergencyContact({
           {/* Emergency contact phone */}
           <div>
             <label className={labelCls}>
-              Teléfono de emergencia <span className="text-error">*</span>
+              Teléfono de emergencia <RequiredMark />
             </label>
             <input
               type="tel"
@@ -140,12 +143,16 @@ export default function Step2EmergencyContact({
 
           {/* Last dental visit */}
           <div>
-            <label className={labelCls}>Última visita dental</label>
-            <input
-              type="date"
+            <label id="lastDentalVisit-label" htmlFor="lastDentalVisit" className={labelCls}>
+              Última visita dental
+            </label>
+            <DatePicker
+              id="lastDentalVisit"
+              labelledBy="lastDentalVisit-label"
               value={data.lastDentalVisit}
-              onChange={(e) => set("lastDentalVisit", e.target.value)}
-              className={inputCls}
+              onChange={(v) => set("lastDentalVisit", v)}
+              max={venezuelaDate()}
+              clearable
             />
           </div>
 
@@ -168,7 +175,7 @@ export default function Step2EmergencyContact({
           {/* Clinic */}
           <div className="md:col-span-2">
             <label className={labelCls}>
-              Clínica <span className="text-xs font-normal text-secondary ml-1">(opcional)</span>
+              Clínica
             </label>
             <ClinicSelector
               value={selectedClinic}

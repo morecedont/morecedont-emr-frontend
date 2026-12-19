@@ -1,5 +1,8 @@
 "use client"
 
+import DatePicker from "@/components/shared/DatePicker"
+import { venezuelaDate } from "@/lib/venezuela-time"
+import RequiredMark from "@/components/shared/RequiredMark"
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { updatePatient, type PatientUpdateData } from "@/lib/actions/patients"
@@ -59,7 +62,7 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="md:col-span-2">
             <label className={labelCls}>
-              Nombre completo <span className="text-error">*</span>
+              Nombre completo <RequiredMark />
             </label>
             <input
               type="text"
@@ -82,12 +85,16 @@ export default function PatientEditForm({ patientId, initialData }: PatientEditF
           </div>
 
           <div>
-            <label className={labelCls}>Fecha de nacimiento</label>
-            <input
-              type="date"
+            <label id="dateOfBirth-label" htmlFor="dateOfBirth" className={labelCls}>
+              Fecha de nacimiento
+            </label>
+            <DatePicker
+              id="dateOfBirth"
+              labelledBy="dateOfBirth-label"
               value={form.dateOfBirth}
-              onChange={(e) => handleChange("dateOfBirth", e.target.value)}
-              className={inputCls}
+              onChange={(v) => handleChange("dateOfBirth", v)}
+              max={venezuelaDate()}
+              clearable
             />
           </div>
 

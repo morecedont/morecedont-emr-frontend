@@ -123,6 +123,7 @@ export default function TimePicker({
       <button
         id={id}
         type="button"
+        data-field
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={panelId}
