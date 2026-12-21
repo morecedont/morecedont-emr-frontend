@@ -5,6 +5,7 @@ import { venezuelaDate } from "@/lib/venezuela-time"
 import RequiredMark from "@/components/shared/RequiredMark"
 import { useState, useTransition } from "react"
 import { addPayment } from "@/lib/actions/payments"
+import DownloadBudgetButton from "@/components/shared/DownloadBudgetButton"
 
 export type TreatmentItem = {
   id: string
@@ -92,9 +93,13 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
     <div className="space-y-6">
       {/* Treatment items */}
       <div className="bg-surface-container-low rounded-xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4">
-          <h3 className="font-extrabold text-on-surface">Plan de tratamiento</h3>
-          <span className="text-xs text-secondary font-semibold">{currency}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <h3 className="font-extrabold text-on-surface">Plan de tratamiento</h3>
+            <span className="text-xs text-secondary font-semibold">{currency}</span>
+          </div>
+          {/* Presupuesto en PDF: lógica en lib/actions/budget.ts (ver rediseno-logica.md). */}
+          {canEdit && items.length > 0 && <DownloadBudgetButton historyId={historyId} />}
         </div>
 
         {items.length === 0 ? (
