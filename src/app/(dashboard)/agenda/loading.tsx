@@ -1,86 +1,63 @@
-const WEEK_DAYS = [0, 1, 2, 3, 4, 5, 6]
-// 5 semanas: la grilla real tiene entre 4 y 6 según el mes.
-const GRID_CELLS = Array.from({ length: 35 }, (_, i) => i)
+// Misma silueta que AgendaClient: encabezado, tarjeta de la semana y columna derecha.
+const DAYS = [0, 1, 2, 3, 4, 5, 6]
 
 export default function AgendaLoading() {
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)]" aria-busy="true">
+    <div className="flex flex-col gap-6 p-4 pb-28 sm:p-6 md:pb-6" aria-busy="true">
       <span className="sr-only">Cargando agenda…</span>
 
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 bg-surface-container-low/40">
-        <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
-          <h1 className="font-headline font-bold text-xl text-on-surface">Agenda</h1>
-          <div className="w-44 h-11 bg-surface-container rounded-full animate-pulse" />
-          <div className="w-24 h-7 bg-surface-container rounded-full animate-pulse" />
-          <div className="w-11 sm:w-36 h-11 bg-surface-container rounded-lg animate-pulse" />
+      <div className="flex flex-wrap items-end justify-between gap-4 animate-pulse">
+        <div className="flex flex-col gap-2">
+          <div className="h-3 w-24 rounded bg-surface-container" />
+          <h1 className="font-headline text-2xl font-bold text-on-surface">Agenda</h1>
+          <div className="h-4 w-52 rounded bg-surface-container" />
         </div>
-        <div className="hidden md:flex items-center gap-2 animate-pulse">
-          <div className="w-40 h-11 bg-surface-container rounded-lg" />
-          <div className="w-36 h-11 bg-surface-container rounded-lg" />
+        <div className="hidden items-center gap-2 md:flex">
+          <div className="h-11 w-40 rounded-lg bg-surface-container" />
+          <div className="h-11 w-36 rounded-lg bg-surface-container" />
         </div>
       </div>
 
-      {/* Desktop: grilla mensual */}
-      <div className="hidden md:flex flex-1 bg-surface-container-low/40 p-4">
-        <div className="flex-1 min-w-0">
-          <div className="bg-surface-container-lowest rounded-2xl overflow-hidden flex flex-col h-full min-h-[640px] animate-pulse">
-            <div className="grid grid-cols-7 bg-surface-container-low/60">
-              {WEEK_DAYS.map((d) => (
-                <div key={d} className="py-3 flex justify-center">
-                  <div className="w-8 h-3 bg-surface-container rounded" />
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 flex-1">
-              {GRID_CELLS.map((i) => (
-                <div
-                  key={i}
-                  className="min-h-[112px] p-2 border-b border-r border-outline-variant/10"
-                >
-                  <div className="w-5 h-3 bg-surface-container rounded ml-1" />
-                  {i % 3 !== 0 && (
-                    <div className="mt-2 flex flex-col gap-1">
-                      <div className="w-full h-7 bg-surface-container rounded-md" />
-                      {i % 4 === 0 && <div className="w-full h-7 bg-surface-container rounded-md" />}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="overflow-hidden rounded-xl border border-outline-variant/10 bg-surface-container-lowest shadow-sm animate-pulse">
+          <div className="flex items-center gap-2 border-b border-outline-variant/20 px-3 py-2">
+            <div className="h-11 w-16 rounded-lg bg-surface-container" />
+            <div className="h-11 w-22 rounded-lg bg-surface-container" />
+            <div className="h-5 w-44 flex-1 rounded bg-surface-container" />
+            <div className="hidden h-11 w-40 rounded-lg bg-surface-container lg:block" />
+          </div>
+          <div className="grid grid-cols-7 border-b border-outline-variant/20 lg:hidden">
+            {DAYS.map((d) => (
+              <div key={d} className="flex min-h-14 flex-col items-center justify-center gap-1 py-2">
+                <div className="h-3 w-6 rounded bg-surface-container" />
+                <div className="h-8 w-8 rounded-full bg-surface-container" />
+              </div>
+            ))}
+          </div>
+          <div className="hidden grid-cols-[4.5rem_repeat(7,minmax(0,1fr))] border-b border-outline-variant/20 lg:grid">
+            <span />
+            {DAYS.map((d) => (
+              <div key={d} className="flex flex-col items-center gap-1 py-2">
+                <div className="h-3 w-8 rounded bg-surface-container" />
+                <div className="h-9 w-9 rounded-full bg-surface-container" />
+              </div>
+            ))}
+          </div>
+          <div className="grid h-96 grid-cols-[4.5rem_minmax(0,1fr)] lg:h-[calc(100dvh-17rem)] lg:grid-cols-[4.5rem_repeat(7,minmax(0,1fr))]">
+            <span />
+            {DAYS.map((d) => (
+              <div key={d} className={`border-l border-outline-variant/30 p-1 ${d > 0 ? "hidden lg:block" : ""}`}>
+                {d % 2 === 0 && <div className="mt-16 h-16 rounded-lg bg-surface-container" />}
+                {d % 3 === 1 && <div className="mt-32 h-12 rounded-lg bg-surface-container" />}
+              </div>
+            ))}
           </div>
         </div>
-      </div>
 
-      {/* Mobile: lista por día */}
-      <div className="md:hidden flex-1 pt-4">
-        <div className="flex flex-col gap-8 px-4 pb-28">
-          {[0, 1].map((d) => (
-            <section key={d} className="animate-pulse">
-              <header className="mb-4 space-y-2">
-                <div className="w-48 h-6 bg-surface-container rounded" />
-                <div className="w-28 h-4 bg-surface-container rounded" />
-              </header>
-              <div className="flex flex-col gap-4">
-                {[0, 1].map((c) => (
-                  <div
-                    key={c}
-                    className="bg-surface-container-lowest rounded-xl p-4 border-l-4 border-surface-container"
-                  >
-                    <div className="flex justify-between items-start mb-2">
-                      <div className="space-y-2">
-                        <div className="w-28 h-4 bg-surface-container rounded" />
-                        <div className="w-40 h-5 bg-surface-container rounded" />
-                      </div>
-                      <div className="w-20 h-6 bg-surface-container rounded-full" />
-                    </div>
-                    <div className="w-44 h-4 bg-surface-container rounded" />
-                    <div className="w-32 h-3 bg-surface-container rounded mt-2" />
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
+        <div className="flex flex-col gap-4 animate-pulse">
+          <div className="h-72 rounded-xl bg-surface-container-lowest shadow-sm" />
+          <div className="h-56 rounded-xl bg-surface-container-lowest shadow-sm" />
+          <div className="h-16 rounded-xl bg-surface-container-lowest shadow-sm" />
         </div>
       </div>
     </div>

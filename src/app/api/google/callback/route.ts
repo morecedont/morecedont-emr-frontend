@@ -68,6 +68,8 @@ export async function GET(request: Request) {
         refresh_token: encryptToken(tokens.refresh_token),
         token_expiry: expiry,
         google_email: googleEmail,
+        // Reconectar limpia la marca de conexión rota.
+        broken_at: null,
         updated_at: new Date(),
       },
       create: {
@@ -81,13 +83,15 @@ export async function GET(request: Request) {
 
     // Backfill best-effort: sincroniza las citas futuras que quedaron pendientes
     // mientras el doctor estaba desconectado. No bloquea el redirect si falla.
+    // El aviso de la Agenda dice cuántas citas se copiaron.
+    let copied = 0
     try {
-      await syncPendingAppointments()
+      copied = (await syncPendingAppointments()).synced
     } catch (err) {
       console.error("backfill on connect:", err)
     }
 
-    return redirect("/agenda?google=connected")
+    return redirect(`/agenda?google=connected&n=${copied}`)
   } catch (err) {
     console.error("google oauth callback:", err)
     return redirect("/agenda?google=error")

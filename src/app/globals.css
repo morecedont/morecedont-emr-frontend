@@ -221,6 +221,12 @@ html {
   animation: pulse-ring 2s infinite;
 }
 
+/* Agenda: la grilla semanal ubica cada cita y la línea de "ahora" con row-start-N y
+   row-span-N (una fila cada 5 minutos, de 7:00 a 21:00 = 168 filas). Como el número sale
+   del dato, Tailwind no lo ve en el código: se generan las 168 de una vez. */
+@source inline("row-start-{1..168}");
+@source inline("row-span-{1..168}");
+
 /* Aparición del aviso (Toast): sube un poco mientras se muestra. */
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(12px); }
