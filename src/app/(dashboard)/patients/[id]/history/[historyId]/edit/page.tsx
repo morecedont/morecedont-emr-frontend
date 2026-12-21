@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation"
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import EditHistoryWizard from "./EditHistoryWizard"
-import { canEditHistories, canReadHistory, resolvePatientRole } from "@/lib/patient-access"
+import { canEditHistories, canReadHistory, canSeePrices, resolvePatientRole } from "@/lib/patient-access"
 import type { MedicalBackgroundData } from "@/lib/actions/patients"
 import type { ExamFormData } from "@/app/(dashboard)/patients/new/steps/Step4DentalExam"
 import type { InitialEndoData } from "@/app/(dashboard)/patients/new/steps/Step5Endodontics"
@@ -45,6 +45,9 @@ export default async function EditHistoryPage({
   // Editan el doctor actual y quien tiene acceso "edit". El que la creó antes de un
   // traspaso, o quien solo puede verla, vuelve a la vista de lectura.
   if (!canEditHistories(role)) redirect(`/patients/${id}/history/${historyId}`)
+  // El plan con sus costos y los pagos son del doctor actual: con acceso "edit" el
+  // editor no tiene ese paso y no se le manda ningún monto (ver canSeePrices).
+  const showPrices = canSeePrices(role)
 
   const bg = history.medical_backgrounds
   const medicalBackground: MedicalBackgroundData | null = bg
@@ -166,12 +169,12 @@ export default async function EditHistoryPage({
       }
     : null
 
-  const treatmentItems = history.treatment_items.map((i) => ({
+  const treatmentItems = (showPrices ? history.treatment_items : []).map((i) => ({
     description: i.description,
     cost: i.cost.toString(),
   }))
 
-  const treatmentPayments = history.treatment_payments.map((p) => ({
+  const treatmentPayments = (showPrices ? history.treatment_payments : []).map((p) => ({
     date: p.payment_date.toISOString().substring(0, 10),
     toothUnit: p.tooth_unit ?? "",
     clinicalActivity: p.clinical_activity,
@@ -191,6 +194,7 @@ export default async function EditHistoryPage({
         firstEndoRecord={firstEndoRecord}
         treatmentItems={treatmentItems}
         treatmentPayments={treatmentPayments}
+        showPlanStep={showPrices}
       />
     </div>
   )

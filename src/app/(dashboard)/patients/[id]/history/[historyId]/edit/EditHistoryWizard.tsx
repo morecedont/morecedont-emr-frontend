@@ -23,6 +23,8 @@ export type EditHistoryWizardProps = {
   firstEndoRecord: InitialEndoData | null
   treatmentItems: ItemRow[]
   treatmentPayments: PaymentRow[]
+  /** Paso "Plan de tratamiento": solo el doctor actual (costos y pagos no se comparten). */
+  showPlanStep: boolean
 }
 
 export default function EditHistoryWizard({
@@ -35,6 +37,7 @@ export default function EditHistoryWizard({
   firstEndoRecord,
   treatmentItems,
   treatmentPayments,
+  showPlanStep,
 }: EditHistoryWizardProps) {
   const router = useRouter()
   const [step, setStep] = useState(1)
@@ -79,7 +82,7 @@ export default function EditHistoryWizard({
         </button>
       </div>
 
-      <EditProgressBar currentStep={step} onStepClick={setStep} />
+      <EditProgressBar currentStep={step} onStepClick={setStep} includePlan={showPlanStep} />
 
       {step === 1 && (
         <Step3MedicalBackground
@@ -110,13 +113,13 @@ export default function EditHistoryWizard({
           patientId={patientId}
           initialData={endoData ? { ...endoData, endodontic_canals: endoData.endodontic_canals ?? [] } : undefined}
           onSaveAndExit={handleSaveAndExit}
-          onNext={() => setStep(4)}
+          onNext={showPlanStep ? () => setStep(4) : handleComplete}
           onBack={() => setStep(2)}
-          onSkip={() => setStep(4)}
+          onSkip={showPlanStep ? () => setStep(4) : handleComplete}
         />
       )}
 
-      {step === 4 && (
+      {showPlanStep && step === 4 && (
         <Step6TreatmentPlan
           medicalHistoryId={historyId}
           patientId={patientId}

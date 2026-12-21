@@ -11,6 +11,10 @@
 //
 // Solo el owner edita la ficha, crea historias, confirma o descarta borradores,
 // borra archivos, agenda citas, traspasa y da o quita accesos.
+//
+// Precios: los costos del plan, los pagos y el presupuesto son de cada doctor y no
+// se comparten (decidido 2026-12-21). Con acceso compartido se ven los
+// tratamientos sin montos; solo el owner ve y cambia costos y pagos.
 
 export type PatientRole = "owner" | "edit" | "view" | null
 export type AccessLevel = "view" | "edit"
@@ -43,6 +47,11 @@ export function canEditHistories(role: PatientRole): boolean {
 
 /** Ficha, historias nuevas, borradores, borrar archivos, citas, traspaso y accesos. */
 export function isOwner(role: PatientRole): boolean {
+  return role === "owner"
+}
+
+/** Ve y cambia los costos del plan, los pagos y el presupuesto: solo el owner. */
+export function canSeePrices(role: PatientRole): boolean {
   return role === "owner"
 }
 

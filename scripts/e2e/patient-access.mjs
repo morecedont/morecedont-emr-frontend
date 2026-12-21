@@ -1,7 +1,8 @@
 // Acceso compartido a un paciente (patient_access). El doctor A atiende al paciente
 // y le da al B acceso "ver" y después "ver y editar"; al final se lo quita. Además:
-// el B nunca administra el paciente (ficha, traspaso, accesos, borradores, archivos)
-// y al traspasar se borran los accesos. Cada intento se comprueba en la base.
+// el B nunca administra el paciente (ficha, traspaso, accesos, borradores, archivos),
+// nunca ve ni cambia precios (costos del plan, pagos, presupuesto) y al traspasar se
+// borran los accesos. Cada intento se comprueba en la base.
 import {
   DOCTOR, DOCTORA, PENDING, action, check, finish, get, loginWithNewTwoFactor, q, resetTestAccounts, userId,
 } from "./lib.mjs"
@@ -23,7 +24,9 @@ await cleanup()
 const P = (await one(`insert into patients (full_name, created_by, current_doctor_id, occupation) values ($1, $2, $2, 'Docente') returning id`, [NAME, A])).id
 const H = (await one(`insert into medical_histories (patient_id, doctor_id, status) values ($1, $2, 'active') returning id`, [P, A])).id
 const DRAFT = (await one(`insert into medical_histories (patient_id, doctor_id, status) values ($1, $2, 'draft') returning id`, [P, A])).id
-await q(`insert into treatment_items (medical_history_id, item_number, description) values ($1, 1, 'Limpieza')`, [H])
+// Costo con un valor fácil de buscar en el HTML: no le tiene que llegar al B.
+const PRICE = "987.65"
+await q(`insert into treatment_items (medical_history_id, item_number, description, cost) values ($1, 1, 'Limpieza', $2)`, [H, PRICE])
 const ATT = (await one(`insert into attachments (medical_history_id, file_url, description) values ($1, $2, 'rx-acceso') returning id`, [H, `${A}/${P}/${H}/1_rx.png`])).id
 
 const a = (await loginWithNewTwoFactor(DOCTOR)).j
@@ -59,6 +62,7 @@ const payment = { date: "2026-12-01", toothUnit: "", clinicalActivity: "Control"
 // ── 0. Presupuesto del dueño ──────────────────────────────────────────────────
 let r = await run(a, PAGES.historia, "getBudget", [H])
 check("el A descarga el presupuesto con sus ítems", !r.blocked && r.text.includes("Limpieza") && r.text.includes(NAME), r.error)
+check("el A ve el costo del plan en la historia", (await get(a, PAGES.historia)).html.includes(PRICE))
 
 // ── 1. Sin acceso ─────────────────────────────────────────────────────────────
 check("sin acceso: el B no entra a la ficha", denied(await get(b, PAGES.ficha)))
@@ -98,6 +102,7 @@ r = await run(b, PAGES.historia, "createAttachmentUpload", [{ medicalHistoryId: 
 check("ver: el B no sube archivos", r.error === "No autorizado", r.error)
 r = await run(b, PAGES.historia, "getBudget", [H])
 check("ver: el B no descarga el presupuesto", r.error === "No autorizado" && !r.text.includes("Limpieza"), r.error)
+check("ver: el B ve el tratamiento pero no su costo", historiaB.html.includes("Limpieza") && !historiaB.html.includes(PRICE))
 check("ver: la historia del B no muestra el botón del presupuesto", !historiaB.html.includes("Descargar presupuesto"))
 
 // ── 3. Acceso "ver y editar" ──────────────────────────────────────────────────
@@ -107,14 +112,22 @@ check("el cambio queda en el registro de auditoría", (await audits("patient_acc
 const historiaB2 = await get(b, PAGES.historia)
 check("editar: el B ve los controles de edición", historiaB2.html.includes(PAGES.editarHistoria))
 check("editar: el B entra al editor", allowed(await get(b, PAGES.editarHistoria)))
+const backgroundOf = async (historyId) => (await one(`select allergy_notes from medical_backgrounds where medical_history_id=$1`, [historyId]))?.allergy_notes ?? null
+r = await run(b, PAGES.historia, "saveMedicalBackground", [H, { allergy_notes: "Anotado por B" }])
+check("editar: el B edita la historia (antecedentes)", !r.blocked && (await backgroundOf(H)) === "Anotado por B", r.error)
 r = await run(b, PAGES.historia, "saveTreatmentPlan", [H, [{ itemNumber: 1, description: "Limpieza", cost: 1 }, { itemNumber: 2, description: "Agregado por B", cost: 2 }], []])
-check("editar: el B edita la historia", !r.blocked && (await items()) === 2, r.error)
+check("editar: el B no cambia el plan con sus costos", r.blocked && (await items()) === 1 && (await one(`select cost::text c from treatment_items where medical_history_id=$1`, [H])).c === PRICE, r.error)
 r = await run(b, PAGES.historia, "addPayment", [H, payment])
-check("editar: el B registra un pago", !r.blocked && (await payments()) === 1, r.error)
+check("editar: el B no registra pagos (los pagos no se comparten)", r.blocked && (await payments()) === 0, r.error)
+check("editar: el B no ve el costo ni la sección de pagos", historiaB2.html.includes("Limpieza") && !historiaB2.html.includes(PRICE) && !historiaB2.html.includes("Historial de pagos"))
+const editorB2 = await get(b, PAGES.editarHistoria)
+check("editar: el editor del B no trae el paso del plan ni montos", allowed(editorB2) && !editorB2.html.includes(PRICE) && !editorB2.html.includes("Ir al paso 4"))
+r = await run(a, PAGES.historia, "addPayment", [H, payment])
+check("el A (dueño) sí registra pagos", !r.blocked && (await payments()) === 1, r.error)
 r = await run(b, PAGES.historia, "createAttachmentUpload", [{ medicalHistoryId: H, fileName: "rx.png", fileType: "image/png", fileSize: 1000 }])
 check("editar: el B pasa el permiso para subir archivos", r.error !== "No autorizado", r.error)
 r = await run(b, PAGES.historia, "getBudget", [H])
-check("editar: el B tampoco descarga el presupuesto (los precios no se comparten)", r.error === "No autorizado" && !r.text.includes("Agregado por B"), r.error)
+check("editar: el B tampoco descarga el presupuesto (los precios no se comparten)", r.error === "No autorizado" && !r.text.includes("Limpieza"), r.error)
 check("editar: la historia del B no muestra el botón del presupuesto", !historiaB2.html.includes("Descargar presupuesto"))
 
 // Lo que nunca hace quien tiene acceso compartido.

@@ -26,8 +26,9 @@ export type TreatmentPayment = {
 
 interface TreatmentPlanTabProps {
   canEdit?: boolean
-  /** Solo el doctor actual del paciente (los precios no se comparten). */
-  canDownloadBudget?: boolean
+  /** Solo el doctor actual del paciente: costos, pagos y presupuesto no se
+   *  comparten. Sin esto se ven solo los tratamientos, sin montos. */
+  showPrices?: boolean
   items: TreatmentItem[]
   payments: TreatmentPayment[]
   currency: string
@@ -44,7 +45,7 @@ function fmt(val: string): string {
   return isNaN(n) ? "0.00" : n.toFixed(2)
 }
 
-export default function TreatmentPlanTab({ items, payments, currency, historyId, canEdit = true, canDownloadBudget = false }: TreatmentPlanTabProps) {
+export default function TreatmentPlanTab({ items, payments, currency, historyId, canEdit = true, showPrices = false }: TreatmentPlanTabProps) {
   const [showForm, setShowForm] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -98,10 +99,10 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div className="flex items-center gap-3">
             <h3 className="font-extrabold text-on-surface">Plan de tratamiento</h3>
-            <span className="text-xs text-secondary font-semibold">{currency}</span>
+            {showPrices && <span className="text-xs text-secondary font-semibold">{currency}</span>}
           </div>
           {/* Presupuesto en PDF: lógica en lib/actions/budget.ts (ver rediseno-logica.md). */}
-          {canDownloadBudget && items.length > 0 && <DownloadBudgetButton historyId={historyId} />}
+          {showPrices && items.length > 0 && <DownloadBudgetButton historyId={historyId} />}
         </div>
 
         {items.length === 0 ? (
@@ -121,7 +122,9 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                   <tr className="border-b border-outline/10">
                     <th className="text-left px-5 py-2 text-[10px] font-bold uppercase tracking-widest text-secondary w-10">#</th>
                     <th className="text-left px-5 py-2 text-[10px] font-bold uppercase tracking-widest text-secondary">Descripción</th>
-                    <th className="text-right px-5 py-2 text-[10px] font-bold uppercase tracking-widest text-secondary">Costo ({currency})</th>
+                    {showPrices && (
+                      <th className="text-right px-5 py-2 text-[10px] font-bold uppercase tracking-widest text-secondary">Costo ({currency})</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -129,16 +132,20 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                     <tr key={item.id} className="border-b border-outline/10 last:border-0">
                       <td className="px-5 py-3 text-secondary font-medium">{item.item_number}</td>
                       <td className="px-5 py-3 text-on-surface">{item.description}</td>
-                      <td className="px-5 py-3 text-right font-semibold text-on-surface">{fmt(item.cost)}</td>
+                      {showPrices && (
+                        <td className="px-5 py-3 text-right font-semibold text-on-surface">{fmt(item.cost)}</td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
-                <tfoot>
-                  <tr className="border-t-2 border-outline/20">
-                    <td colSpan={2} className="px-5 py-3 text-right font-extrabold text-on-surface">Total</td>
-                    <td className="px-5 py-3 text-right font-extrabold text-on-surface">{totalCost.toFixed(2)}</td>
-                  </tr>
-                </tfoot>
+                {showPrices && (
+                  <tfoot>
+                    <tr className="border-t-2 border-outline/20">
+                      <td colSpan={2} className="px-5 py-3 text-right font-extrabold text-on-surface">Total</td>
+                      <td className="px-5 py-3 text-right font-extrabold text-on-surface">{totalCost.toFixed(2)}</td>
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
 
@@ -150,19 +157,24 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
                     <span className="text-[10px] text-secondary font-bold mr-2">#{item.item_number}</span>
                     <span className="text-sm text-on-surface">{item.description}</span>
                   </div>
-                  <span className="text-sm font-semibold text-on-surface shrink-0 ml-4">{fmt(item.cost)}</span>
+                  {showPrices && (
+                    <span className="text-sm font-semibold text-on-surface shrink-0 ml-4">{fmt(item.cost)}</span>
+                  )}
                 </div>
               ))}
-              <div className="px-5 py-3 flex justify-between font-extrabold">
-                <span className="text-on-surface">Total</span>
-                <span className="text-on-surface">{totalCost.toFixed(2)}</span>
-              </div>
+              {showPrices && (
+                <div className="px-5 py-3 flex justify-between font-extrabold">
+                  <span className="text-on-surface">Total</span>
+                  <span className="text-on-surface">{totalCost.toFixed(2)}</span>
+                </div>
+              )}
             </div>
           </>
         )}
       </div>
 
-      {/* Payment history */}
+      {/* Payment history: solo el doctor actual (los pagos no se comparten). */}
+      {showPrices && (
       <div className="bg-surface-container-low rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4">
           <h3 className="font-extrabold text-on-surface">Historial de pagos</h3>
@@ -347,6 +359,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
           </>
         )}
       </div>
+      )}
     </div>
   )
 }

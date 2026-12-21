@@ -6,7 +6,7 @@ import { Prisma, type pain_relief } from "@prisma/client"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { deleteStorageFile } from "@/lib/storage"
 import { syncTransferredAppointments } from "@/lib/google/transfer-sync"
-import { editableHistoryWhere } from "@/lib/patient-access"
+import { editableHistoryWhere, ownedHistoryWhere } from "@/lib/patient-access"
 import { normalizeGender } from "@/lib/constants/patient"
 import { resolvePatientEmail } from "@/lib/patient-email"
 import { isOwnClinic, ownClinicFor } from "@/lib/clinic-access"
@@ -359,6 +359,15 @@ export async function createPatient(
 }
 
 // Puede editar la historia: doctor actual del paciente o acceso compartido "edit".
+// La historia es de un paciente del que este doctor es el doctor actual.
+async function isHistoryOwner(medicalHistoryId: string, doctorId: string): Promise<boolean> {
+  const history = await prisma.medical_histories.findFirst({
+    where: ownedHistoryWhere(medicalHistoryId, doctorId),
+    select: { id: true },
+  })
+  return !!history
+}
+
 async function verifyPatientAccess(medicalHistoryId: string, doctorId: string): Promise<boolean> {
   const history = await prisma.medical_histories.findFirst({
     where: editableHistoryWhere(medicalHistoryId, doctorId),
@@ -783,7 +792,8 @@ export async function saveTreatmentPlan(
 ): Promise<{ error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
-  if (!(await verifyPatientAccess(medicalHistoryId, profile.id))) return { error: "No autorizado" }
+  // Costos y pagos son del doctor actual: con acceso "edit" no se guarda el plan.
+  if (!(await isHistoryOwner(medicalHistoryId, profile.id))) return { error: "No autorizado" }
 
   try {
     // Replace items — deleteMany + createMany vs N individual creates

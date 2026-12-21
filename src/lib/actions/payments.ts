@@ -3,7 +3,7 @@
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
-import { editableHistoryWhere } from "@/lib/patient-access"
+import { ownedHistoryWhere } from "@/lib/patient-access"
 
 export async function addPayment(
   medicalHistoryId: string,
@@ -18,10 +18,11 @@ export async function addPayment(
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
-  // Cobra el doctor actual del paciente (o quien tiene acceso "edit"), no quien creó
-  // la historia: después de un traspaso el doctor anterior ya no registra pagos.
+  // Cobra solo el doctor actual del paciente: los pagos son de cada doctor y no se
+  // comparten (ni con acceso "edit"). Tampoco quien creó la historia: después de un
+  // traspaso el doctor anterior ya no registra pagos.
   const history = await prisma.medical_histories.findFirst({
-    where: editableHistoryWhere(medicalHistoryId, profile.id),
+    where: ownedHistoryWhere(medicalHistoryId, profile.id),
     select: { id: true },
   })
   if (!history) return { error: "No autorizado" }
