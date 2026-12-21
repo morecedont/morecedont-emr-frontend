@@ -1,5 +1,3 @@
-"use client"
-
 import Link from "next/link"
 import type { PatientStatus } from "@/lib/patient-rules"
 
@@ -7,164 +5,145 @@ export type RecentPatient = {
   id: string
   fullName: string
   idNumber: string | null
-  lastVisit: string
+  /** "14 dic 2026", o null si no tiene visitas. */
+  lastVisit: string | null
   procedure: string | null
   status: PatientStatus
 }
 
+// Colores de avatar: los de categoría, elegidos por el nombre para que cada paciente conserve el suyo.
 const AVATAR_CLASSES = [
-  "bg-primary-fixed text-on-primary-fixed",
-  "bg-secondary-fixed text-on-secondary-fixed",
-  "bg-tertiary-fixed text-on-tertiary-fixed",
-  "bg-secondary-fixed-dim text-on-secondary-fixed",
-  "bg-secondary-container text-on-secondary-container",
-  "bg-primary-fixed-dim text-on-primary-fixed",
+  "bg-cat-blue-surface text-cat-blue",
+  "bg-cat-cyan-surface text-cat-cyan",
+  "bg-cat-purple-surface text-cat-purple",
+  "bg-cat-pink-surface text-cat-pink",
 ]
 
-function getAvatarClass(name: string): string {
+export function avatarClass(name: string): string {
   let hash = 0
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + hash * 31
-  }
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + hash * 31
   return AVATAR_CLASSES[Math.abs(hash) % AVATAR_CLASSES.length]
 }
 
-function getInitials(name: string): string {
+export function initials(name: string): string {
   return name
     .split(" ")
+    .filter(Boolean)
     .map((n) => n[0])
     .slice(0, 2)
     .join("")
     .toUpperCase()
 }
 
-const STATUS_BADGE: Record<PatientStatus, { label: string; className: string }> = {
-  active: { label: "activo", className: "bg-success-container text-success" },
-  inactive: { label: "inactivo", className: "bg-surface-container-highest text-secondary" },
-  first_visit_pending: { label: "primera consulta", className: "bg-warning-container text-warning" },
+const STATUS_CHIP: Record<PatientStatus, { label: string; className: string }> = {
+  active: { label: "Activo", className: "bg-ok-bg text-ok" },
+  inactive: { label: "Inactivo", className: "bg-neutral-chip text-neutral-chip-text" },
+  first_visit_pending: { label: "Primera consulta", className: "bg-wa-bg text-wa" },
 }
 
-function StatusBadge({ status, className = "" }: { status: PatientStatus; className?: string }) {
-  const badge = STATUS_BADGE[status]
+function StatusChip({ status }: { status: PatientStatus }) {
+  const chip = STATUS_CHIP[status]
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${chip.className}`}>{chip.label}</span>
+}
+
+function Avatar({ name }: { name: string }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider whitespace-nowrap ${badge.className} ${className}`}>
-      {badge.label}
+    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] text-[13px] font-bold ${avatarClass(name)}`} aria-hidden="true">
+      {initials(name)}
     </span>
   )
 }
 
-interface RecentPatientsTableProps {
-  patients: RecentPatient[]
+function LastVisit({ patient }: { patient: RecentPatient }) {
+  return (
+    <>
+      <b className={`block text-sm ${patient.lastVisit ? "font-semibold text-navy" : "font-medium text-muted"}`}>
+        {patient.lastVisit ?? "Sin visitas"}
+      </b>
+      <span className="block truncate text-[13px] text-muted">{patient.procedure ?? "Sin procedimiento"}</span>
+    </>
+  )
 }
 
-export default function RecentPatientsTable({
-  patients,
-}: RecentPatientsTableProps) {
-  if (patients.length === 0) {
-    return (
-      <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/10 shadow-sm overflow-hidden h-full flex flex-col">
-        <div className="px-4 lg:px-6 py-4 border-b border-outline-variant/10 flex items-center justify-between shrink-0">
-          <h3 className="text-base sm:text-lg font-bold text-brand-dark">Pacientes recientes</h3>
-          <Link href="/patients" className="text-sm font-semibold text-sidebar-active hover:underline">
-            Ver todos
-          </Link>
-        </div>
-        <div className="flex-1 flex flex-col items-center justify-center p-10 sm:p-16 text-center gap-3">
-          <div className="w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center">
-            <span aria-hidden="true" className="material-symbols-outlined text-outline text-3xl">person_search</span>
-          </div>
-          <p className="font-bold text-on-surface">Aún no tienes pacientes registrados</p>
-          <p className="text-sm text-secondary">Agrega tu primer paciente para comenzar.</p>
-          <Link href="/patients/new" className="h-11 px-5 inline-flex items-center gap-2 bg-sidebar-active text-white text-sm font-semibold rounded-lg hover:bg-sidebar-active/90 transition-colors">
-            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">add</span>
-            Nuevo paciente
-          </Link>
-        </div>
-      </div>
-    )
-  }
-
+export default function RecentPatientsTable({ patients }: { patients: RecentPatient[] }) {
   return (
-    <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant/10 shadow-sm overflow-hidden h-full flex flex-col">
-      {/* Header — dentro de la card, igual que la agenda */}
-      <div className="px-4 lg:px-6 py-4 border-b border-outline-variant/10 flex items-center justify-between shrink-0">
-        <h3 className="text-base sm:text-lg font-bold text-brand-dark">Pacientes recientes</h3>
-        <Link href="/patients" className="text-sm font-semibold text-sidebar-active hover:underline">
+    <section aria-labelledby="pacientes-recientes" className="flex min-w-0 flex-[1.6_1_520px] flex-col rounded-[20px] bg-surface-container-lowest pb-1.5 pt-2">
+      <div className="flex items-center justify-between gap-2 px-6 pb-3 pt-4">
+        <h2 id="pacientes-recientes" className="font-display text-lg font-bold tracking-tight text-navy">Pacientes recientes</h2>
+        <Link href="/patients" className="inline-flex h-11 items-center text-sm font-semibold text-brand transition-colors hover:text-brand-deep">
           Ver todos
         </Link>
       </div>
 
-      {/* Desktop table */}
-      <div className="hidden sm:flex flex-col flex-1 overflow-auto">
-        <table className="w-full text-left border-collapse">
-          <thead className="bg-surface-container/30">
-            <tr>
-              <th className="px-4 lg:px-6 py-4 text-[11px] font-bold text-secondary uppercase tracking-wider">
-                Paciente
-              </th>
-              <th className="px-4 lg:px-6 py-4 text-[11px] font-bold text-secondary uppercase tracking-wider">
-                Última visita
-              </th>
-              <th className="hidden md:table-cell px-4 lg:px-6 py-4 text-[11px] font-bold text-secondary uppercase tracking-wider">
-                Procedimiento
-              </th>
-              <th className="px-4 lg:px-6 py-4 text-[11px] font-bold text-secondary uppercase tracking-wider text-right">
-                Estado
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-surface-container/50">
-            {patients.map((patient) => (
-              <tr key={patient.id} className="hover:bg-surface-container-low transition-colors">
-                <td className="px-4 lg:px-6 py-4">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${getAvatarClass(patient.fullName)}`}>
-                      {getInitials(patient.fullName)}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-on-surface truncate">{patient.fullName}</p>
-                      {patient.idNumber && (
-                        <p className="text-[10px] text-outline">ID: #{patient.idNumber}</p>
-                      )}
-                    </div>
-                  </div>
-                </td>
-                <td className="px-4 lg:px-6 py-4 text-sm text-secondary whitespace-nowrap">
-                  {patient.lastVisit}
-                </td>
-                <td className="hidden md:table-cell px-4 lg:px-6 py-4 text-sm text-secondary">
-                  {patient.procedure ?? "—"}
-                </td>
-                <td className="px-4 lg:px-6 py-4 text-right">
-                  <StatusBadge status={patient.status} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Mobile cards */}
-      <div className="sm:hidden flex-1 overflow-auto p-4 space-y-3">
-        {patients.map((patient) => (
-          <div
-            key={patient.id}
-            className="bg-white rounded-xl p-4 border border-outline-variant/10 flex items-center gap-4"
-          >
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${getAvatarClass(patient.fullName)}`}>
-              {getInitials(patient.fullName)}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-bold text-sm text-on-surface truncate">{patient.fullName}</p>
-              <p className="text-xs text-secondary">{patient.lastVisit}</p>
-              {patient.procedure && (
-                <p className="text-xs text-outline truncate">{patient.procedure}</p>
-              )}
-            </div>
-            <StatusBadge status={patient.status} className="shrink-0" />
+      {patients.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-wash text-brand" aria-hidden="true">
+            <span className="material-symbols-outlined text-3xl">person_search</span>
+          </span>
+          <p className="font-bold text-navy">Aún no tienes pacientes registrados</p>
+          <p className="text-sm text-muted">Agrega tu primer paciente para comenzar.</p>
+          <Link href="/patients/new" className="inline-flex h-11 items-center gap-2 rounded-[14px] bg-brand px-4.5 text-sm font-semibold text-on-primary shadow-glow transition-colors hover:bg-brand-deep">
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            Nuevo paciente
+          </Link>
+        </div>
+      ) : (
+        <>
+          {/* Desde tablet: tabla */}
+          <div className="hidden px-3 md:block">
+            <table className="w-full table-fixed border-separate border-spacing-0 text-left">
+              <thead>
+                <tr className="text-xs font-semibold uppercase tracking-wider text-muted">
+                  <th scope="col" className="border-b border-hairline px-3.5 pb-2.5 pt-2 font-semibold">Paciente</th>
+                  <th scope="col" className="w-2/5 border-b border-hairline px-3.5 pb-2.5 pt-2 font-semibold">Última visita</th>
+                  <th scope="col" className="w-36 border-b border-hairline px-3.5 pb-2.5 pt-2 text-right font-semibold">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {patients.map((patient) => (
+                  <tr key={patient.id} className="group">
+                    <th scope="row" className="h-18 rounded-l-2xl border-b border-canvas px-3.5 text-left font-normal transition-colors group-last:border-b-0 group-hover:border-transparent group-hover:bg-brand-wash">
+                      <Link href={`/patients/${patient.id}`} className="flex items-center gap-3">
+                        <Avatar name={patient.fullName} />
+                        <span className="min-w-0">
+                          <span className="line-clamp-2 block text-sm font-semibold leading-snug text-navy transition-colors group-hover:text-brand">
+                            {patient.fullName}
+                          </span>
+                          <small className="block truncate text-xs text-muted">{patient.idNumber ?? "Sin cédula"}</small>
+                        </span>
+                      </Link>
+                    </th>
+                    <td className="border-b border-canvas px-3.5 transition-colors group-last:border-b-0 group-hover:border-transparent group-hover:bg-brand-wash">
+                      <LastVisit patient={patient} />
+                    </td>
+                    <td className="rounded-r-2xl border-b border-canvas px-3.5 text-right transition-colors group-last:border-b-0 group-hover:border-transparent group-hover:bg-brand-wash">
+                      <StatusChip status={patient.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ))}
-      </div>
-    </div>
+
+          {/* Celular: tarjetas */}
+          <ul className="flex flex-col gap-2 px-3 pb-2 md:hidden">
+            {patients.map((patient) => (
+              <li key={patient.id}>
+                <Link href={`/patients/${patient.id}`} className="flex items-center gap-3 rounded-2xl p-3 transition-colors hover:bg-brand-wash">
+                  <Avatar name={patient.fullName} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-navy">{patient.fullName}</span>
+                    <span className="block truncate text-[13px] text-muted">
+                      {patient.lastVisit ?? "Sin visitas"} · {patient.procedure ?? "Sin procedimiento"}
+                    </span>
+                  </span>
+                  <StatusChip status={patient.status} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   )
 }
