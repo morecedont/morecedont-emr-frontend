@@ -24,6 +24,13 @@ import {
   treatmentItemsSchema,
   treatmentPaymentsSchema,
 } from "@/lib/schemas/history"
+import {
+  PATIENT_LABELS,
+  emergencyDataSchema,
+  patientUpdateSchema,
+  personalDataSchema,
+  transferNotesSchema,
+} from "@/lib/schemas/patients"
 
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
@@ -89,6 +96,8 @@ export async function transferPatient(
 ): Promise<{ success: boolean; movedAppointments?: number; error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { success: false, error: "No autorizado" }
+  const parsedNotes = parseInput(transferNotesSchema, notes, { notes: "Notas" })
+  if ("error" in parsedNotes) return { success: false, error: parsedNotes.error }
 
   const patient = await prisma.patients.findUnique({
     where: { id: patientId },
@@ -317,12 +326,20 @@ export type EmergencyData = {
 }
 
 export async function createPatient(
-  personalData: PersonalData,
-  emergencyData: EmergencyData,
+  personalInput: PersonalData,
+  emergencyInput: EmergencyData,
   doctorId: string
 ): Promise<{ patientId?: string; medicalHistoryId?: string; error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile || profile.id !== doctorId) return { error: "No autorizado" }
+
+  // Una action se puede llamar con un POST armado a mano: se valida todo antes de guardar.
+  const parsedPersonal = parseInput(personalDataSchema, personalInput, PATIENT_LABELS)
+  if ("error" in parsedPersonal) return { error: parsedPersonal.error }
+  const parsedEmergency = parseInput(emergencyDataSchema, emergencyInput, PATIENT_LABELS)
+  if ("error" in parsedEmergency) return { error: parsedEmergency.error }
+  const personalData = parsedPersonal.data
+  const emergencyData = parsedEmergency.data
 
   const mail = resolvePatientEmail(personalData.email, personalData.noEmail)
   if ("error" in mail) return { error: mail.error }
@@ -354,7 +371,7 @@ export async function createPatient(
         patient_id: patient.id,
         doctor_id: doctorId,
         clinic_id: emergencyData.clinicId || null,
-        currency: (emergencyData.currency as "USD" | "VES" | "EUR") || "USD",
+        currency: emergencyData.currency ?? "USD",
         last_dental_visit: emergencyData.lastDentalVisit ? new Date(emergencyData.lastDentalVisit) : null,
         emergency_contact: emergencyData.emergencyContact
           ? `${emergencyData.emergencyContact} | ${emergencyData.emergencyPhone}`
@@ -697,7 +714,7 @@ export type PatientUpdateData = {
 
 export async function updatePatient(
   patientId: string,
-  data: PatientUpdateData
+  input: PatientUpdateData
 ): Promise<{ error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
@@ -709,6 +726,11 @@ export async function updatePatient(
   if (!patient || patient.current_doctor_id !== profile.id) {
     return { error: "No autorizado" }
   }
+
+  // Una action se puede llamar con un POST armado a mano: se valida todo antes de guardar.
+  const parsed = parseInput(patientUpdateSchema, input, PATIENT_LABELS)
+  if ("error" in parsed) return { error: parsed.error }
+  const data = parsed.data
 
   const mail = resolvePatientEmail(data.email, data.noEmail)
   if ("error" in mail) return { error: mail.error }

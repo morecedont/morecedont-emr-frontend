@@ -64,23 +64,24 @@ function fieldLabel(path: PropertyKey[], labels: Labels): string {
     const key = path[i]
     if (typeof key === "string" && labels[key]) return labels[key]
   }
-  return "Un dato"
+  return "marcado"
 }
 
 /** Mensaje en español para el primer problema que encontró zod. */
 export function describeIssue(issue: z.core.$ZodIssue, labels: Labels): string {
   const field = fieldLabel(issue.path, labels)
   if (issue.code === "too_big" && issue.origin === "string") {
-    return `${field} puede tener hasta ${Number(issue.maximum).toLocaleString("es")} caracteres.`
+    return `El campo ${field} puede tener hasta ${Number(issue.maximum).toLocaleString("es")} caracteres.`
   }
   if (issue.code === "too_big" && issue.origin === "array") {
-    return `${field}: hay más filas de las permitidas (${issue.maximum}).`
+    return `El campo ${field} tiene más filas de las permitidas (${issue.maximum}).`
   }
-  if (issue.code === "invalid_value") return `${field} tiene una opción que no existe.`
-  if (issue.code === "custom" && issue.message === "fecha") return `${field}: la fecha no es válida.`
-  if (issue.code === "custom" && issue.message === "pieza") return `${field}: el número de pieza no es válido.`
-  if (issue.code === "too_small" || issue.code === "too_big") return `${field} está fuera del rango permitido.`
-  return `${field} no es válido.`
+  if (issue.code === "too_small" && issue.origin === "string") return `Completa el campo ${field}.`
+  if (issue.code === "invalid_value") return `Revisa el campo ${field}: tiene una opción que no existe.`
+  if (issue.code === "custom" && issue.message === "fecha") return `Revisa el campo ${field}: la fecha no es válida.`
+  if (issue.code === "custom" && issue.message === "pieza") return `Revisa el campo ${field}: el número de pieza no es válido.`
+  if (issue.code === "too_small" || issue.code === "too_big") return `Revisa el campo ${field}: está fuera del rango permitido.`
+  return `Revisa el campo ${field}.`
 }
 
 /**

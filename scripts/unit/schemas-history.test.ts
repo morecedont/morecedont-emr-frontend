@@ -55,10 +55,10 @@ test("una opción vacía (\"\") queda null", () => {
 })
 
 test("rechaza una opción que no existe en la base", () => {
-  fails(parse(endodonticSchema, { ...endo, mobilityGrade: "grade_9" }), "Movilidad tiene una opción que no existe")
+  fails(parse(endodonticSchema, { ...endo, mobilityGrade: "grade_9" }), "Revisa el campo Movilidad: tiene una opción que no existe")
   fails(parse(endodonticSchema, { ...endo, instrumentation: ["laser"] }), "Instrumentación")
   fails(parse(endoSessionsSchema, [{ date: "2026-12-01", activities: ["hack"], notes: "" }]), "Actividad de la sesión")
-  fails(parse(toothRecordsSchema, [{ toothNumber: 11, vestibularStatus: "healthy", lingualStatus: "gold" }]), "estado lingual")
+  fails(parse(toothRecordsSchema, [{ toothNumber: 11, vestibularStatus: "healthy", lingualStatus: "gold" }]), "Estado lingual")
 })
 
 test("el alivio del dolor no da error por valores raros (se limpian después)", () => {
@@ -67,7 +67,7 @@ test("el alivio del dolor no da error por valores raros (se limpian después)", 
 
 test("la pieza tiene que ser FDI", () => {
   for (const n of [11, 18, 48, 51, 55, 85]) ok(parse(endodonticSchema, { ...endo, toothNumber: n }))
-  for (const n of [0, 10, 19, 49, 56, 90, 36.5]) fails(parse(endodonticSchema, { ...endo, toothNumber: n }), "pieza")
+  for (const n of [0, 10, 19, 49, 56, 90, 36.5]) fails(parse(endodonticSchema, { ...endo, toothNumber: n }), "[Pp]ieza")
 })
 
 test("números: sin negativos, sin texto y dentro del rango", () => {
@@ -80,16 +80,16 @@ test("números: sin negativos, sin texto y dentro del rango", () => {
 
 test("textos con tope", () => {
   const big = "a".repeat(TEXT_LONG + 1)
-  fails(parse(dentalExamSchema, { ...exam, observations: big }), "Observaciones puede tener hasta 10.000 caracteres")
+  fails(parse(dentalExamSchema, { ...exam, observations: big }), "El campo Observaciones puede tener hasta 10.000 caracteres")
   fails(parse(backgroundTextsSchema, { family_other: null, clinical_observations: null, allergy_notes: big }), "Alergias")
   ok(parse(dentalExamSchema, { ...exam, observations: "a".repeat(TEXT_LONG) }))
 })
 
 test("fechas: AAAA-MM-DD que existan", () => {
   ok(parse(singlePaymentSchema, { date: "2026-02-28", toothUnit: "", clinicalActivity: "Control", cost: 10, payment: 5 }))
-  fails(parse(singlePaymentSchema, { date: "2026-02-30", toothUnit: "", clinicalActivity: "Control", cost: 10, payment: 5 }), "Fecha: la fecha no es válida")
+  fails(parse(singlePaymentSchema, { date: "2026-02-30", toothUnit: "", clinicalActivity: "Control", cost: 10, payment: 5 }), "Revisa el campo Fecha: la fecha no es válida")
   fails(parse(singlePaymentSchema, { date: "", toothUnit: "", clinicalActivity: "Control", cost: 10, payment: 5 }), "Fecha")
-  fails(parse(singlePaymentSchema, { date: "2026-02-01", toothUnit: "", clinicalActivity: "  ", cost: 10, payment: 5 }), "Actividad clínica")
+  fails(parse(singlePaymentSchema, { date: "2026-02-01", toothUnit: "", clinicalActivity: "  ", cost: 10, payment: 5 }), "Completa el campo Actividad clínica")
 })
 
 test("listas con tope de filas", () => {
