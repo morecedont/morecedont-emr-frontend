@@ -56,9 +56,15 @@ const items = () => count(`select count(*)::int n from treatment_items where med
 const payments = () => count(`select count(*)::int n from treatment_payments where medical_history_id=$1`, [H])
 const payment = { date: "2026-12-01", toothUnit: "", clinicalActivity: "Control", cost: 10, payment: 5 }
 
+// ── 0. Presupuesto del dueño ──────────────────────────────────────────────────
+let r = await run(a, PAGES.historia, "getBudget", [H])
+check("el A descarga el presupuesto con sus ítems", !r.blocked && r.text.includes("Limpieza") && r.text.includes(NAME), r.error)
+
 // ── 1. Sin acceso ─────────────────────────────────────────────────────────────
 check("sin acceso: el B no entra a la ficha", denied(await get(b, PAGES.ficha)))
-let r = await run(b, PAGES.ficha, "grantPatientAccess", [P, B, "edit"])
+r = await run(b, PAGES.historia, "getBudget", [H])
+check("sin acceso: el B no descarga el presupuesto", r.error === "No autorizado" && !r.text.includes("Limpieza"), r.error)
+r = await run(b, PAGES.ficha, "grantPatientAccess", [P, B, "edit"])
 check("sin acceso: el B no puede darse acceso", r.blocked && (await level()) === null, r.error)
 r = await run(a, PAGES.ficha, "grantPatientAccess", [P, PEND, "view"])
 check("no se le da acceso a un doctor que no está activo", r.blocked && (await count(`select count(*)::int n from patient_access where patient_id=$1`, [P])) === 0, r.error)
@@ -90,6 +96,9 @@ r = await run(b, PAGES.historia, "addPayment", [H, payment])
 check("ver: el B no registra pagos", r.blocked && (await payments()) === 0, r.error)
 r = await run(b, PAGES.historia, "createAttachmentUpload", [{ medicalHistoryId: H, fileName: "rx.png", fileType: "image/png", fileSize: 1000 }])
 check("ver: el B no sube archivos", r.error === "No autorizado", r.error)
+r = await run(b, PAGES.historia, "getBudget", [H])
+check("ver: el B no descarga el presupuesto", r.error === "No autorizado" && !r.text.includes("Limpieza"), r.error)
+check("ver: la historia del B no muestra el botón del presupuesto", !historiaB.html.includes("Descargar presupuesto"))
 
 // ── 3. Acceso "ver y editar" ──────────────────────────────────────────────────
 r = await run(a, PAGES.ficha, "grantPatientAccess", [P, B, "edit"])
@@ -104,6 +113,8 @@ r = await run(b, PAGES.historia, "addPayment", [H, payment])
 check("editar: el B registra un pago", !r.blocked && (await payments()) === 1, r.error)
 r = await run(b, PAGES.historia, "createAttachmentUpload", [{ medicalHistoryId: H, fileName: "rx.png", fileType: "image/png", fileSize: 1000 }])
 check("editar: el B pasa el permiso para subir archivos", r.error !== "No autorizado", r.error)
+r = await run(b, PAGES.historia, "getBudget", [H])
+check("editar: el B descarga el presupuesto", !r.blocked && r.text.includes("Agregado por B"), r.error)
 
 // Lo que nunca hace quien tiene acceso compartido.
 const patientData = { fullName: `${NAME} (B)`, idNumber: "", dateOfBirth: "", gender: "", bloodType: "", occupation: "Cambiado por B", phone: "", email: "", noEmail: true, address: "" }
