@@ -4,10 +4,12 @@ import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { editableHistoryWhere } from "@/lib/patient-access"
+import { parseInput } from "@/lib/schemas/common"
+import { HISTORY_LABELS, singlePaymentSchema } from "@/lib/schemas/history"
 
 export async function addPayment(
   medicalHistoryId: string,
-  data: {
+  input: {
     date: string
     toothUnit: string
     clinicalActivity: string
@@ -26,6 +28,11 @@ export async function addPayment(
     select: { id: true },
   })
   if (!history) return { error: "No autorizado" }
+
+  // Una action se puede llamar con un POST armado a mano: se valida todo antes de guardar.
+  const parsed = parseInput(singlePaymentSchema, input, HISTORY_LABELS)
+  if ("error" in parsed) return { error: parsed.error }
+  const data = parsed.data
 
   try {
     await prisma.treatment_payments.create({
