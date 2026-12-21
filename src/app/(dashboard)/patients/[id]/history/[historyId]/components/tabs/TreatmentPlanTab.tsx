@@ -26,6 +26,8 @@ export type TreatmentPayment = {
 
 interface TreatmentPlanTabProps {
   canEdit?: boolean
+  /** Solo el doctor actual del paciente (los precios no se comparten). */
+  canDownloadBudget?: boolean
   items: TreatmentItem[]
   payments: TreatmentPayment[]
   currency: string
@@ -42,7 +44,7 @@ function fmt(val: string): string {
   return isNaN(n) ? "0.00" : n.toFixed(2)
 }
 
-export default function TreatmentPlanTab({ items, payments, currency, historyId, canEdit = true }: TreatmentPlanTabProps) {
+export default function TreatmentPlanTab({ items, payments, currency, historyId, canEdit = true, canDownloadBudget = false }: TreatmentPlanTabProps) {
   const [showForm, setShowForm] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -99,7 +101,7 @@ export default function TreatmentPlanTab({ items, payments, currency, historyId,
             <span className="text-xs text-secondary font-semibold">{currency}</span>
           </div>
           {/* Presupuesto en PDF: lógica en lib/actions/budget.ts (ver rediseno-logica.md). */}
-          {canEdit && items.length > 0 && <DownloadBudgetButton historyId={historyId} />}
+          {canDownloadBudget && items.length > 0 && <DownloadBudgetButton historyId={historyId} />}
         </div>
 
         {items.length === 0 ? (

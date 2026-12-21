@@ -2,15 +2,16 @@
 
 import { requireActiveProfile } from "@/lib/session"
 import { prisma } from "@/lib/prisma"
-import { canEditHistories, getHistoryAccess } from "@/lib/patient-access"
+import { getHistoryAccess, isOwner } from "@/lib/patient-access"
 import { venezuelaDate } from "@/lib/venezuela-time"
 
 // Datos del presupuesto en PDF (plan de tratamiento de una historia). El PDF se
 // arma en el navegador (lib/pdf/budget-pdf.ts); aquí solo se revisa el acceso y se
 // devuelven datos planos (los Decimal como texto).
 //
-// Lo descargan el doctor actual del paciente y quien tiene acceso "ver y editar":
-// los mismos que editan el plan. Con acceso "ver" o sin acceso, no.
+// Lo descarga solo el doctor actual del paciente: los precios y los presupuestos
+// son de cada doctor y no se comparten. Con acceso compartido ("ver" o "ver y
+// editar") o sin acceso, no (decidido 2026-12-21).
 
 export interface BudgetData {
   /** Día de emisión en Venezuela, "yyyy-MM-dd". */
@@ -37,7 +38,7 @@ export async function getBudget(
 
   try {
     const access = await getHistoryAccess(historyId, profile.id)
-    if (!access || !canEditHistories(access.role)) return { error: "No autorizado" }
+    if (!access || !isOwner(access.role)) return { error: "No autorizado" }
 
     const history = await prisma.medical_histories.findUnique({
       where: { id: historyId },

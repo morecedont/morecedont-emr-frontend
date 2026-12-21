@@ -213,6 +213,8 @@ export default async function HistoryDetailPage({
     canEdit,
     // Borrar archivos queda para el doctor actual.
     canDeleteFiles: isCurrentDoctor,
+    // El presupuesto es del doctor actual: los precios no se comparten.
+    canDownloadBudget: isCurrentDoctor,
     bg,
     exam,
     toothRecords,

@@ -3,8 +3,9 @@
 // Botón "Descargar presupuesto" del plan de tratamiento de una historia.
 // Pide los datos a getBudget (revisa el acceso en el servidor) y arma el PDF en el
 // navegador. jsPDF se carga recién al tocarlo (lib/pdf/budget-pdf.ts).
-// Mostrarlo solo a quien edita el plan (dueño o acceso "ver y editar") y con al
-// menos un ítem: con acceso "ver" la action responde "No autorizado".
+// Mostrarlo solo al doctor actual del paciente y con al menos un ítem: los precios
+// y presupuestos no se comparten, y con acceso compartido la action responde
+// "No autorizado".
 
 import { useTransition } from "react"
 import { getBudget } from "@/lib/actions/budget"

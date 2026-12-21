@@ -25,6 +25,8 @@ export type HistoryTabsData = {
   canEdit: boolean
   /** Solo el doctor actual del paciente borra archivos. */
   canDeleteFiles: boolean
+  /** Solo el doctor actual: los precios y presupuestos no se comparten. */
+  canDownloadBudget: boolean
 }
 
 const TABS = [
@@ -98,6 +100,7 @@ export default function HistoryTabs({ data }: { data: HistoryTabsData }) {
             currency={data.currency}
             historyId={data.historyId}
             canEdit={data.canEdit}
+            canDownloadBudget={data.canDownloadBudget}
           />
         )}
         {active === "archivos" && (

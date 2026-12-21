@@ -114,7 +114,8 @@ check("editar: el B registra un pago", !r.blocked && (await payments()) === 1, r
 r = await run(b, PAGES.historia, "createAttachmentUpload", [{ medicalHistoryId: H, fileName: "rx.png", fileType: "image/png", fileSize: 1000 }])
 check("editar: el B pasa el permiso para subir archivos", r.error !== "No autorizado", r.error)
 r = await run(b, PAGES.historia, "getBudget", [H])
-check("editar: el B descarga el presupuesto", !r.blocked && r.text.includes("Agregado por B"), r.error)
+check("editar: el B tampoco descarga el presupuesto (los precios no se comparten)", r.error === "No autorizado" && !r.text.includes("Agregado por B"), r.error)
+check("editar: la historia del B no muestra el botón del presupuesto", !historiaB2.html.includes("Descargar presupuesto"))
 
 // Lo que nunca hace quien tiene acceso compartido.
 const patientData = { fullName: `${NAME} (B)`, idNumber: "", dateOfBirth: "", gender: "", bloodType: "", occupation: "Cambiado por B", phone: "", email: "", noEmail: true, address: "" }
