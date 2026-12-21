@@ -17,7 +17,7 @@ function resolveDate(raw: string | undefined, fallback: string): string {
 }
 
 const SELECT = {
-  patient: { select: { full_name: true, email: true } },
+  patient: { select: { full_name: true, email: true, id_number: true, phone: true } },
   clinic: { select: { name: true } },
 } as const
 
@@ -50,7 +50,7 @@ const serialize = (a: Row): Appointment => ({
   gcal_event_id: a.gcal_event_id,
   gcal_sync_status: a.gcal_sync_status,
   gcal_sync_enabled: a.gcal_sync_enabled,
-  patient: { full_name: a.patient.full_name, email: a.patient.email },
+  patient: { full_name: a.patient.full_name, email: a.patient.email, id_number: a.patient.id_number, phone: a.patient.phone },
   clinic: { name: a.clinic.name },
 })
 

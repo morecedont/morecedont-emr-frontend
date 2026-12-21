@@ -21,8 +21,12 @@ import { resolvePatientEmail } from "@/lib/patient-email"
 import { isOwnClinic } from "@/lib/clinic-access"
 import {
   findOverlaps,
+  hasStarted,
   overlapWarning,
+  statusAfterEdit,
   validateAppointmentTime,
+  validateStatusChange,
+  type MarkableStatus,
 } from "@/lib/appointment-rules"
 import {
   notifyAppointment,
@@ -34,6 +38,17 @@ import {
 
 /** La clínica tiene que ser una de las que registró el doctor (clinics.created_by). */
 const isDoctorClinic = (doctorId: string, clinicId: string) => isOwnClinic(doctorId, clinicId)
+
+/**
+ * Después de crear, cambiar, cancelar, borrar o marcar una cita se refresca todo lo que la
+ * muestra: la agenda, la lista de pacientes, la ficha del paciente e Inicio.
+ */
+function refreshAppointmentViews(doctorId: string, ...patientIds: string[]) {
+  revalidatePath("/agenda")
+  revalidatePath("/patients")
+  for (const id of new Set(patientIds)) revalidatePath(`/patients/${id}`)
+  revalidateTag(`dashboard-metrics-${doctorId}`, "max")
+}
 
 /** Aviso (no bloquea) si la cita se cruza con otra activa del mismo doctor. */
 async function overlapWarningFor(
@@ -312,7 +327,7 @@ export async function createAppointment(
       time.durationMinutes,
       appointment.id
     )
-    revalidatePath("/agenda")
+    refreshAppointmentViews(profile.id, patientId)
     return { appointmentId: appointment.id, warning }
   } catch (err) {
     console.error("createAppointment:", err)
@@ -540,6 +555,7 @@ export async function updateAppointment(
   if (!existing || existing.doctor_id !== profile.id) {
     return { error: "No tienes acceso a esta cita" }
   }
+  if (existing.status === "cancelled") return { error: "Esa cita está cancelada." }
 
   // Acceso al paciente destino.
   const patientAccess = await prisma.patients.findUnique({
@@ -561,10 +577,19 @@ export async function updateAppointment(
     return { error: "Elige una de tus clínicas" }
   }
 
+  // Fecha, hora o duración: lo que obliga a confirmar otra vez y no se puede hacer con una cita que ya pasó.
+  const moved =
+    existing.scheduled_at.getTime() !== when.getTime() || existing.duration_minutes !== time.durationMinutes
+  if (moved && hasStarted(existing.scheduled_at)) {
+    return { error: "Esa cita ya empezó: no se puede mover. Márcala como completada o como que no vino." }
+  }
+
   try {
     const appointment = await prisma.appointments.update({
       where: { id },
       data: {
+        // Si estaba Confirmada y cambió la fecha o la hora, vuelve a Agendada.
+        status: statusAfterEdit(existing.status, moved),
         patient_id: patientId,
         clinic_id: clinicId,
         scheduled_at: when,
@@ -594,7 +619,7 @@ export async function updateAppointment(
     after(() => notifyUpdate(profile.id, existing, appointment))
 
     const warning = await overlapWarningFor(profile.id, when, time.durationMinutes, id)
-    revalidatePath("/agenda")
+    refreshAppointmentViews(profile.id, patientId, existing.patient_id)
     return { appointmentId: id, warning }
   } catch (err) {
     console.error("updateAppointment:", err)
@@ -618,10 +643,15 @@ export async function cancelAppointment(
       gcal_event_id: true,
       status: true,
       scheduled_at: true,
+      patient_id: true,
     },
   })
   if (!existing || existing.doctor_id !== profile.id) {
     return { error: "No tienes acceso a esta cita" }
+  }
+  if (existing.status === "cancelled") return { error: "Esa cita ya está cancelada." }
+  if (hasStarted(existing.scheduled_at)) {
+    return { error: "Esa cita ya empezó: no se puede cancelar. Márcala como completada o como que no vino." }
   }
 
   try {
@@ -650,11 +680,53 @@ export async function cancelAppointment(
       after(() => notifyAppointment({ kind: "cancelled", appointmentId, doctorId }))
     }
 
-    revalidatePath("/agenda")
+    refreshAppointmentViews(profile.id, existing.patient_id)
     return { success: true }
   } catch (err) {
     console.error("cancelAppointment:", err)
     return { error: "No se pudo cancelar la cita" }
+  }
+}
+
+// ─── Marcar la cita: confirmada, completada o no vino ─────────────────────────
+
+/**
+ * Cambia el estado de una cita del doctor (no manda correo ni toca Google Calendar):
+ * - `confirmed`: el paciente confirmó por teléfono; solo si la cita está Agendada y no empezó.
+ * - `completed` / `no_show`: solo si la cita ya empezó; se puede corregir de una a otra.
+ */
+export async function setAppointmentStatus(
+  appointmentId: string,
+  status: MarkableStatus
+): Promise<{ error?: string; success?: boolean }> {
+  const profile = await requireActiveProfile()
+  if (!profile) return { error: "No autorizado" }
+
+  const existing = await prisma.appointments.findUnique({
+    where: { id: appointmentId },
+    select: { id: true, doctor_id: true, patient_id: true, status: true, scheduled_at: true },
+  })
+  if (!existing || existing.doctor_id !== profile.id) {
+    return { error: "No tienes acceso a esta cita" }
+  }
+
+  const check = validateStatusChange({
+    current: existing.status,
+    target: status,
+    scheduledAt: existing.scheduled_at,
+  })
+  if ("error" in check) return { error: check.error }
+
+  try {
+    await prisma.appointments.update({
+      where: { id: appointmentId },
+      data: { status, updated_at: new Date() },
+    })
+    refreshAppointmentViews(profile.id, existing.patient_id)
+    return { success: true }
+  } catch (err) {
+    console.error("setAppointmentStatus:", err)
+    return { error: "No se pudo cambiar el estado de la cita" }
   }
 }
 
@@ -668,7 +740,7 @@ export async function deleteAppointment(
 
   const existing = await prisma.appointments.findUnique({
     where: { id: appointmentId },
-    select: { id: true, doctor_id: true, gcal_event_id: true },
+    select: { id: true, doctor_id: true, gcal_event_id: true, patient_id: true },
   })
   if (!existing || existing.doctor_id !== profile.id) {
     return { error: "No tienes acceso a esta cita" }
@@ -702,7 +774,7 @@ export async function deleteAppointment(
       )
     }
 
-    revalidatePath("/agenda")
+    refreshAppointmentViews(profile.id, existing.patient_id)
     return { success: true }
   } catch (err) {
     console.error("deleteAppointment:", err)

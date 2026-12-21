@@ -3,6 +3,9 @@ import assert from "node:assert/strict"
 import {
   GRID_ROWS,
   addDays,
+  durationText,
+  googleLine,
+  markNotice,
   monthGrid,
   mondayOf,
   rangeTitle,
@@ -136,4 +139,28 @@ test("hace cuánto fue la última copia a Google", () => {
   assert.equal(timeAgo(now - 24 * 3_600_000, now), "hace 1 día")
   assert.equal(timeAgo(now - 4 * 86_400_000, now), "hace 4 días")
   assert.equal(shortDate("2026-12-03"), "3 dic 2026")
+})
+
+test("la duración se escribe corta", () => {
+  assert.equal(durationText(30), "30 min")
+  assert.equal(durationText(60), "1 h")
+  assert.equal(durationText(90), "1 h 30 min")
+  assert.equal(durationText(120), "2 h")
+})
+
+test("el detalle dice qué pasa con la copia en Google Calendar", () => {
+  const synced = { gcal_sync_enabled: true, gcal_sync_status: "synced" }
+  assert.equal(googleLine(synced, "on").text, "Copiada en tu Google Calendar")
+  assert.equal(googleLine(synced, "on").tone, "ok")
+  assert.equal(googleLine({ ...synced, gcal_sync_status: "error" }, "on").text, "Pendiente: se copia cuando reconectes")
+  assert.equal(googleLine(synced, "broken").text, "Pendiente: se copia cuando reconectes")
+  assert.equal(googleLine(synced, "off").text, "Sin copia: Google Calendar no está conectado")
+  // Si se guardó con el switch apagado, eso manda sobre el estado de la conexión.
+  assert.equal(googleLine({ ...synced, gcal_sync_enabled: false }, "broken").text, "No se copia a tu Google Calendar")
+})
+
+test("los avisos de marcar una cita nombran al paciente", () => {
+  assert.equal(markNotice("confirmed", "María"), "Marcaste la cita de María como confirmada.")
+  assert.equal(markNotice("completed", "María"), "Marcaste que María vino a la cita.")
+  assert.equal(markNotice("no_show", "María"), "Marcaste que María no vino a la cita.")
 })

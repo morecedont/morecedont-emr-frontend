@@ -51,6 +51,8 @@ type Props = {
   open: boolean
   onClose: () => void
   title: string
+  /** Línea pequeña encima del título (por ejemplo "Cita" con su estado). */
+  kicker?: ReactNode
   /** Texto corto debajo del título. */
   description?: string
   children: ReactNode
@@ -67,6 +69,7 @@ export default function Modal({
   open,
   onClose,
   title,
+  kicker,
   description,
   children,
   footer,
@@ -155,6 +158,7 @@ export default function Modal({
       >
         <div className="flex items-start justify-between gap-3 px-6 pt-6">
           <div className="min-w-0">
+            {kicker && <div className="mb-1 flex items-center gap-2 text-sm font-semibold text-primary">{kicker}</div>}
             <h2 id={titleId} className="font-headline text-lg font-semibold text-on-surface">
               {title}
             </h2>
