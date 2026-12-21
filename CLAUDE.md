@@ -172,7 +172,7 @@ morecedont-emr-frontend/
 | `clinics` | Clínicas de cada doctor: **`created_by` es el dueño** y solo él la ve, la elige, la edita y la elimina (no se comparten). Índice único `(created_by, lower(name))`. Reglas en `src/lib/clinic-rules.ts`; `isOwnClinic` en `src/lib/clinic-access.ts`. |
 | `doctor_clinics` | Legado: una fila por clínica, la del dueño. Ya no sirve para unirse a la clínica de otro doctor (no hay `associateClinic`). |
 | `patients` | Paciente. `created_by` = quien lo creó; **`current_doctor_id` = doctor dueño actual: es el control de acceso al paciente.** `status` (`patient_status`), `approximate_age`, `referred_by`, `occupation`. |
-| `patient_access` | Acceso compartido a un paciente: el doctor actual le da a otro doctor activo `level` `view` (lee ficha, historias y archivos) o `edit` (además edita historias, pagos y sube archivos). Única por `(patient_id, doctor_id)`. Se borra al traspasar. Reglas en `src/lib/patient-access-rules.ts`. |
+| `patient_access` | Acceso compartido a un paciente: el doctor actual le da a otro doctor activo `level` `view` (lee ficha, historias y archivos) o `edit` (además edita las secciones clínicas de las historias y sube archivos). Ninguno ve costos, pagos ni presupuesto (`canSeePrices`). Única por `(patient_id, doctor_id)`. Se borra al traspasar. Reglas en `src/lib/patient-access-rules.ts`. |
 | `patient_transfers` | Historial de transferencias de un paciente entre doctores (`from_doctor_id`, `to_doctor_id`, `transferred_at`, `notes`). Transferir = cambiar `patients.current_doctor_id` + insertar aquí, en una transacción (`transferPatient`). |
 | `medical_histories` | Historia clínica. FK `patient_id`, `doctor_id` (creador), `clinic_id?`, `currency`. `status` String: `'draft'` hasta `confirmMedicalHistory`; solo los borradores se pueden descartar. Agrupa todo el resto. |
 | `medical_backgrounds` | 1:1 con `medical_histories`. Decenas de `Boolean?` por sistema (cardio_*, resp_*, endo_*, neuro_*, gastro_*, renal_*, immun_*, blood_*, female_*, family_*). |
@@ -337,7 +337,8 @@ Es un filtro de navegación. La autorización real la hacen `requireActiveProfil
 - Cada action verifica autorización con `requireActiveProfile()` y luego el acceso al recurso:
   - Todo pasa por `src/lib/patient-access.ts` (`getPatientRole`, `getHistoryAccess`, `editableHistoryWhere`, `readablePatientsWhere`): rol `owner` (doctor actual), `edit` o `view` (acceso compartido, tabla `patient_access`) o ninguno.
   - **Solo el doctor actual** (`owner`): editar la ficha, crear historias, confirmar o descartar borradores, borrar archivos, citas, traspasar y dar o quitar accesos.
-  - **Editar una historia** (secciones, plan, pagos, subir archivos): `owner` o `edit`.
+  - **Editar una historia** (antecedentes, examen, endodoncia, subir archivos): `owner` o `edit`.
+  - **Precios** (costos del plan, pagos y presupuesto): solo `owner`. Son de cada doctor y no se comparten: con acceso compartido la historia muestra los tratamientos sin montos, el editor no tiene el paso del plan y `saveTreatmentPlan`, `addPayment` y `getBudget` responden "No autorizado" (`canSeePrices`, `ownedHistoryWhere`).
   - **Leer el paciente y todas sus historias:** `owner`, `edit` o `view`. **Leer una historia:** además, su creador (el doctor anterior después de un traspaso).
   - **Admin:** `profile.role === "admin"`.
 - Lecturas compartidas entre requests usan `unstable_cache` en `src/lib/data/` con tags (`doctor-clinics`, `dashboard-metrics-<id>`, `profile-<id>`); la action que muta invalida su tag con `revalidateTag(tag, "max")`.
