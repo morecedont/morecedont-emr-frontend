@@ -74,9 +74,3 @@ export interface NewPatientAppointmentInput {
   /** Preferencia de sync con Google Calendar */
   gcalSyncEnabled: boolean
 }
-
-export type SyncIndicatorStatus =
-  | "synced"
-  | "pending"
-  | "error"
-  | "not_connected"

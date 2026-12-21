@@ -6,23 +6,51 @@ import { prisma } from "@/lib/prisma"
 import { createOAuthClient } from "./oauth"
 import { encryptToken, decryptToken } from "./crypto"
 
+/**
+ * Conectada y sana: hay tokens y Google no los rechazó. Con la conexión rota
+ * (`broken_at`) devuelve false: las citas quedan pendientes y se copian al reconectar.
+ */
 export async function isGoogleConnected(doctorId: string): Promise<boolean> {
   const row = await prisma.doctor_google_tokens.findUnique({
     where: { doctor_id: doctorId },
-    select: { doctor_id: true },
+    select: { broken_at: true },
   })
-  return row !== null
+  return row !== null && row.broken_at === null
 }
 
-/** Estado de la integración + email de la cuenta de Google (si se capturó). */
+export type GoogleConnectionStatus = "off" | "on" | "broken"
+
+export interface GoogleConnection {
+  status: GoogleConnectionStatus
+  /** Cuenta de Google (si se capturó). */
+  email: string | null
+  /** ISO: desde cuándo está conectada. */
+  since: string | null
+  /** ISO: la última cita copiada a Google sin error. */
+  lastSyncAt: string | null
+}
+
+/** Estado de la integración para la tarjeta de la Agenda. */
 export async function getGoogleConnection(
   doctorId: string
-): Promise<{ connected: boolean; email: string | null }> {
+): Promise<GoogleConnection> {
   const row = await prisma.doctor_google_tokens.findUnique({
     where: { doctor_id: doctorId },
-    select: { google_email: true },
+    select: { google_email: true, created_at: true, broken_at: true },
   })
-  return { connected: row !== null, email: row?.google_email ?? null }
+  if (!row) return { status: "off", email: null, since: null, lastSyncAt: null }
+
+  const last = await prisma.appointment_sync_log.findFirst({
+    where: { status: "ok", appointment: { doctor_id: doctorId } },
+    orderBy: { created_at: "desc" },
+    select: { created_at: true },
+  })
+  return {
+    status: row.broken_at ? "broken" : "on",
+    email: row.google_email,
+    since: row.created_at.toISOString(),
+    lastSyncAt: last?.created_at.toISOString() ?? null,
+  }
 }
 
 async function getCalendarForDoctor(
@@ -31,7 +59,8 @@ async function getCalendarForDoctor(
   const tokenRow = await prisma.doctor_google_tokens.findUnique({
     where: { doctor_id: doctorId },
   })
-  if (!tokenRow) return null
+  // Sin tokens o con la conexión rota no hay a quién llamar.
+  if (!tokenRow || tokenRow.broken_at) return null
 
   const client = createOAuthClient()
   client.setCredentials({
@@ -202,10 +231,10 @@ function isInvalidGrant(err: unknown): boolean {
 }
 
 /**
- * Ante un `invalid_grant`, borramos la fila de tokens para que la integración
- * deje de reportarse como "conectada": la UI muestra "Conectar Google" y el
- * doctor reconecta, en vez de ver todas las citas fallar en silencio.
- * Devuelve true si el error era invalid_grant (y se limpió el token).
+ * Ante un `invalid_grant` marcamos la conexión como rota (`broken_at`) en vez de
+ * borrar la fila: la Agenda muestra "Se perdió la conexión" con "Reconectar", y las
+ * citas quedan pendientes hasta reconectar. Al reconectar, el callback limpia la marca.
+ * Devuelve true si el error era invalid_grant.
  */
 async function handleInvalidGrant(
   doctorId: string,
@@ -213,9 +242,12 @@ async function handleInvalidGrant(
 ): Promise<boolean> {
   if (!isInvalidGrant(err)) return false
   try {
-    await prisma.doctor_google_tokens.delete({ where: { doctor_id: doctorId } })
-  } catch {
-    /* ya no existía; el objetivo (dejar de estar conectado) igual se cumple */
+    await prisma.doctor_google_tokens.updateMany({
+      where: { doctor_id: doctorId, broken_at: null },
+      data: { broken_at: new Date() },
+    })
+  } catch (e) {
+    console.error("mark google connection as broken:", e)
   }
   return true
 }
