@@ -7,7 +7,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 // La service role nunca sale del servidor (este módulo es server-only).
 
 export const BUCKET = "clinical-records"
-const SIGNED_URL_EXPIRY = 3600 // 1 hora
+// 10 minutos: alcanza para ver y bajar. Si a alguien le quitan el acceso, los links
+// que ya tenía dejan de servir pronto. "Ver" y "Bajar" piden una URL nueva al
+// servidor (getAttachmentUrl), así que una página abierta más tiempo sigue andando.
+const SIGNED_URL_EXPIRY = 600
 
 // Re-export pure utils for convenience in server-only contexts
 export { buildStoragePath, getFileCategory, formatFileSize } from "./storage-utils"
@@ -93,5 +96,34 @@ export async function deleteStorageFile(filePath: string): Promise<boolean> {
   } catch (err) {
     console.error("deleteStorageFile:", err)
     return false
+  }
+}
+
+/**
+ * Primeros `bytes` bytes de un archivo del bucket, para reconocer su tipo real.
+ * Pide solo ese rango y corta la descarga apenas los tiene (un archivo puede pesar
+ * 150 MB). null si no se pudo leer.
+ */
+export async function readFileHead(filePath: string, bytes: number): Promise<Uint8Array | null> {
+  const url = await getSignedUrl(filePath)
+  if (!url) return null
+  try {
+    const res = await fetch(url, { headers: { Range: `bytes=0-${bytes - 1}` }, cache: "no-store" })
+    if (!res.ok || !res.body) return null
+    const reader = res.body.getReader()
+    const head = new Uint8Array(bytes)
+    let filled = 0
+    while (filled < bytes) {
+      const { done, value } = await reader.read()
+      if (done || !value) break
+      const take = Math.min(value.length, bytes - filled)
+      head.set(value.subarray(0, take), filled)
+      filled += take
+    }
+    await reader.cancel().catch(() => {})
+    return head.subarray(0, filled)
+  } catch (err) {
+    console.error("readFileHead:", err)
+    return null
   }
 }

@@ -404,8 +404,8 @@ El hook `.claude/hooks/responsive-check.sh` (PostToolUse) valida y **bloquea** l
 - **Bucket único:** `clinical-records`, privado (constante `BUCKET` en `src/lib/storage.ts`, también `STORAGE_BUCKET` en `storage-utils.ts`).
 - **Acceso solo desde el servidor con la service role** (`SUPABASE_SERVICE_ROLE_KEY`, en `src/lib/storage.ts`, que es `server-only`). Con Better Auth no hay sesión de Supabase: las políticas de `storage.objects` con `auth.uid()` ya no aplican, y el control de acceso está en cada Server Action.
 - **Path convention:** `{doctorId}/{patientId}/{historyId}/{timestamp}_{nombre_sanitizado}`. La arma el servidor con `buildStoragePath()` (sanitiza a `[a-zA-Z0-9._-]`, lowercase), siempre con el doctor de la sesión.
-- **Subida en dos pasos:** `createAttachmentUpload` valida que la historia sea de un paciente del doctor (`current_doctor_id`), el tipo y el tamaño, arma la ruta y devuelve una URL firmada de subida (2 h, sin pisar archivos). El navegador sube a esa URL sin claves de Supabase. Después `saveAttachment` comprueba que la ruta sea de su carpeta y que el archivo esté en el bucket, y registra el row en `attachments` con `file_url = path` (NO la URL pública).
-- **Lectura:** server-only via `getSignedUrl(path)` o `getSignedUrls(paths[])`. Las signed URLs expiran en **3600 s (1 hora)**.
+- **Subida en dos pasos:** `createAttachmentUpload` valida que la historia sea de un paciente del doctor (`current_doctor_id`), el tipo y el tamaño, arma la ruta y devuelve una URL firmada de subida (2 h, sin pisar archivos). El navegador sube a esa URL sin claves de Supabase. Después `saveAttachment` comprueba que la ruta sea de su carpeta y que el archivo esté en el bucket, lee sus primeros bytes para saber el tipo real (`detectFileType`: JPG, PNG, WEBP, PDF o DICOM; si no coincide, lo borra del bucket y no lo registra) y registra el row en `attachments` con `file_url = path` (NO la URL pública) y el tipo detectado.
+- **Lectura:** server-only via `getSignedUrl(path)` o `getSignedUrls(paths[])`. Las signed URLs expiran en **600 s (10 minutos)**. "Ver" y "Bajar" piden una nueva con `getAttachmentUrl(attachmentId)`, que vuelve a revisar el acceso: a quien le quitaron el acceso ya no le sirve.
 - **Borrado:** `deleteStorageFile(path)` + `prisma.attachments.delete()`. Solo el doctor actual del paciente (validación en `deleteAttachment`).
 - **Tipos permitidos:** `image/jpeg`, `image/png`, `image/webp`, `application/pdf`, `application/dicom`, `application/octet-stream`, `.dcm` (extensión). Lista en `ALLOWED_UPLOAD_TYPES` (`storage-utils.ts`).
 - **Tamaño máx:** 150 MB por archivo (`MAX_UPLOAD_BYTES`; el bucket tiene el mismo límite).
@@ -458,7 +458,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 2. **Nunca reintroducir NextAuth ni Supabase Auth.** La autenticación es Better Auth (`src/lib/auth.ts`). `AUTH_URL` es residual, pero **`AUTH_SECRET` no**: ver regla 14.
 3. **Nunca tocar tablas del schema `auth`** desde Prisma (users, sessions, mfa_*, oauth_*…). Son de Supabase Auth, que ya no se usa; las cuentas están en `public.user`.
 4. **Nunca deshabilitar RLS** para resolver un "permission denied". Las tablas de `public` tienen RLS activo en producción. Prisma entra con el rol de la conexión; Storage, con la service role solo en `src/lib/storage.ts`.
-5. **Nunca subir archivos con URLs públicas.** El bucket `clinical-records` es privado — siempre signed URLs (1 h).
+5. **Nunca subir archivos con URLs públicas.** El bucket `clinical-records` es privado — siempre signed URLs (10 min).
 6. **Nunca guardar URLs absolutas en `attachments.file_url`** — siempre el path relativo del bucket.
 7. **Nunca crear `app/api/*` route handlers para mutaciones.** Usar Server Actions en `src/lib/actions/`. Las únicas rutas API son las de OAuth de Google (`src/app/api/google/*`).
 8. **Nunca asumir formato de Next.js anterior** (App Router pre-15). En Next 16:
