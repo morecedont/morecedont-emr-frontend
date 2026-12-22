@@ -11,11 +11,13 @@ interface PatientEmailFieldProps {
   onEmailChange: (value: string) => void
   onNoEmailChange: (value: boolean) => void
   error?: string | null
-  label?: string
+  label?: React.ReactNode
   labelClassName: string
   /** md: px-3 py-2.5 (receta del design system); lg: px-4 py-3 (formularios de paciente). */
   size?: "md" | "lg"
   placeholder?: string
+  /** La casilla va debajo del campo (formulario del paciente) en vez de junto a la etiqueta. */
+  checkboxBelow?: boolean
 }
 
 export default function PatientEmailField({
@@ -29,12 +31,25 @@ export default function PatientEmailField({
   labelClassName,
   size = "md",
   placeholder = "correo@ejemplo.com",
+  checkboxBelow = false,
 }: PatientEmailFieldProps) {
   const errorId = `${id}-error`
   const pad = size === "lg" ? "px-4 py-3" : "px-3 py-2.5"
   const tone = error
     ? "border-error/50 text-error focus:ring-error/20 focus:border-error"
     : "border-outline-variant/40 text-on-surface focus:ring-primary/20 focus:border-primary"
+
+  const checkbox = (
+    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-secondary">
+      <input
+        type="checkbox"
+        checked={noEmail}
+        onChange={(e) => onNoEmailChange(e.target.checked)}
+        className="h-5 w-5 cursor-pointer accent-primary"
+      />
+      No tiene correo
+    </label>
+  )
 
   return (
     <div>
@@ -43,15 +58,7 @@ export default function PatientEmailField({
           {label}
           {!noEmail && <span className="text-error"> *</span>}
         </label>
-        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-secondary">
-          <input
-            type="checkbox"
-            checked={noEmail}
-            onChange={(e) => onNoEmailChange(e.target.checked)}
-            className="h-5 w-5 cursor-pointer accent-primary"
-          />
-          No tiene correo
-        </label>
+        {!checkboxBelow && checkbox}
       </div>
       <input
         id={id}
@@ -68,8 +75,9 @@ export default function PatientEmailField({
         placeholder={noEmail ? "Sin correo: la cita no le llegará al paciente" : placeholder}
         className={`w-full text-base bg-surface-container-lowest border rounded-lg ${pad} ${tone} placeholder:text-outline/60 focus:outline-none focus:ring-2 transition-all disabled:cursor-not-allowed disabled:bg-surface-container-low`}
       />
+      {checkboxBelow && checkbox}
       {error && (
-        <p id={errorId} className="text-xs text-error mt-1">
+        <p id={errorId} className={`${size === "lg" ? "text-sm" : "text-xs"} text-error mt-1`}>
           {error}
         </p>
       )}

@@ -272,6 +272,9 @@ CREATE TABLE "patients" (
     "status" "patient_status" NOT NULL DEFAULT 'active',
     "referred_by" TEXT,
     "approximate_age" INTEGER,
+    "emergency_contact_name" TEXT,
+    "emergency_contact_relation" TEXT,
+    "emergency_contact_phone" TEXT,
 
     CONSTRAINT "patients_pkey" PRIMARY KEY ("id")
 );

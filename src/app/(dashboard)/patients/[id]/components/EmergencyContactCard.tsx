@@ -1,5 +1,7 @@
 export type EmergencyInfo = {
-  emergencyContact: string | null
+  emergencyName: string | null
+  emergencyRelation: string | null
+  emergencyPhone: string | null
 }
 
 function getInitials(name: string): string {
@@ -7,7 +9,8 @@ function getInitials(name: string): string {
 }
 
 export default function EmergencyContactCard({ patient }: { patient: EmergencyInfo }) {
-  if (!patient.emergencyContact) {
+  const { emergencyName, emergencyRelation, emergencyPhone } = patient
+  if (!emergencyName && !emergencyPhone) {
     return (
       <div className="bg-white rounded-xl border border-outline-variant/10 p-5">
         <h3 className="text-sm font-bold text-on-surface mb-3">Contacto de emergencia</h3>
@@ -16,9 +19,8 @@ export default function EmergencyContactCard({ patient }: { patient: EmergencyIn
     )
   }
 
-  const parts = patient.emergencyContact.split(" | ")
-  const name = parts[0] ?? ""
-  const phone = parts[1] ?? ""
+  const name = emergencyName ?? "Sin nombre"
+  const phone = emergencyPhone ?? ""
 
   return (
     <div className="bg-white rounded-xl border border-outline-variant/10 p-5">
@@ -29,6 +31,7 @@ export default function EmergencyContactCard({ patient }: { patient: EmergencyIn
         </div>
         <div className="min-w-0">
           <p className="text-sm font-bold text-on-surface truncate">{name}</p>
+          {emergencyRelation && <p className="text-sm text-secondary truncate">{emergencyRelation}</p>}
           {phone && (
             <p className="text-sm text-sidebar-active flex items-center gap-1 mt-0.5">
               <span className="material-symbols-outlined text-[14px]">call</span>

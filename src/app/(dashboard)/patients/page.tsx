@@ -10,7 +10,7 @@ import { readablePatientsWhere } from "@/lib/patient-access"
 import { parseStatusFilter, patientStatus, patientStatusWhere, type PatientStatus } from "@/lib/patient-rules"
 import { inProgressTitle, listSummary, medicalAlerts, patientAge } from "@/lib/patient-list-rules"
 import { venezuelaDate, venezuelaParts } from "@/lib/venezuela-time"
-import type { Appointment } from "@/types/appointments"
+import { getUpcomingAppointments } from "@/lib/data/appointment-options"
 import PatientsList, { type PatientListRow } from "./components/PatientsList"
 
 export const dynamic = "force-dynamic"
@@ -88,7 +88,7 @@ export default async function PatientsPage({ searchParams }: PatientsPageProps) 
     pendingMine,
     doctorClinics,
     googleConnection,
-    upcomingRows,
+    upcoming,
   ] = await Promise.all([
     prisma.patients.findMany({
       relationLoadStrategy: "join",
@@ -123,17 +123,7 @@ export default async function PatientsPage({ searchParams }: PatientsPageProps) 
     prisma.patients.count({ where: { ...mineWhere, ...patientStatusWhere("first_visit_pending", now) } }),
     getDoctorClinics(profile.id),
     getGoogleConnection(profile.id),
-    // Las citas que siguen: el modal "Agendar cita" las usa para avisar cruces de horario.
-    prisma.appointments.findMany({
-      where: {
-        doctor_id: profile.id,
-        status: { in: ["scheduled", "confirmed"] },
-        scheduled_at: { gte: new Date(now.getTime() - 4 * 3_600_000), lt: new Date(now.getTime() + 90 * 86_400_000) },
-      },
-      include: { patient: { select: { full_name: true, email: true } }, clinic: { select: { name: true } } },
-      orderBy: { scheduled_at: "asc" },
-      take: 300,
-    }),
+    getUpcomingAppointments(profile.id, now),
   ])
 
   // Historia confirmada más reciente de cada paciente de la página: su tratamiento en curso
@@ -181,22 +171,6 @@ export default async function PatientsPage({ searchParams }: PatientsPageProps) 
       shared: sharedView ? { by: p.current_doctor.full_name, level: level === "edit" ? "edit" : "view" } : null,
     }
   })
-
-  const upcoming: Appointment[] = upcomingRows.map((a) => ({
-    id: a.id,
-    patient_id: a.patient_id,
-    clinic_id: a.clinic_id,
-    scheduled_at: a.scheduled_at.toISOString(),
-    duration_minutes: a.duration_minutes,
-    treatment_type: a.treatment_type,
-    notes: a.notes,
-    status: a.status,
-    gcal_event_id: a.gcal_event_id,
-    gcal_sync_status: a.gcal_sync_status,
-    gcal_sync_enabled: a.gcal_sync_enabled,
-    patient: { full_name: a.patient.full_name, email: a.patient.email },
-    clinic: { name: a.clinic.name },
-  }))
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 

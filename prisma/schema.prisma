@@ -756,6 +756,9 @@ model patients {
   status              patient_status      @default(active)
   referred_by         String?
   approximate_age     Int?
+  emergency_contact_name     String?
+  emergency_contact_relation String?
+  emergency_contact_phone    String?
   patient_transfers   patient_transfers[]
   patient_access      patient_access[]
   medical_histories   medical_histories[]

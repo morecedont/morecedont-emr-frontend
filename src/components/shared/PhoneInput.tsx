@@ -40,6 +40,10 @@ type Props = {
   describedBy?: string
   /** Clases de borde, fondo, padding y foco del formulario donde se usa. */
   fieldClassName: string
+  /** Para un formulario controlado: recibe el teléfono ya unido cada vez que cambia. */
+  onChange?: (value: string) => void
+  /** false en un teléfono opcional (por ejemplo, el del contacto de emergencia). */
+  required?: boolean
 }
 
 // Selector del código de país + número local. El formulario recibe en `name`
@@ -52,6 +56,8 @@ export default function PhoneInput({
   invalid,
   describedBy,
   fieldClassName,
+  onChange,
+  required = true,
 }: Props) {
   const initial = defaultValue ? splitPhone(defaultValue) : { iso: DEFAULT_PHONE_COUNTRY, local: "" }
   const [iso, setIso] = useState(initial.iso)
@@ -66,7 +72,10 @@ export default function PhoneInput({
           ariaLabel="Código de país"
           options={COUNTRY_OPTIONS}
           value={iso}
-          onChange={setIso}
+          onChange={(v) => {
+            setIso(v)
+            onChange?.(joinPhone(v, local))
+          }}
           disabled={disabled}
           className={fieldClassName}
           searchable
@@ -81,9 +90,13 @@ export default function PhoneInput({
         autoComplete="tel-national"
         placeholder={iso === "VE" ? "412 123 4567" : "Número de teléfono"}
         value={local}
-        onChange={(e) => setLocal(e.target.value.replace(/[^\d\s\-()]/g, ""))}
-        required
-        aria-required="true"
+        onChange={(e) => {
+          const next = e.target.value.replace(/[^\d\s\-()]/g, "")
+          setLocal(next)
+          onChange?.(joinPhone(iso, next))
+        }}
+        required={required}
+        aria-required={required}
         aria-invalid={invalid}
         aria-describedby={describedBy}
         disabled={disabled}

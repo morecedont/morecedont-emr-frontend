@@ -93,10 +93,10 @@ morecedont-emr-frontend/
 │   │   │   ├── patients/
 │   │   │   │   ├── page.tsx        # Listado paginado con filtros y búsqueda (loading.tsx)
 │   │   │   │   ├── components/     # PatientsList (lista + resumen), PatientsFilters, PatientPreview, StatusChip, TransferPatientModal, Pagination (historias)
-│   │   │   │   ├── new/            # Wizard de alta (NewPatientWizard + steps/Step1..Step6)
+│   │   │   │   ├── new/            # Alta (PatientForm); steps/Step3..Step6 los usa el editor de historias
 │   │   │   │   └── [id]/
 │   │   │   │       ├── page.tsx    # Vista de paciente (loading.tsx)
-│   │   │   │       ├── edit/       # PatientEditForm
+│   │   │   │       ├── edit/       # Editar paciente (PatientForm)
 │   │   │   │       ├── files/      # Galería de archivos agrupada por historia (loading.tsx)
 │   │   │   │       └── history/
 │   │   │   │           ├── new/
@@ -171,7 +171,7 @@ morecedont-emr-frontend/
 | `profiles` | Extiende `user` 1:1. Campos: `full_name`, `email`, `phone`, `role` (`doctor`/`admin`), `status` (`pending`/`active`/`rejected`, String con default `'pending'`), `license_number`, `specialty`, `rejection_reason`. |
 | `clinics` | Clínicas de cada doctor: **`created_by` es el dueño** y solo él la ve, la elige, la edita y la elimina (no se comparten). Índice único `(created_by, lower(name))`. Reglas en `src/lib/clinic-rules.ts`; `isOwnClinic` en `src/lib/clinic-access.ts`. |
 | `doctor_clinics` | Legado: una fila por clínica, la del dueño. Ya no sirve para unirse a la clínica de otro doctor (no hay `associateClinic`). |
-| `patients` | Paciente. `created_by` = quien lo creó; **`current_doctor_id` = doctor dueño actual: es el control de acceso al paciente.** `status` (`patient_status`), `approximate_age`, `referred_by`, `occupation`. |
+| `patients` | Paciente. `created_by` = quien lo creó; **`current_doctor_id` = doctor dueño actual: es el control de acceso al paciente.** `status` (`patient_status`), `approximate_age`, `referred_by`, `occupation`, y el contacto de emergencia (`emergency_contact_name`, `_relation`, `_phone`; en una base anterior, `scripts/sql/2026-12-contacto-emergencia.sql` antes de deployar). `medical_histories.emergency_contact` quedó sin uso. |
 | `patient_access` | Acceso compartido a un paciente: el doctor actual le da a otro doctor activo `level` `view` (lee ficha, historias y archivos) o `edit` (además edita historias, pagos y sube archivos). Única por `(patient_id, doctor_id)`. Se borra al traspasar. Reglas en `src/lib/patient-access-rules.ts`. |
 | `patient_transfers` | Historial de transferencias de un paciente entre doctores (`from_doctor_id`, `to_doctor_id`, `transferred_at`, `notes`). Transferir = cambiar `patients.current_doctor_id` + insertar aquí, en una transacción (`transferPatient`). |
 | `medical_histories` | Historia clínica. FK `patient_id`, `doctor_id` (creador), `clinic_id?`, `currency`. `status` String: `'draft'` hasta `confirmMedicalHistory`; solo los borradores se pueden descartar. Agrupa todo el resto. |
@@ -322,11 +322,11 @@ Es un filtro de navegación. La autorización real la hacen `requireActiveProfil
 - `Sidebar` — navegación: Inicio, Agenda, Pacientes, Solicitudes (`adminOnly`); Clínicas y Configuración ocultos (`hidden: true`).
 - `TopBar` — header con saludo, búsqueda y menú de usuario.
 
-### Wizard de paciente — `src/app/(dashboard)/patients/new/steps/`
+### Formulario del paciente — `src/app/(dashboard)/patients/components/PatientForm.tsx`
 
-`NewPatientWizard` orquesta 6 pasos: PersonalData → EmergencyContact → MedicalBackground → DentalExam → Endodontics → TreatmentPlan. El layout es controlado, todos los datos viven en estado del wizard hasta el submit final.
+El mismo para Nuevo y Editar, en una página (datos personales, contacto, contacto de emergencia). Reglas en `src/lib/patient-form-rules.ts`, que las actions `createPatient` / `updatePatient` vuelven a aplicar. El alta no crea historia: el paciente queda en `pending_first_visit` y la clínica y la moneda van en la historia. Salir con cambios pregunta antes (`useUnsavedGuard`).
 
-`EditHistoryWizard` reusa el mismo árbol de pasos pero precargado para una historia existente.
+`EditHistoryWizard` edita una historia con los pasos `patients/new/steps/Step3..Step6`.
 
 ## 7. Convenciones de código
 
@@ -485,11 +485,11 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 - Auth con Better Auth: registro con código por correo y `pending` status, login, logout, proxy de protección, páginas pending/rejected, 2FA obligatorio (app + códigos de respaldo, dispositivo de confianza 30 días), reinicio del 2FA por un admin, límite de intentos y registro de auditoría.
 - Dashboard home con stats (`totalPatients`, `recentConsultations`), tabla de pacientes recientes y timeline clínico.
 - Listado de pacientes con búsqueda, filtros (clínica, estado), paginación; tarjetas de stats al pie; transferencia de paciente a otro doctor (`TransferPatientModal`).
-- Wizard de alta de paciente en 6 pasos (Personal → Emergency → MedicalBackground → DentalExam → Endodontics → TreatmentPlan).
+- Alta y edición de paciente en una sola página (`PatientForm`), con contacto de emergencia en la ficha.
 - Vista de paciente (`/patients/[id]`): header, lista paginada de historias, alertas (alergia, sangrado fácil), últimos archivos, sidebar (info personal, contacto emergencia, info clínica).
 - Edición de paciente (`/patients/[id]/edit`).
 - Historia clínica detallada (`/patients/[id]/history/[historyId]`) con tabs: MedicalBackground, DentalExam, Endodontics, TreatmentPlan, Attachments.
-- Edición de historia clínica completa (`EditHistoryWizard`) reusando los steps del wizard de alta.
+- Edición de historia clínica completa (`EditHistoryWizard`) con los pasos de antecedentes, examen, endodoncia y plan.
 - Selector de clínica (`ClinicSelector`) con búsqueda y creación al vuelo, solo entre las clínicas del doctor.
 - Subida de archivos clínicos: client-side upload a Supabase Storage + metadata server action + signed URLs.
 - Galería de archivos del paciente (`/patients/[id]/files`) agrupada por historia con filtros por tipo.

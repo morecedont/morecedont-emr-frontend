@@ -89,12 +89,15 @@ check("cita del B en la clínica del A: no pasa", r.blocked && (await count(`sel
 r = await run(b, "/agenda", "createAppointment", [{ ...appt, clinicId: CB }])
 check("control: cita del B en su clínica sí pasa", !r.blocked && (await count(`select count(*)::int n from appointments where patient_id = $1 and clinic_id = $2`, [PB, CB])) === 1, r.error)
 
-const personal = { fullName: PAT + " nuevo", idNumber: "", dateOfBirth: "", gender: "", bloodType: "", occupation: "", phone: "", email: "", noEmail: true, address: "" }
-const emergency = { emergencyContact: "", emergencyPhone: "", lastDentalVisit: "", clinicId: CA, currency: "USD" }
-r = await run(b, "/patients/new", "createPatient", [personal, emergency, B])
-check("paciente nuevo del B con la clínica del A: no pasa", r.blocked && (await count(`select count(*)::int n from patients where full_name = $1`, [PAT + " nuevo"])) === 0, r.error)
-r = await run(b, "/patients/new", "createPatient", [personal, { ...emergency, clinicId: CB }, B])
-check("control: con su clínica sí pasa", !r.blocked && (await count(`select count(*)::int n from medical_histories h join patients p on p.id = h.patient_id where p.full_name = $1 and h.clinic_id = $2`, [PAT + " nuevo", CB])) === 1, r.error)
+// El alta ya no pide clínica ni crea la historia: el paciente queda del doctor de
+// la sesión, en primera consulta y con su contacto de emergencia en la ficha.
+const nuevo = { fullName: PAT + " nuevo", idNumber: "V-30.111.222", dateOfBirth: "", gender: "", bloodType: "", occupation: "", phone: "+584121234567", email: "", noEmail: true, address: "", emergencyName: "Contacto", emergencyRelation: "Madre", emergencyPhone: "+584141234567" }
+r = await run(b, "/patients/new", "createPatient", [nuevo])
+const created = await one(`select id, current_doctor_id, status, emergency_contact_relation from patients where full_name = $1`, [PAT + " nuevo"])
+check("el B registra un paciente: queda suyo y en primera consulta", !r.blocked && created?.current_doctor_id === B && created?.status === "pending_first_visit" && created?.emergency_contact_relation === "Madre", r.error)
+check("el alta no crea historia", (await count(`select count(*)::int n from medical_histories where patient_id = $1`, [created?.id])) === 0)
+r = await run(b, "/patients/new", "createPatient", [{ ...nuevo, fullName: PAT + " repetido", idNumber: "v30111222" }])
+check("cédula repetida del mismo doctor: no pasa", r.blocked && (await count(`select count(*)::int n from patients where full_name = $1`, [PAT + " repetido"])) === 0, r.error)
 
 r = await run(b, `/patients/${PB}`, "updateLatestHistoryClinic", [PB, CA])
 check("cambiar su historia a la clínica del A: no pasa", r.blocked && (await one(`select clinic_id from medical_histories where id = $1`, [HB])).clinic_id === null, r.error)
