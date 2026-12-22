@@ -1,0 +1,51 @@
+# Dependabot: avisa de dependencias con vulnerabilidades y propone actualizaciones.
+# Los PRs van contra develop (como cualquier cambio) y los revisa una persona: el
+# CI corre lint, tipos, build y las pruebas en cada uno. Nunca se mergean solos.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Caracas
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      # Los parches y menores juntos en un PR por semana; los mayores, uno por paquete.
+      menores:
+        update-types: [minor, patch]
+    ignore:
+      # Next, React, Prisma y Better Auth suben de versión mayor solo a mano: cada
+      # salto cambia APIs (ver CLAUDE.md, regla 8).
+      - dependency-name: next
+        update-types: [version-update:semver-major]
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: prisma
+        update-types: [version-update:semver-major]
+      - dependency-name: "@prisma/client"
+        update-types: [version-update:semver-major]
+      - dependency-name: better-auth
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Caracas
+    labels: [dependencies]
+    commit-message:
+      prefix: chore(ci)
+    groups:
+      acciones:
+        patterns: ["*"]
