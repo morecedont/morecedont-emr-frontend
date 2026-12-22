@@ -1,6 +1,8 @@
 import "server-only"
 import type { Prisma } from "@prisma/client"
+import { after } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { READ_DEDUPE_SECONDS, readAuditKey, shouldRecordRead, type ReadAction, type ReadEntry } from "@/lib/read-audit-rules"
 import { clientIp, consumeRateLimit, type RateLimitRule } from "@/lib/rate-limit"
 
 // Registro de acciones de admin y eventos de seguridad (tabla audit_log). Nunca
@@ -21,6 +23,7 @@ export type AuditAction =
   | "patient_access.granted"
   | "patient_access.changed"
   | "patient_access.revoked"
+  | ReadAction
 
 export async function audit(entry: {
   action: AuditAction
@@ -44,6 +47,51 @@ export async function audit(entry: {
   } catch (err) {
     console.error("audit:", entry.action, err)
   }
+}
+
+/**
+ * Registro de lecturas: quién abrió la ficha, una historia, la galería o un
+ * archivo de un paciente. target_id = el paciente (se consulta con el índice
+ * (target_id, created_at); ver doc/consultas-auditoria.md). En metadata solo van
+ * ids. Se escribe con after(): la página no espera. La misma lectura del mismo
+ * doctor no se repite dentro de 10 minutos. Si falla, la página no se entera.
+ */
+export async function auditRead(entry: ReadEntry): Promise<void> {
+  // En las páginas (Server Components) los headers no se pueden leer dentro de
+  // after(): la IP se toma antes.
+  let ip: string | null = null
+  try {
+    ip = await clientIp()
+  } catch {
+    ip = null
+  }
+  const key = readAuditKey(entry)
+  after(async () => {
+    try {
+      const last = await prisma.audit_log.findFirst({
+        where: {
+          actorId: entry.actorId,
+          action: entry.action,
+          targetId: entry.patientId,
+          createdAt: { gt: new Date(Date.now() - READ_DEDUPE_SECONDS * 1000) },
+          metadata: { path: ["key"], equals: key },
+        },
+        orderBy: { createdAt: "desc" },
+        select: { createdAt: true },
+      })
+      if (!shouldRecordRead(last?.createdAt)) return
+      const metadata: Prisma.InputJsonObject = {
+        key,
+        ...(entry.historyId ? { historyId: entry.historyId } : {}),
+        ...(entry.attachmentId ? { attachmentId: entry.attachmentId } : {}),
+      }
+      await prisma.audit_log.create({
+        data: { action: entry.action, actorId: entry.actorId, targetId: entry.patientId, metadata, ip },
+      })
+    } catch (err) {
+      console.error("auditRead:", entry.action, err)
+    }
+  })
 }
 
 /**
