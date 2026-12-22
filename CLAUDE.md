@@ -259,7 +259,7 @@ Estados del perfil:
 
 ### Límite de intentos (`src/lib/rate-limit.ts` + `enforceRateLimit` en `src/lib/audit.ts`)
 
-Tabla `rate_limit`, contador atómico por clave (la clave guarda un hash, no el correo ni la IP). La IP sale de `src/lib/client-ip.ts`, que solo confía en lo que pone el hosting (ver `TRUSTED_PROXY_HOPS` y `CLIENT_IP_HEADER` en §9). Pasado el límite la action responde "Demasiados intentos. Espera N minutos…" y la primera vez queda en `audit_log`.
+Tabla `rate_limit`, contador atómico por clave (la clave guarda un hash, no el correo ni la IP). La IP sale de `src/lib/client-ip.ts`, que solo confía en lo que pone el hosting (ver `TRUSTED_PROXY_HOPS` y `CLIENT_IP_HEADER` en §9). Pasado el límite la action responde "Demasiados intentos. Espera N minutos…" y la primera vez queda en `audit_log`. Si es el límite de login de un correo con cuenta, o una cuenta se bloquea por el 2FA, cada admin activo recibe un correo (`src/lib/security-alerts.ts`, como mucho uno por cuenta y tipo cada hora).
 
 | Acción | Límite |
 |---|---|
