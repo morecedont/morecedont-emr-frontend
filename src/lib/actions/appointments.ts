@@ -162,6 +162,8 @@ async function reconcileGoogleForUpdate(
           "ok" in r ? "ok" : "error",
           "ok" in r ? undefined : r.error
         )
+        // No se pudo borrar (por ejemplo, conexión rota): se guarda el id para borrarlo al reconectar.
+        if (!("ok" in r)) return { gcal_sync_status: "pending" }
       }
       return { gcal_event_id: null, gcal_sync_status: "pending" }
     }
@@ -625,8 +627,12 @@ export async function cancelAppointment(
   }
 
   try {
+    // Si el evento no se pudo borrar (por ejemplo, conexión rota), la cita conserva su id y
+    // syncPendingAppointments lo borra al reconectar.
+    let eventGone = true
     if (existing.gcal_event_id) {
       const r = await deleteCalendarEvent(profile.id, existing.gcal_event_id)
+      eventGone = "ok" in r
       await logSync(
         appointmentId,
         "delete",
@@ -639,7 +645,7 @@ export async function cancelAppointment(
       where: { id: appointmentId },
       data: {
         status: "cancelled",
-        gcal_event_id: null,
+        gcal_event_id: eventGone ? null : existing.gcal_event_id,
         gcal_sync_status: "pending",
         updated_at: new Date(),
       },
@@ -748,6 +754,48 @@ export async function syncPendingAppointments(): Promise<{
     else failed++
   }
 
-  if (synced > 0) revalidatePath("/agenda")
+  // Citas que ya tenían evento y cambiaron, se cancelaron o dejaron de copiarse mientras
+  // Google no respondía (conexión rota): se ponen al día en Google. No suman a `synced`, que
+  // cuenta las citas copiadas (el aviso de la agenda dice "Copiamos tus N citas próximas").
+  let updated = 0
+  const stale = (await isGoogleConnected(doctorId))
+    ? await prisma.appointments.findMany({
+        where: {
+          doctor_id: doctorId,
+          gcal_event_id: { not: null },
+          gcal_sync_status: { in: ["pending", "error", "offline_queued"] },
+        },
+        include: { patient: { select: { full_name: true, email: true } } },
+        orderBy: { scheduled_at: "asc" },
+      })
+    : []
+
+  for (const a of stale) {
+    const eventId = a.gcal_event_id as string
+    if (a.status === "cancelled") {
+      const r = await deleteCalendarEvent(doctorId, eventId)
+      await logSync(a.id, "delete", "ok" in r ? "ok" : "error", "ok" in r ? undefined : r.error)
+      if ("ok" in r) {
+        await prisma.appointments.update({ where: { id: a.id }, data: { gcal_event_id: null } })
+        updated++
+      } else failed++
+      continue
+    }
+    const patch = await reconcileGoogleForUpdate(
+      doctorId,
+      { id: a.id, gcal_event_id: eventId },
+      buildEventInput(a),
+      a.gcal_sync_enabled
+    )
+    await prisma.appointments.update({
+      where: { id: a.id },
+      // gcal_sync_status es un enum; el string literal calza con sus valores.
+      data: patch as Prisma.appointmentsUpdateInput,
+    })
+    if (patch.gcal_sync_status === "synced" || patch.gcal_event_id === null) updated++
+    else failed++
+  }
+
+  if (synced > 0 || updated > 0) revalidatePath("/agenda")
   return { synced, failed }
 }
