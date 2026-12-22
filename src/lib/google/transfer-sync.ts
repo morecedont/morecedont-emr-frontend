@@ -1,5 +1,6 @@
 import "server-only"
 import { prisma } from "@/lib/prisma"
+import { appointmentEventText } from "@/lib/google/event-text"
 import {
   createCalendarEvent,
   deleteCalendarEvent,
@@ -67,8 +68,8 @@ export async function syncTransferredAppointments(
     })
     for (const a of rows) {
       const res = await createCalendarEvent(toDoctorId, {
-        summary: `Cita: ${a.patient.full_name}`,
-        description: a.treatment_type ?? undefined,
+        // Sin el nombre completo ni el tratamiento (ver lib/calendar-event-text.ts).
+        ...appointmentEventText(a.patient.full_name),
         startISO: a.scheduled_at.toISOString(),
         durationMinutes: a.duration_minutes,
       })
