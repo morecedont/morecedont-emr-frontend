@@ -11,6 +11,8 @@ import { clientIp, consumeRateLimit, type RateLimitRule } from "@/lib/rate-limit
 export type AuditAction =
   | "doctor.approved"
   | "doctor.rejected"
+  | "doctor.suspended"
+  | "doctor.reactivated"
   | "two_factor.enabled"
   | "two_factor.backup_codes_regenerated"
   | "two_factor.restarted"
