@@ -4,6 +4,7 @@ import { after } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { READ_DEDUPE_SECONDS, readAuditKey, shouldRecordRead, type ReadAction, type ReadEntry } from "@/lib/read-audit-rules"
 import { clientIp, consumeRateLimit, type RateLimitRule } from "@/lib/rate-limit"
+import { alertAdmins } from "@/lib/security-alerts"
 
 // Registro de acciones de admin y eventos de seguridad (tabla audit_log). Nunca
 // guardar datos clínicos, contraseñas, códigos ni tokens en metadata.
@@ -113,6 +114,10 @@ export async function enforceRateLimit(
       targetId: who?.targetId,
       metadata: { scope: result.scope },
     })
+    // Límite de login de un correo: aviso a los admins (uno por cuenta cada hora).
+    if (result.scope === "login:email") {
+      await alertAdmins({ kind: "login_limit", email: rules.find((r) => r.scope === "login:email")?.value })
+    }
   }
   return result.message
 }
