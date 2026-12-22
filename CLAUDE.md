@@ -243,7 +243,9 @@ Estados del perfil:
 ### Login y 2FA
 
 - `signIn(email, password)`: con 2FA activo no crea sesión; deja una cookie de desafío (10 min) y lleva a `/login/verify`. Un dispositivo de confianza entra directo.
-- `verifyTwoFactorLogin({ code, method: "totp" | "backup", trustDevice })`: 5 intentos por desafío; 10 fallos seguidos bloquean la cuenta 15 min. "Confiar en este dispositivo" dura 30 días. Cada código de respaldo sirve una vez.
+- `verifyTwoFactorLogin({ code, method: "totp" | "backup", trustDevice })`: 5 intentos por desafío; 10 fallos seguidos bloquean la cuenta 15 min. "Confiar en este dispositivo" dura 7 días (salta solo el código, nunca la contraseña). Cada código de respaldo sirve una vez.
+- **Duración de la sesión** (`src/lib/session-rules.ts`): se cierra después de **1 hora sin uso** y, aunque se use, a las **12 horas** del login. La hora sin uso la renueva `proxy.ts` (base y cookie, como mucho cada 5 minutos), porque en las páginas (RSC) no se pueden escribir cookies; el tope de 12 horas lo aplican `proxy.ts` y `getSession()`. Al vencer, el proxy manda a `/login?next=<página>` y el login vuelve ahí (`safeNextPath`: solo rutas internas).
+- Sesiones abiertas: `listMySessions()` y `revokeOtherSessions(contraseña)` en `src/lib/actions/profile.ts` (cerrar las demás también olvida los dispositivos de confianza y queda en `audit_log`). La tarjeta de `/perfil` que las usa es del rediseño.
 - `/configurar-2fa` (`src/lib/actions/two-factor.ts`): contraseña → QR → primer código → códigos de respaldo. Es obligatorio para toda cuenta activa.
 - En `/perfil`: generar códigos de respaldo nuevos o cambiar de app/teléfono (borra la configuración y vuelve a `/configurar-2fa`). Ambas piden la contraseña.
 - Si alguien pierde el teléfono y los códigos: un admin usa "Reiniciar 2FA" en `/solicitudes` (`resetTwoFactor`, pide la contraseña del admin). Borra el secreto, los dispositivos de confianza y las sesiones de esa cuenta, y le manda un correo.
@@ -484,7 +486,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 ### Implementado
 
 - Landing pública (`/`) con todas las secciones (Hero, Problem, WhatIs, Benefits, HowItWorks, ForWhom, FAQ, CTA, Footer).
-- Auth con Better Auth: registro con código por correo y `pending` status, login, logout, proxy de protección, páginas pending/rejected, 2FA obligatorio (app + códigos de respaldo, dispositivo de confianza 30 días), reinicio del 2FA por un admin, límite de intentos y registro de auditoría.
+- Auth con Better Auth: registro con código por correo y `pending` status, login, logout, proxy de protección, páginas pending/rejected, 2FA obligatorio (app + códigos de respaldo, dispositivo de confianza 7 días), sesión de 1 hora sin uso con tope de 12 horas, reinicio del 2FA por un admin, límite de intentos y registro de auditoría.
 - Dashboard home con stats (`totalPatients`, `recentConsultations`), tabla de pacientes recientes y timeline clínico.
 - Listado de pacientes con búsqueda, filtros (clínica, estado), paginación; tarjetas de stats al pie; transferencia de paciente a otro doctor (`TransferPatientModal`).
 - Wizard de alta de paciente en 6 pasos (Personal → Emergency → MedicalBackground → DentalExam → Endodontics → TreatmentPlan).
