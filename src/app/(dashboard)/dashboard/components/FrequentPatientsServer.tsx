@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { getDashboardMetrics } from "@/lib/data/dashboard"
 import { VENEZUELA_TIME_ZONE } from "@/lib/venezuela-time"
-import { avatarClass, initials } from "./RecentPatientsTable"
+import { initials } from "@/lib/initials"
+import { avatarClass } from "./RecentPatientsTable"
 
 // "10 dic", con el día de Venezuela (el servidor corre en UTC).
 const DAY_FORMAT = new Intl.DateTimeFormat("es", { day: "numeric", month: "short", timeZone: VENEZUELA_TIME_ZONE })

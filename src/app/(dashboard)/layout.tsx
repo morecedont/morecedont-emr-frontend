@@ -1,8 +1,10 @@
+import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { requireActiveProfile, requireActiveProfileForTwoFactorSetup } from "@/lib/session"
 import { countPendingRequests } from "@/lib/data/pending-requests"
 import { getSidebarData } from "@/lib/data/sidebar"
 import DashboardShell from "./components/DashboardShell"
+import { MENU_COOKIE } from "./components/menu-cookie"
 
 export default async function DashboardLayout({
   children,
@@ -23,6 +25,8 @@ export default async function DashboardLayout({
   // Lo del menú: citas de hoy y próxima cita. Después lo actualiza el cliente.
   const now = new Date()
   const sidebar = await getSidebarData(profile.id, now)
+  // Cómo se vio el menú la última vez, para dibujarlo igual y que no salte al cargar.
+  const menuMini = (await cookies()).get(MENU_COOKIE)?.value === "1"
 
   return (
     <DashboardShell
@@ -32,6 +36,7 @@ export default async function DashboardLayout({
       pendingRequests={pendingRequests}
       sidebar={sidebar}
       serverNow={now.getTime()}
+      menuMini={menuMini}
     >
       {children}
     </DashboardShell>

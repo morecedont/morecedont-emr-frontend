@@ -21,6 +21,8 @@ interface DashboardShellProps {
   sidebar: SidebarData
   /** Instante en que el servidor armó la página (ms): el reloj del menú arranca de ahí. */
   serverNow: number
+  /** Menú angosto en la última visita (cookie): el servidor lo dibuja así para que no salte. */
+  menuMini: boolean
 }
 
 // Cada cuánto se vuelve a contar mientras la pestaña está a la vista.
@@ -101,12 +103,13 @@ export default function DashboardShell({
   pendingRequests,
   sidebar,
   serverNow,
+  menuMini,
 }: DashboardShellProps) {
   const [panelOpen, setPanelOpen] = useState(false)
   const pending = usePendingRequests(pendingRequests, isAdmin)
   const nowMs = useMinute(serverNow)
   const { todayCount, next } = useSidebarData(sidebar, nowMs)
-  const { mini, wide, toggle } = useMenuMini()
+  const { mini, wide, toggle } = useMenuMini(menuMini)
 
   // En celular, Escape cierra el panel.
   useEffect(() => {

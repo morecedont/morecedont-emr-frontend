@@ -1,8 +1,10 @@
 "use client"
 
-import { useCallback, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useSyncExternalStore } from "react"
+import { MENU_COOKIE } from "./menu-cookie"
 
 const STORAGE_KEY = "mc-mini"
+
 // Sin elección guardada, el menú arranca angosto en pantallas de menos de 1100 px.
 const AUTO_MINI_BELOW = 1100
 // Desde este ancho el menú es una columna fija; por debajo es un panel que se abre.
@@ -37,10 +39,17 @@ function readPreference(): boolean {
  * Menú lateral: `mini` es si se ve angosto (solo íconos). Solo aplica en pantallas
  * anchas: en celular el menú es un panel y siempre se ve completo. `wide` dice si
  * estamos en pantalla ancha. La elección se recuerda entre visitas.
+ * `serverMini`: cómo lo dibuja el servidor (la cookie de la última visita).
  */
-export function useMenuMini() {
+export function useMenuMini(serverMini: boolean) {
   const wide = useSyncExternalStore(subscribe, isWide, () => true)
-  const mini = useSyncExternalStore(subscribe, () => isWide() && readPreference(), () => false)
+  const mini = useSyncExternalStore(subscribe, () => isWide() && readPreference(), () => serverMini)
+
+  // En pantalla ancha, anota cómo se ve para la próxima carga.
+  useEffect(() => {
+    if (!wide) return
+    document.cookie = `${MENU_COOKIE}=${mini ? "1" : "0"}; path=/; max-age=31536000; samesite=lax`
+  }, [wide, mini])
 
   const toggle = useCallback(() => {
     try {

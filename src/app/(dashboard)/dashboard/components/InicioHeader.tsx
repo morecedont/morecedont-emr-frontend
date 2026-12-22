@@ -30,7 +30,7 @@ export default function InicioHeader({ fullName, appointments, serverNow }: Inic
         <p className="text-[13px] font-semibold text-brand">
           {header.dayLine}
           <span className="mx-2 text-sky-soft" aria-hidden="true">·</span>
-          <time className="tabular-nums">{time12(header.time)}</time>
+          <time dateTime={header.time} className="tabular-nums">{time12(header.time)}</time>
         </p>
         <h1 className="font-display text-3xl font-extrabold tracking-tight text-navy sm:text-4xl">
           {header.greeting}

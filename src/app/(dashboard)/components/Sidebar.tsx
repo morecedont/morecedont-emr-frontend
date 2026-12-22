@@ -195,8 +195,9 @@ export default function Sidebar({
         </div>
       )}
 
-      <div className="border-t border-navy-line pt-3.5">
-        <AccountMenu variant="sidebar" mini={mini} doctorName={doctorName} doctorRole={doctorRole} />
+      {/* Sin línea arriba (regla "No-Line"): la cuenta se separa con espacio. */}
+      <div className="mt-2">
+        <AccountMenu mini={mini} doctorName={doctorName} doctorRole={doctorRole} />
       </div>
     </aside>
   )

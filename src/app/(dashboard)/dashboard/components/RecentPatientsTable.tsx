@@ -1,5 +1,6 @@
 import Link from "next/link"
 import type { PatientStatus } from "@/lib/patient-rules"
+import { initials } from "@/lib/initials"
 
 export type RecentPatient = {
   id: string
@@ -23,16 +24,6 @@ export function avatarClass(name: string): string {
   let hash = 0
   for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + hash * 31
   return AVATAR_CLASSES[Math.abs(hash) % AVATAR_CLASSES.length]
-}
-
-export function initials(name: string): string {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .map((n) => n[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase()
 }
 
 const STATUS_CHIP: Record<PatientStatus, { label: string; className: string }> = {
@@ -80,8 +71,8 @@ export default function RecentPatientsTable({ patients }: { patients: RecentPati
           <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-wash text-brand" aria-hidden="true">
             <span className="material-symbols-outlined text-3xl">person_search</span>
           </span>
-          <p className="font-bold text-navy">Aún no tienes pacientes registrados</p>
-          <p className="text-sm text-muted">Agrega tu primer paciente para comenzar.</p>
+          <p className="font-bold text-navy">Todavía no tienes pacientes</p>
+          <p className="max-w-sm text-sm text-muted">Registra tu primer paciente con su ficha completa, o agéndalo con una cita y completa la ficha cuando venga.</p>
           <Link href="/patients/new" className="inline-flex h-11 items-center gap-2 rounded-[14px] bg-brand px-4.5 text-sm font-semibold text-on-primary shadow-glow transition-colors hover:bg-brand-deep">
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
             Nuevo paciente
@@ -101,9 +92,11 @@ export default function RecentPatientsTable({ patients }: { patients: RecentPati
               </thead>
               <tbody>
                 {patients.map((patient) => (
+                  // Toda la fila abre la ficha: el enlace del nombre es el que se lee y se enfoca; los de
+                  // las otras celdas solo agrandan el área del clic.
                   <tr key={patient.id} className="group">
-                    <th scope="row" className="h-18 rounded-l-2xl border-b border-canvas px-3.5 text-left font-normal transition-colors group-last:border-b-0 group-hover:border-transparent group-hover:bg-brand-wash">
-                      <Link href={`/patients/${patient.id}`} className="flex items-center gap-3">
+                    <th scope="row" className="h-18 rounded-l-2xl border-b border-canvas p-0 text-left font-normal transition-colors group-last:border-b-0 group-hover:border-transparent group-hover:bg-brand-wash">
+                      <Link href={`/patients/${patient.id}`} className="flex h-18 items-center gap-3 px-3.5">
                         <Avatar name={patient.fullName} />
                         <span className="min-w-0">
                           <span className="line-clamp-2 block text-sm font-semibold leading-snug text-navy transition-colors group-hover:text-brand">
@@ -113,11 +106,15 @@ export default function RecentPatientsTable({ patients }: { patients: RecentPati
                         </span>
                       </Link>
                     </th>
-                    <td className="border-b border-canvas px-3.5 transition-colors group-last:border-b-0 group-hover:border-transparent group-hover:bg-brand-wash">
-                      <LastVisit patient={patient} />
+                    <td className="border-b border-canvas p-0 transition-colors group-last:border-b-0 group-hover:border-transparent group-hover:bg-brand-wash">
+                      <Link href={`/patients/${patient.id}`} tabIndex={-1} aria-hidden="true" className="flex h-18 min-w-0 flex-col justify-center px-3.5">
+                        <LastVisit patient={patient} />
+                      </Link>
                     </td>
-                    <td className="rounded-r-2xl border-b border-canvas px-3.5 text-right transition-colors group-last:border-b-0 group-hover:border-transparent group-hover:bg-brand-wash">
-                      <StatusChip status={patient.status} />
+                    <td className="rounded-r-2xl border-b border-canvas p-0 text-right transition-colors group-last:border-b-0 group-hover:border-transparent group-hover:bg-brand-wash">
+                      <Link href={`/patients/${patient.id}`} tabIndex={-1} aria-hidden="true" className="flex h-18 items-center justify-end px-3.5">
+                        <StatusChip status={patient.status} />
+                      </Link>
                     </td>
                   </tr>
                 ))}
