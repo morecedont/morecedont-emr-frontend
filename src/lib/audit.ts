@@ -16,6 +16,7 @@ export type AuditAction =
   | "two_factor.locked"
   | "password.changed"
   | "password.reset"
+  | "session.others_revoked"
   | "rate_limit.exceeded"
   | "patient_access.granted"
   | "patient_access.changed"
