@@ -10,6 +10,7 @@ import { editableHistoryWhere } from "@/lib/patient-access"
 import { normalizeGender } from "@/lib/constants/patient"
 import { resolvePatientEmail } from "@/lib/patient-email"
 import { isOwnClinic, ownClinicFor } from "@/lib/clinic-access"
+import { pickMedicalBackground, type MedicalBackgroundData } from "@/lib/medical-background-fields"
 
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
@@ -367,52 +368,8 @@ async function verifyPatientAccess(medicalHistoryId: string, doctorId: string): 
   return !!history
 }
 
-export type MedicalBackgroundData = {
-  cardio_heart_problems: boolean
-  cardio_rheumatic_fever: boolean
-  cardio_antibiotics_before: boolean
-  cardio_mitral_valve_prolapse: boolean
-  cardio_easy_fatigue: boolean
-  cardio_high_blood_pressure: boolean
-  resp_frequent_flu: boolean
-  resp_tuberculosis: boolean
-  resp_asthma_sinusitis: boolean
-  resp_chronic_cough_blood: boolean
-  endo_diabetes: boolean
-  endo_thyroid_problems: boolean
-  endo_thirst_frequent_urination: boolean
-  endo_other_glandular: boolean
-  neuro_psychiatric_treatment: boolean
-  neuro_thyroid_problems: boolean
-  neuro_frequent_depression: boolean
-  gastro_liver_problems: boolean
-  gastro_reflux_vomiting: boolean
-  gastro_ulcers: boolean
-  gastro_frequent_diarrhea: boolean
-  gastro_unexplained_weight_loss: boolean
-  renal_kidney_problems: boolean
-  renal_sti: boolean
-  immun_drug_allergy: boolean
-  immun_autoimmune_disease: boolean
-  immun_immunosuppressants: boolean
-  blood_anemia: boolean
-  blood_leukemia: boolean
-  blood_easy_bleeding: boolean
-  female_contraceptives: boolean
-  female_osteoporosis: boolean
-  female_pregnant: boolean
-  female_breastfeeding: boolean
-  // Antecedentes familiares
-  family_hypertension: boolean
-  family_diabetes: boolean
-  family_cardiovascular: boolean
-  family_cancer: boolean
-  family_renal: boolean
-  family_mental_health: boolean
-  family_other: string
-  clinical_observations: string
-  allergy_notes: string
-}
+// Los campos y el tipo viven en lib/medical-background-fields.ts (puro, con prueba).
+export type { MedicalBackgroundData }
 
 export async function saveMedicalBackground(
   medicalHistoryId: string,
@@ -422,11 +379,15 @@ export async function saveMedicalBackground(
   if (!profile) return { error: "No autorizado" }
   if (!(await verifyPatientAccess(medicalHistoryId, profile.id))) return { error: "No autorizado" }
 
+  // Solo los campos conocidos: una clave de más (medical_history_id, id) movería
+  // los antecedentes a otra historia. El id de la historia lo pone el servidor, al final.
+  const fields = pickMedicalBackground(data)
+
   try {
     await prisma.medical_backgrounds.upsert({
       where: { medical_history_id: medicalHistoryId },
-      update: data,
-      create: { medical_history_id: medicalHistoryId, ...data },
+      update: fields,
+      create: { ...fields, medical_history_id: medicalHistoryId },
     })
     return {}
   } catch (err) {
