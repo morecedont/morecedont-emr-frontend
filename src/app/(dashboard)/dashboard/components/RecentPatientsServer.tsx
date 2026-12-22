@@ -11,8 +11,8 @@ const DATE_FORMAT = new Intl.DateTimeFormat("es", {
   timeZone: VENEZUELA_TIME_ZONE,
 })
 
-function formatDate(date: Date | null | undefined): string {
-  return date ? DATE_FORMAT.format(date) : "Sin visitas"
+function formatDate(date: Date | null | undefined): string | null {
+  return date ? DATE_FORMAT.format(date) : null
 }
 
 export default async function RecentPatientsServer({ doctorId }: { doctorId: string }) {

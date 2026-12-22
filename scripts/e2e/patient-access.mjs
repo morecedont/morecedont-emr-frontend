@@ -9,12 +9,13 @@ import {
 } from "./lib.mjs"
 
 const NAME = "Paciente Acceso E2E"
+const OWN_B = "Paciente PropioB E2E"
 const A = await userId(DOCTOR), B = await userId(DOCTORA), PEND = await userId(PENDING)
 const one = async (sql, args) => (await q(sql, args))[0]
 const count = async (sql, args) => (await one(sql, args)).n
 
 async function cleanup() {
-  const ids = (await q(`select id from patients where full_name like 'Paciente Acceso E2E%'`)).map((r) => r.id)
+  const ids = (await q(`select id from patients where full_name like 'Paciente Acceso E2E%' or full_name = $1`, [OWN_B])).map((r) => r.id)
   await q(`delete from patient_transfers where patient_id = any($1::uuid[])`, [ids])
   await q(`delete from patients where id = any($1::uuid[])`, [ids])
   await q(`delete from audit_log where action like 'patient_access.%' and (actor_id = any($1::uuid[]) or target_id = any($1::uuid[]))`, [[A, B]])
@@ -30,6 +31,9 @@ const DRAFT = (await one(`insert into medical_histories (patient_id, doctor_id, 
 const PRICE = "987.65"
 const PRICE_B = "456.78"
 await q(`insert into treatment_items (medical_history_id, item_number, description, cost, created_by) values ($1, 1, 'Limpieza', $2, $3)`, [H, PRICE, A])
+// Paciente propio del B, con una historia sin antecedentes (para el caso de asignación masiva).
+const PB = (await one(`insert into patients (full_name, created_by, current_doctor_id) values ($1, $2, $2) returning id`, [OWN_B, B])).id
+const HB = (await one(`insert into medical_histories (patient_id, doctor_id, status) values ($1, $2, 'active') returning id`, [PB, B])).id
 const ATT = (await one(`insert into attachments (medical_history_id, file_url, description) values ($1, $2, 'rx-acceso') returning id`, [H, `${A}/${P}/${H}/1_rx.png`])).id
 
 const a = (await loginWithNewTwoFactor(DOCTOR)).j
@@ -108,6 +112,17 @@ r = await run(b, PAGES.historia, "getBudget", [H])
 check("ver: el B no descarga el presupuesto del A", r.blocked && !r.text.includes("Limpieza"), r.error)
 check("ver: el B ve el tratamiento y quién lo registró, pero no su costo", historiaB.html.includes("Limpieza") && historiaB.html.includes((await one(`select full_name from profiles where id=$1`, [A])).full_name) && !historiaB.html.includes(PRICE))
 check("ver: la historia del B no muestra el botón del presupuesto", !historiaB.html.includes("Descargar presupuesto"))
+
+// Asignación masiva: el B guarda antecedentes en SU historia, pero mete dentro de
+// los datos el id de una historia del A. El permiso se revisa sobre la suya; los
+// antecedentes no pueden terminar en la del A (ni al crearlos ni al actualizarlos).
+const backgrounds = (historyId) => count(`select count(*)::int n from medical_backgrounds where medical_history_id=$1`, [historyId])
+const forged = { allergy_notes: "Alergia inventada por B", medical_history_id: DRAFT, id: "00000000-0000-0000-0000-000000000000" }
+r = await run(b, PAGES.historia, "saveMedicalBackground", [HB, forged])
+check("ver: el B no crea antecedentes en una historia del A", (await backgrounds(DRAFT)) === 0, r.error)
+check("ver: los antecedentes quedan en la historia del B", (await backgrounds(HB)) === 1, r.error)
+r = await run(b, PAGES.historia, "saveMedicalBackground", [HB, forged])
+check("ver: el B no mueve sus antecedentes a una historia del A", (await backgrounds(DRAFT)) === 0 && (await backgrounds(HB)) === 1, r.error)
 
 // ── 3. Acceso "ver y editar" ──────────────────────────────────────────────────
 r = await run(a, PAGES.ficha, "grantPatientAccess", [P, B, "edit"])

@@ -1,6 +1,12 @@
 import type { Metadata } from "next"
-import { Inter, Manrope } from "next/font/google"
+import { Inter, Manrope, Plus_Jakarta_Sans } from "next/font/google"
 import "./globals.css"
+
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
+  subsets: ["latin"],
+  weight: ["700", "800"],
+})
 
 const inter = Inter({
   variable: "--font-inter",
@@ -32,7 +38,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${inter.variable} ${manrope.variable} h-full antialiased scroll-smooth`}
+      className={`${inter.variable} ${manrope.variable} ${jakarta.variable} h-full antialiased scroll-smooth`}
     >
       <head>
         {/* display=block: mientras la fuente de íconos carga no se muestra su nombre

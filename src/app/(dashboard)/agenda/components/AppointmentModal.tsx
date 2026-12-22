@@ -60,6 +60,8 @@ interface Props {
   doctorId: string
   initialTab: AppointmentModalTab
   defaultDate: Date | null
+  /** Hora inicial ("HH:mm"), por ejemplo la del horario libre donde se hizo clic en la agenda. */
+  defaultTime?: string | null
   isGoogleConnected: boolean
   /** Si viene, el modal edita esa cita. */
   appointment?: Appointment | null
@@ -67,13 +69,15 @@ interface Props {
   appointments: Appointment[]
   onClose: () => void
   /** Se guardó (o se canceló o borró). `notice` es el mensaje para mostrar en la agenda. */
-  onSaved: (notice: string) => void
+  /** `savedDate` ("yyyy-MM-dd"): el día de la cita, para que la agenda salte a su semana. */
+  onSaved: (notice: string, savedDate?: string) => void
 }
 
 export default function AppointmentModal({
   doctorId,
   initialTab,
   defaultDate,
+  defaultTime,
   isGoogleConnected,
   appointment,
   appointments,
@@ -116,7 +120,7 @@ export default function AppointmentModal({
     return d < today ? today : d
   })
   const [time, setTime] = useState(() =>
-    apptAt ? apptAt.time : ""
+    apptAt ? apptAt.time : defaultTime ?? ""
   )
   const [duration, setDuration] = useState(appointment?.duration_minutes ?? 30)
   const [reason, setReason] = useState(appointment?.treatment_type ?? REASONS[0])
@@ -295,7 +299,7 @@ export default function AppointmentModal({
         if (res.error) return setFormError(res.error)
         warning = res.warning
       }
-      onSaved(`${isEdit ? "Cita actualizada" : "Cita guardada"}: ${when}.${warning ? ` ${warning}` : ""}`)
+      onSaved(`${isEdit ? "Cita actualizada" : "Cita guardada"}: ${when}.${warning ? ` ${warning}` : ""}`, date)
       onClose()
     })
   }
@@ -682,7 +686,7 @@ export default function AppointmentModal({
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-on-surface">Copiar a mi Google Calendar</span>
                 <span className="block text-xs text-secondary">
-                  {isGoogleConnected ? "El evento queda en tu calendario." : "Se guarda la preferencia; conecta Google arriba."}
+                  {isGoogleConnected ? "El evento queda en tu calendario." : "Se guarda la preferencia; conecta Google Calendar desde la agenda."}
                 </span>
               </span>
             </label>

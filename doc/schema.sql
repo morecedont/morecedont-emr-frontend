@@ -377,6 +377,7 @@ CREATE TABLE "doctor_google_tokens" (
     "token_expiry" TIMESTAMPTZ(6) NOT NULL,
     "calendar_id" TEXT NOT NULL DEFAULT 'primary',
     "google_email" TEXT,
+    "broken_at" TIMESTAMPTZ(6),
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
