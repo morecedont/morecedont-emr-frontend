@@ -16,6 +16,7 @@ import {
   resetRateLimit,
   type RateLimitRule,
 } from "@/lib/rate-limit"
+import { safeNextPath } from "@/lib/session-rules"
 import { PHONE_TAKEN_MESSAGE, SPECIALTIES, isReservedTestEmail, isValidEmail, normalizePhone } from "@/lib/validation"
 
 // Un código nuevo como mucho por minuto y por correo. La espera se cuenta en
@@ -43,7 +44,10 @@ function verifyUrl(email: string): string {
   return `/register/verify?email=${encodeURIComponent(email)}`
 }
 
-export async function signIn(email: string, password: string) {
+// `next`: la página a la que vuelve después de entrar (la que pidió cuando se le
+// cerró la sesión). safeNextPath descarta todo lo que no sea una ruta interna.
+export async function signIn(email: string, password: string, next?: string) {
+  const nextPath = safeNextPath(next)
   if (!email?.trim()) return { error: "Ingresa tu correo." }
   if (!isValidEmail(email)) return { error: "Ingresa un correo válido." }
   if (!password) return { error: "Ingresa tu contraseña." }
@@ -84,15 +88,17 @@ export async function signIn(email: string, password: string) {
   // Con 2FA activo no hay sesión todavía: Better Auth deja una cookie de desafío
   // (10 min) y el código se pide en /login/verify. Un dispositivo de confianza
   // entra directo.
-  if ("twoFactorRedirect" in result && result.twoFactorRedirect) redirect("/login/verify")
-  await redirectByStatus((result as { user: { id: string } }).user.id)
+  if ("twoFactorRedirect" in result && result.twoFactorRedirect) {
+    redirect(nextPath ? `/login/verify?next=${encodeURIComponent(nextPath)}` : "/login/verify")
+  }
+  await redirectByStatus((result as { user: { id: string } }).user.id, nextPath)
 }
 
 // Después del login, cada cuenta va a la pantalla de su estado. Una activa sin 2FA
 // va directo a /configurar-2fa: si fuera a /dashboard, el proxy mostraría la
 // configuración con /dashboard en la barra, y al activar el 2FA Next recargaría
 // /dashboard en vez de mostrar los códigos de respaldo.
-async function redirectByStatus(userId: string): Promise<never> {
+async function redirectByStatus(userId: string, nextPath: string | null = null): Promise<never> {
   const [profile, user] = await Promise.all([
     prisma.profiles.findUnique({ where: { id: userId }, select: { status: true } }),
     prisma.user.findUnique({ where: { id: userId }, select: { twoFactorEnabled: true } }),
@@ -100,7 +106,7 @@ async function redirectByStatus(userId: string): Promise<never> {
   if (profile?.status === "pending") redirect("/register/pending")
   if (profile?.status === "rejected") redirect("/register/rejected")
   if (profile?.status === "active" && !user?.twoFactorEnabled) redirect("/configurar-2fa")
-  redirect("/dashboard")
+  redirect(nextPath ?? "/dashboard")
 }
 
 /**
@@ -112,6 +118,8 @@ export async function verifyTwoFactorLogin(input: {
   code: string
   method: "totp" | "backup"
   trustDevice: boolean
+  /** La página a la que vuelve después de entrar (ver signIn). */
+  next?: string
 }): Promise<{ error?: string; expired?: boolean }> {
   // Sin espacios: hay apps que muestran el código como "123 456".
   const code = input.code?.replace(/\s/g, "") ?? ""
@@ -159,7 +167,7 @@ export async function verifyTwoFactorLogin(input: {
     }
     return { error: "El código no es correcto." }
   }
-  await redirectByStatus(userId)
+  await redirectByStatus(userId, safeNextPath(input.next))
   return {}
 }
 
