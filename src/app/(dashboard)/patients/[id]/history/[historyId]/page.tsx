@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
 import { requireActiveProfile } from "@/lib/session"
+import { auditRead } from "@/lib/audit"
 import { prisma } from "@/lib/prisma"
 import HistoryHeader, { type HistoryHeaderData } from "./components/HistoryHeader"
 import HistoryTabs, { type HistoryTabsData } from "./components/HistoryTabs"
@@ -59,6 +60,7 @@ export default async function HistoryDetailPage({
   const isCreator = history.doctor_id === profile.id
   const role = resolvePatientRole(history.patients.current_doctor_id, history.patients.patient_access[0]?.level, profile.id)
   if (!canReadHistory(role, isCreator)) notFound()
+  await auditRead({ action: "history.viewed", actorId: profile.id, patientId: id, historyId })
   const isCurrentDoctor = isOwner(role)
   // Editan el doctor actual y quien tiene acceso "edit"; el creador sin acceso y
   // quien tiene acceso "view" la leen.

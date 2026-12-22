@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 import Link from "next/link"
 import { requireActiveProfile } from "@/lib/session"
+import { auditRead } from "@/lib/audit"
 import { prisma } from "@/lib/prisma"
 import { getSignedUrls } from "@/lib/storage"
 import { cleanupOrphanedDrafts } from "@/lib/actions/patients"
@@ -132,6 +133,7 @@ export default async function PatientPage({
     }),
   ])
   if (!patient) notFound()
+  await auditRead({ action: "patient.viewed", actorId: profile.id, patientId: id })
 
   // Derive header data
   const latestHistory = patient.medical_histories[0] ?? null
