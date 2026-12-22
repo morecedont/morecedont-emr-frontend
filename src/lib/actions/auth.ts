@@ -105,6 +105,7 @@ async function redirectByStatus(userId: string, nextPath: string | null = null):
   ])
   if (profile?.status === "pending") redirect("/register/pending")
   if (profile?.status === "rejected") redirect("/register/rejected")
+  if (profile?.status === "suspended") redirect("/cuenta-suspendida")
   if (profile?.status === "active" && !user?.twoFactorEnabled) redirect("/configurar-2fa")
   redirect(nextPath ?? "/dashboard")
 }
