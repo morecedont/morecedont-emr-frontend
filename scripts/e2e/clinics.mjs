@@ -34,6 +34,9 @@ const HB = (await one(`insert into medical_histories (patient_id, doctor_id, sta
 const PT = (await one(`insert into patients (full_name, created_by, current_doctor_id) values ($1, $2, $3) returning id`, [PAT + " traspasado", A, B])).id
 await q(`insert into medical_histories (patient_id, doctor_id, clinic_id, status) values ($1, $2, $3, 'active')`, [PT, A, CA_ONLY])
 
+// Sin pacientes propios, Pacientes muestra el estado vacío y no dibuja los filtros.
+await q(`insert into patients (full_name, created_by, current_doctor_id) values ($1, $2, $2)`, [PAT + " del A", A])
+
 await warmUp("/login", "/configurar-2fa")
 const a = (await loginWithNewTwoFactor(DOCTOR)).j
 const b = (await loginWithNewTwoFactor(DOCTORA)).j
