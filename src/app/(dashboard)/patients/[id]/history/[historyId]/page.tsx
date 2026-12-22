@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma"
 import HistoryHeader, { type HistoryHeaderData } from "./components/HistoryHeader"
 import HistoryTabs, { type HistoryTabsData } from "./components/HistoryTabs"
 import DraftBanner from "./components/DraftBanner"
-import { canEditHistories, canReadHistory, canSeePrices, isOwner, resolvePatientRole } from "@/lib/patient-access"
+import { canEditHistories, canReadHistory, canSeeAmount, isOwner, resolvePatientRole } from "@/lib/patient-access"
 import type { ToothRecord } from "@/components/shared/Odontogram"
 import type { EndoRecord } from "./components/tabs/EndodonticsTab"
 
@@ -45,8 +45,12 @@ export default async function HistoryDetailPage({
         },
         orderBy: { created_at: "asc" },
       },
-      treatment_items: { orderBy: { item_number: "asc" } },
-      treatment_payments: { orderBy: { payment_date: "asc" } },
+      treatment_items: {
+        orderBy: { item_number: "asc" },
+        include: { author: { select: { full_name: true } } },
+      },
+      // Pagos: solo los que registró este doctor (sus montos no se comparten).
+      treatment_payments: { where: { created_by: profile.id }, orderBy: { payment_date: "asc" } },
     },
   })
 
@@ -59,9 +63,6 @@ export default async function HistoryDetailPage({
   // Editan el doctor actual y quien tiene acceso "edit"; el creador sin acceso y
   // quien tiene acceso "view" la leen.
   const canEdit = canEditHistories(role)
-  // Costos, pagos y presupuesto son del doctor actual y no se comparten: a los
-  // demás no se les manda ningún monto (ver canSeePrices).
-  const showPrices = canSeePrices(role)
 
   const patient = history.patients
   const derivedStatus: "draft" | "active" | "completed" = (() => {
@@ -216,7 +217,6 @@ export default async function HistoryDetailPage({
     canEdit,
     // Borrar archivos queda para el doctor actual.
     canDeleteFiles: isCurrentDoctor,
-    showPrices,
     bg,
     exam,
     toothRecords,
@@ -225,9 +225,12 @@ export default async function HistoryDetailPage({
       id: i.id,
       item_number: i.item_number,
       description: i.description,
-      cost: showPrices ? i.cost.toString() : "",
+      // El costo lo ve solo quien escribió el tratamiento: a los demás no se les
+      // manda el monto, solo quién lo escribió (ver canSeeAmount).
+      cost: canSeeAmount(i.created_by, profile.id) ? i.cost.toString() : null,
+      authorName: canSeeAmount(i.created_by, profile.id) ? null : i.author.full_name,
     })),
-    payments: (showPrices ? history.treatment_payments : []).map((p) => ({
+    payments: history.treatment_payments.map((p) => ({
       id: p.id,
       payment_date: p.payment_date.toISOString(),
       tooth_unit: p.tooth_unit ?? null,

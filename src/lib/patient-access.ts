@@ -71,12 +71,6 @@ export function readablePatientsWhere(doctorId: string) {
   }
 }
 
-// Filtro para historias del paciente del que este doctor es el doctor actual.
-// Para lo que no se comparte: costos del plan y pagos (ver canSeePrices).
-export function ownedHistoryWhere(historyId: string, doctorId: string) {
-  return { id: historyId, patients: { current_doctor_id: doctorId } }
-}
-
 // Filtro para historias que el doctor puede editar (dueño o acceso "edit").
 export function editableHistoryWhere(historyId: string, doctorId: string) {
   return {

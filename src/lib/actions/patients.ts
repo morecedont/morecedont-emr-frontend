@@ -6,7 +6,8 @@ import { Prisma, type pain_relief } from "@prisma/client"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { deleteStorageFile } from "@/lib/storage"
 import { syncTransferredAppointments } from "@/lib/google/transfer-sync"
-import { editableHistoryWhere, ownedHistoryWhere } from "@/lib/patient-access"
+import { editableHistoryWhere } from "@/lib/patient-access"
+import { assignItemNumbers, MAX_ITEM_NUMBER } from "@/lib/treatment-plan-rules"
 import { normalizeGender } from "@/lib/constants/patient"
 import { resolvePatientEmail } from "@/lib/patient-email"
 import { isOwnClinic, ownClinicFor } from "@/lib/clinic-access"
@@ -359,15 +360,6 @@ export async function createPatient(
 }
 
 // Puede editar la historia: doctor actual del paciente o acceso compartido "edit".
-// La historia es de un paciente del que este doctor es el doctor actual.
-async function isHistoryOwner(medicalHistoryId: string, doctorId: string): Promise<boolean> {
-  const history = await prisma.medical_histories.findFirst({
-    where: ownedHistoryWhere(medicalHistoryId, doctorId),
-    select: { id: true },
-  })
-  return !!history
-}
-
 async function verifyPatientAccess(medicalHistoryId: string, doctorId: string): Promise<boolean> {
   const history = await prisma.medical_histories.findFirst({
     where: editableHistoryWhere(medicalHistoryId, doctorId),
@@ -792,41 +784,56 @@ export async function saveTreatmentPlan(
 ): Promise<{ error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
-  // Costos y pagos son del doctor actual: con acceso "edit" no se guarda el plan.
-  if (!(await isHistoryOwner(medicalHistoryId, profile.id))) return { error: "No autorizado" }
+  if (!(await verifyPatientAccess(medicalHistoryId, profile.id))) return { error: "No autorizado" }
+
+  // Cada doctor guarda solo SUS tratamientos y pagos (created_by): los de otros
+  // doctores (el anterior de un traspaso, o quien tiene acceso compartido) quedan
+  // como están, y sus montos no se ven aquí (ver canSeeAmount).
+  const me = profile.id
+  const validItems = items.filter((item) => item.description)
+  const validPayments = payments.filter((p) => p.clinicalActivity && p.date)
 
   try {
-    // Replace items — deleteMany + createMany vs N individual creates
-    await prisma.treatment_items.deleteMany({ where: { medical_history_id: medicalHistoryId } })
-    const validItems = items.filter((item) => item.description)
-    if (validItems.length > 0) {
-      await prisma.treatment_items.createMany({
-        data: validItems.map((item) => ({
-          medical_history_id: medicalHistoryId,
-          item_number: item.itemNumber,
-          description: item.description,
-          cost: new Prisma.Decimal(item.cost || 0),
-        })),
+    return await prisma.$transaction(async (tx) => {
+      const others = await tx.treatment_items.findMany({
+        where: { medical_history_id: medicalHistoryId, NOT: { created_by: me } },
+        select: { item_number: true },
       })
-    }
+      const numbers = assignItemNumbers(validItems.length, others.map((o) => o.item_number))
+      if (!numbers) {
+        return { error: `El plan admite hasta ${MAX_ITEM_NUMBER} tratamientos en total.` }
+      }
 
-    // Replace payments — deleteMany + createMany vs N individual creates
-    await prisma.treatment_payments.deleteMany({ where: { medical_history_id: medicalHistoryId } })
-    const validPayments = payments.filter((p) => p.clinicalActivity && p.date)
-    if (validPayments.length > 0) {
-      await prisma.treatment_payments.createMany({
-        data: validPayments.map((p) => ({
-          medical_history_id: medicalHistoryId,
-          payment_date: new Date(p.date),
-          tooth_unit: p.toothUnit || null,
-          clinical_activity: p.clinicalActivity,
-          cost: new Prisma.Decimal(p.cost || 0),
-          payment: new Prisma.Decimal(p.payment || 0),
-        })),
-      })
-    }
+      await tx.treatment_items.deleteMany({ where: { medical_history_id: medicalHistoryId, created_by: me } })
+      if (validItems.length > 0) {
+        await tx.treatment_items.createMany({
+          data: validItems.map((item, i) => ({
+            medical_history_id: medicalHistoryId,
+            created_by: me,
+            item_number: numbers[i],
+            description: item.description,
+            cost: new Prisma.Decimal(item.cost || 0),
+          })),
+        })
+      }
 
-    return {}
+      await tx.treatment_payments.deleteMany({ where: { medical_history_id: medicalHistoryId, created_by: me } })
+      if (validPayments.length > 0) {
+        await tx.treatment_payments.createMany({
+          data: validPayments.map((p) => ({
+            medical_history_id: medicalHistoryId,
+            created_by: me,
+            payment_date: new Date(p.date),
+            tooth_unit: p.toothUnit || null,
+            clinical_activity: p.clinicalActivity,
+            cost: new Prisma.Decimal(p.cost || 0),
+            payment: new Prisma.Decimal(p.payment || 0),
+          })),
+        })
+      }
+
+      return {}
+    })
   } catch (err) {
     console.error("saveTreatmentPlan error:", err)
     return { error: "Error al guardar plan de tratamiento" }

@@ -1,6 +1,6 @@
 "use client"
 
-const ALL_STEPS = [
+const STEPS = [
   { label: "Antecedentes médicos" },
   { label: "Examen clínico" },
   { label: "Endodoncia" },
@@ -10,12 +10,9 @@ const ALL_STEPS = [
 interface EditProgressBarProps {
   currentStep: number // 1-based
   onStepClick: (step: number) => void
-  /** Sin el paso del plan (acceso "edit": costos y pagos no se comparten). */
-  includePlan?: boolean
 }
 
-export default function EditProgressBar({ currentStep, onStepClick, includePlan = true }: EditProgressBarProps) {
-  const STEPS = includePlan ? ALL_STEPS : ALL_STEPS.slice(0, 3)
+export default function EditProgressBar({ currentStep, onStepClick }: EditProgressBarProps) {
   return (
     <div className="mb-8 sm:mb-10">
       {/* Mobile: horizontal scrollable step pills */}

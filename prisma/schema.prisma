@@ -790,6 +790,8 @@ model profiles {
   transfers_received            patient_transfers[]   @relation("patient_transfers_to_doctor")
   shared_with_me                patient_access[]      @relation("patient_access_doctor")
   access_granted                patient_access[]      @relation("patient_access_granter")
+  treatment_items_authored      treatment_items[]     @relation("treatment_items_author")
+  treatment_payments_authored   treatment_payments[]  @relation("treatment_payments_author")
   appointments                  appointments[]
   doctor_google_tokens          doctor_google_tokens?
   user                          user                  @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -821,9 +823,13 @@ model treatment_items {
   item_number        Int
   description        String
   cost               Decimal           @default(0) @db.Decimal(12, 2)
+  /// Quién lo escribió: solo su autor ve el costo (ver lib/patient-access-rules.ts).
+  created_by         String            @db.Uuid
   medical_histories  medical_histories @relation(fields: [medical_history_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  author             profiles          @relation("treatment_items_author", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([medical_history_id, item_number])
+  @@index([medical_history_id, created_by], map: "idx_treatment_items_history_author")
   @@schema("public")
 }
 
@@ -838,9 +844,13 @@ model treatment_payments {
   payment            Decimal           @default(0) @db.Decimal(12, 2)
   balance            Decimal?          @default(dbgenerated("(cost - payment)")) @db.Decimal(12, 2)
   created_at         DateTime          @default(now()) @db.Timestamptz(6)
+  /// Quién lo registró: solo su autor ve los montos.
+  created_by         String            @db.Uuid
   medical_histories  medical_histories @relation(fields: [medical_history_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  author             profiles          @relation("treatment_payments_author", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([medical_history_id], map: "idx_treatment_payments_history")
+  @@index([medical_history_id, created_by], map: "idx_treatment_payments_history_author")
   @@schema("public")
 }
 

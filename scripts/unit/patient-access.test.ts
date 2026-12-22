@@ -5,7 +5,7 @@ import {
   canEditHistories,
   canReadHistory,
   canReadPatient,
-  canSeePrices,
+  canSeeAmount,
   isAccessLevel,
   isOwner,
   resolvePatientRole,
@@ -52,9 +52,9 @@ test("solo view y edit son niveles válidos", () => {
   assert.equal(isAccessLevel(undefined), false)
 })
 
-test("los precios (costos, pagos y presupuesto) son solo del owner", () => {
-  assert.equal(canSeePrices("owner"), true)
-  assert.equal(canSeePrices("edit"), false)
-  assert.equal(canSeePrices("view"), false)
-  assert.equal(canSeePrices(null), false)
+test("cada monto (tratamiento o pago) lo ve solo quien lo escribió", () => {
+  assert.equal(canSeeAmount(A, A), true)
+  assert.equal(canSeeAmount(A, B), false)
+  assert.equal(canSeeAmount(null, A), false)
+  assert.equal(canSeeAmount(undefined, A), false)
 })
