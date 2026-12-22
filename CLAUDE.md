@@ -172,7 +172,7 @@ morecedont-emr-frontend/
 | `clinics` | Clínicas de cada doctor: **`created_by` es el dueño** y solo él la ve, la elige, la edita y la elimina (no se comparten). Índice único `(created_by, lower(name))`. Reglas en `src/lib/clinic-rules.ts`; `isOwnClinic` en `src/lib/clinic-access.ts`. |
 | `doctor_clinics` | Legado: una fila por clínica, la del dueño. Ya no sirve para unirse a la clínica de otro doctor (no hay `associateClinic`). |
 | `patients` | Paciente. `created_by` = quien lo creó; **`current_doctor_id` = doctor dueño actual: es el control de acceso al paciente.** `status` (`patient_status`), `approximate_age`, `referred_by`, `occupation`. |
-| `patient_access` | Acceso compartido a un paciente: el doctor actual le da a otro doctor activo `level` `view` (lee ficha, historias y archivos) o `edit` (además edita las secciones clínicas de las historias y sube archivos). Ninguno ve costos, pagos ni presupuesto (`canSeePrices`). Única por `(patient_id, doctor_id)`. Se borra al traspasar. Reglas en `src/lib/patient-access-rules.ts`. |
+| `patient_access` | Acceso compartido a un paciente: el doctor actual le da a otro doctor activo `level` `view` (lee ficha, historias y archivos) o `edit` (además edita las secciones clínicas de las historias y sube archivos). Con `edit` también escribe sus propios tratamientos y pagos. Cada monto lo ve solo quien lo escribió (`canSeeAmount`). Única por `(patient_id, doctor_id)`. Se borra al traspasar. Reglas en `src/lib/patient-access-rules.ts`. |
 | `patient_transfers` | Historial de transferencias de un paciente entre doctores (`from_doctor_id`, `to_doctor_id`, `transferred_at`, `notes`). Transferir = cambiar `patients.current_doctor_id` + insertar aquí, en una transacción (`transferPatient`). |
 | `medical_histories` | Historia clínica. FK `patient_id`, `doctor_id` (creador), `clinic_id?`, `currency`. `status` String: `'draft'` hasta `confirmMedicalHistory`; solo los borradores se pueden descartar. Agrupa todo el resto. |
 | `medical_backgrounds` | 1:1 con `medical_histories`. Decenas de `Boolean?` por sistema (cardio_*, resp_*, endo_*, neuro_*, gastro_*, renal_*, immun_*, blood_*, female_*, family_*). |
@@ -181,8 +181,8 @@ morecedont-emr-frontend/
 | `endodontics` | N por `medical_histories`. Una entrada por diente tratado (dolor, percusión, palpación, movilidad, pulpa, instrumentación, obturación, cemento sellador, limas). |
 | `endodontic_canals` | N por `endodontics`. Detalle de cada conducto (`canal_code`, `canal_label`, `reference`, `length_mm`). |
 | `endodontic_sessions` | N por `endodontics`. Sesiones (`activity` enum: opening, biopulpectomy, …, distance_control). |
-| `treatment_items` | Plan de tratamiento (item_number + description + cost). |
-| `treatment_payments` | Pagos del tratamiento (date, tooth_unit, clinical_activity, cost, payment, balance generado). |
+| `treatment_items` | Plan de tratamiento (item_number + description + cost + `created_by`, su autor). Numeración compartida en la historia, hasta 33 (`src/lib/treatment-plan-rules.ts`). |
+| `treatment_payments` | Pagos del tratamiento (date, tooth_unit, clinical_activity, cost, payment, balance generado, `created_by`). |
 | `attachments` | N por `medical_histories`. `file_url` guarda la **path en el bucket** (no URL pública) + `file_type` + `description`. |
 | `appointments` | Citas de la agenda: `doctor_id`, `patient_id`, `clinic_id`, `scheduled_at`, `duration_minutes`, `status` (`appointment_status`), `gcal_event_id`, `gcal_sync_status`, `gcal_sync_enabled`. |
 | `doctor_google_tokens` | 1:1 con el doctor. `access_token`/`refresh_token` **cifrados con `AUTH_SECRET`**, `token_expiry`, `calendar_id`, `google_email`. |
@@ -200,6 +200,7 @@ morecedont-emr-frontend/
 - `tooth_status`: `healthy`, `decayed`, `extracted`, `restored`, `crowned`, `implant`, `missing`, `endodontic`
 - `eruption_status`: `erupted`, `semi`, `not_erupted`
 - `pain_type`, `pain_quality`, `pain_relief`, `percussion_result`, `mobility_grade`, `pulp_chamber_status`, `canal_status`, `periapical_status`, `instrumentation_type`, `obturation_type`, `endodontic_activity` (ver `prisma/schema.prisma` para valores).
+- Montos por autor: en una base anterior, antes de deployar el código que filtra por `created_by`, se corre `scripts/sql/2026-12-precios-por-autor.sql` (agrega `created_by` a `treatment_items` y `treatment_payments` y lo completa; rollback en `-rollback.sql`).
 - `endodontics.pain_relief` es una lista (`pain_relief[]`, no nula, vacía por defecto): el alivio del dolor admite varias opciones, incluida `sweet`. En una base anterior se convierte con `scripts/sql/2026-12-pain-relief-array.sql`.
 - Clínicas individuales: en una base anterior, antes de deployar el código que usa solo `clinics.created_by`, se corre `scripts/sql/2026-12-clinicas-individuales.sql` (separa las clínicas compartidas y crea el índice único; rollback en `-rollback.sql`).
 
@@ -338,7 +339,7 @@ Es un filtro de navegación. La autorización real la hacen `requireActiveProfil
   - Todo pasa por `src/lib/patient-access.ts` (`getPatientRole`, `getHistoryAccess`, `editableHistoryWhere`, `readablePatientsWhere`): rol `owner` (doctor actual), `edit` o `view` (acceso compartido, tabla `patient_access`) o ninguno.
   - **Solo el doctor actual** (`owner`): editar la ficha, crear historias, confirmar o descartar borradores, borrar archivos, citas, traspasar y dar o quitar accesos.
   - **Editar una historia** (antecedentes, examen, endodoncia, subir archivos): `owner` o `edit`.
-  - **Precios** (costos del plan, pagos y presupuesto): solo `owner`. Son de cada doctor y no se comparten: con acceso compartido la historia muestra los tratamientos sin montos, el editor no tiene el paso del plan y `saveTreatmentPlan`, `addPayment` y `getBudget` responden "No autorizado" (`canSeePrices`, `ownedHistoryWhere`).
+  - **Montos** (costo de cada tratamiento, pagos y presupuesto): cada uno lo ve solo **su autor** (`created_by`, `canSeeAmount`), también después de un traspaso. Escriben tratamientos y pagos `owner` y `edit`; `saveTreatmentPlan` reemplaza solo los de quien guarda y `getBudget` lleva solo los suyos. Los tratamientos de otros se ven sin monto, con quién los registró.
   - **Leer el paciente y todas sus historias:** `owner`, `edit` o `view`. **Leer una historia:** además, su creador (el doctor anterior después de un traspaso).
   - **Admin:** `profile.role === "admin"`.
 - Lecturas compartidas entre requests usan `unstable_cache` en `src/lib/data/` con tags (`doctor-clinics`, `dashboard-metrics-<id>`, `profile-<id>`); la action que muta invalida su tag con `revalidateTag(tag, "max")`.
