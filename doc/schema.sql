@@ -563,7 +563,7 @@ ALTER TABLE "public"."appointment_sync_log" ADD CONSTRAINT "appointment_sync_log
 ALTER TABLE "public"."appointment_sync_log" ADD CONSTRAINT "appointment_sync_log_operation_check" CHECK ((operation = ANY (ARRAY['create'::text, 'update'::text, 'delete'::text])));
 ALTER TABLE "public"."appointment_sync_log" ADD CONSTRAINT "appointment_sync_log_status_check" CHECK ((status = ANY (ARRAY['ok'::text, 'error'::text])));
 ALTER TABLE "public"."endodontics" ADD CONSTRAINT "endodontics_pain_intensity_check" CHECK (((pain_intensity >= 1) AND (pain_intensity <= 10)));
-ALTER TABLE "public"."profiles" ADD CONSTRAINT "profiles_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'rejected'::text])));
+ALTER TABLE "public"."profiles" ADD CONSTRAINT "profiles_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'rejected'::text, 'suspended'::text])));
 ALTER TABLE "public"."tooth_records" ADD CONSTRAINT "tooth_records_tooth_number_check" CHECK ((((tooth_number >= 11) AND (tooth_number <= 18)) OR ((tooth_number >= 21) AND (tooth_number <= 28)) OR ((tooth_number >= 31) AND (tooth_number <= 38)) OR ((tooth_number >= 41) AND (tooth_number <= 48))));
 ALTER TABLE "public"."treatment_items" ADD CONSTRAINT "treatment_items_item_number_check" CHECK (((item_number >= 1) AND (item_number <= 33)));
 
