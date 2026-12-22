@@ -70,6 +70,8 @@ export async function GET(request: Request) {
         google_email: googleEmail,
         // Reconectar limpia la marca de conexión rota.
         broken_at: null,
+        // "Conectado desde" (tarjeta de la Agenda) muestra la última conexión, no la primera.
+        created_at: new Date(),
         updated_at: new Date(),
       },
       create: {

@@ -47,12 +47,12 @@ export async function patientIdsInClinic(
   return rows.map((r) => r.id)
 }
 
-export type ClinicPatientCount = { name: string; patient_count: number }
+export type ClinicPatientCount = { id: string; name: string; patient_count: number }
 
 /** Las clínicas con más pacientes del doctor, contando cada paciente una vez. */
 export function topClinicsByPatients(doctorId: string, limit: number) {
   return prisma.$queryRaw<ClinicPatientCount[]>`
-    SELECT c.name, COUNT(*)::int AS patient_count
+    SELECT c.id::text AS id, c.name, COUNT(*)::int AS patient_count
     FROM (
       SELECT ${PATIENT_CLINIC_ID} AS clinic_id
       FROM patients p

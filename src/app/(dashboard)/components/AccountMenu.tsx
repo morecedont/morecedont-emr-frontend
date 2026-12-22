@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useId, useRef, useState } from "react"
 import { useFormStatus } from "react-dom"
 import { signOut } from "@/lib/actions/auth"
+import { initials } from "@/lib/initials"
 
 function LogoutSubmitButton() {
   const { pending } = useFormStatus()
@@ -19,31 +20,17 @@ function LogoutSubmitButton() {
   )
 }
 
-export function initials(name: string): string {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .map((n) => n[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase()
-}
-
 interface AccountMenuProps {
   doctorName: string
   doctorRole: string | null
-  /**
-   * "sidebar": el pie del menú lateral (avatar, nombre y especialidad; angosto, solo el avatar).
-   * "avatar": solo el avatar, en la barra de celular.
-   */
-  variant: "sidebar" | "avatar"
   /** Menú lateral angosto: solo el avatar. */
   mini?: boolean
 }
 
-// Menú de la cuenta: Mi perfil y Cerrar sesión. Escape o tocar afuera lo cierran y
+// Menú de la cuenta, al pie del menú lateral (avatar, nombre y especialidad; angosto, solo el
+// avatar): Mi perfil y Cerrar sesión. Escape o tocar afuera lo cierran y
 // el foco vuelve al botón que lo abrió.
-export default function AccountMenu({ doctorName, doctorRole, variant, mini = false }: AccountMenuProps) {
+export default function AccountMenu({ doctorName, doctorRole, mini = false }: AccountMenuProps) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -69,8 +56,8 @@ export default function AccountMenu({ doctorName, doctorRole, variant, mini = fa
   }, [open])
 
   const role = doctorRole ?? "Doctor"
-  const showText = variant === "sidebar" && !mini
-  const placement = variant === "sidebar" ? "bottom-full left-0 mb-2" : "top-full right-0 mt-2"
+  const showText = !mini
+  const placement = "bottom-full left-0 mb-2"
 
   return (
     <div ref={rootRef} className="relative">
@@ -82,11 +69,7 @@ export default function AccountMenu({ doctorName, doctorRole, variant, mini = fa
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((o) => !o)}
-        className={
-          variant === "sidebar"
-            ? `flex w-full items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-navy-raised ${mini ? "justify-center" : ""}`
-            : "flex h-11 w-11 items-center justify-center rounded-full"
-        }
+        className={`flex w-full items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-navy-raised ${mini ? "justify-center" : ""}`}
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-on-primary ring-2 ring-brand-soft/60">
           {initials(doctorName)}

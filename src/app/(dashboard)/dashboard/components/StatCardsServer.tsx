@@ -143,7 +143,8 @@ export default async function StatCardsServer({ doctorId }: { doctorId: string }
         legend={day.legend}
       />
       <StatCard
-        href="/patients"
+        /* Sin id (por ejemplo, un dato de la caché de antes de este cambio) va a la lista sin filtro. */
+        href={mainClinic?.id ? `/patients?clinic=${encodeURIComponent(mainClinic.id)}` : "/patients"}
         label="Clínica principal"
         value={mainClinic?.patient_count ?? 0}
         caption={
@@ -153,7 +154,7 @@ export default async function StatCardsServer({ doctorId }: { doctorId: string }
               <b className="font-semibold text-navy">{mainClinic.name}</b>
             </>
           ) : (
-            "Sin clínicas aún"
+            "Todavía no tienes clínicas"
           )
         }
         segments={clinicRows.map((r) => ({ value: r.n, fillClassName: r.fill }))}
