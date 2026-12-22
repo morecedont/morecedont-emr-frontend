@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers"
 import { unstable_cache } from "next/cache"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { isPastMaxAge } from "@/lib/session-rules"
 
 // Headers de la request con las cookies vigentes. Activar el 2FA o cambiar la
 // contraseña renueva la sesión dentro de la Server Action: cookies() ya tiene la
@@ -23,9 +24,16 @@ async function headersWithCurrentCookies(): Promise<Headers> {
 }
 
 // Sesión de Better Auth, validada contra la tabla session en cada request.
-// React cache() la deduplica dentro de un mismo render.
+// React cache() la deduplica dentro de un mismo render. Una sesión de más de 12
+// horas se borra y cuenta como ninguna, aunque se haya usado sin parar (proxy.ts
+// hace lo mismo antes de llegar aquí; esto cubre cualquier camino que no pase por él).
 export const getSession = cache(async () => {
-  return auth.api.getSession({ headers: await headersWithCurrentCookies() })
+  const session = await auth.api.getSession({ headers: await headersWithCurrentCookies() })
+  if (session && isPastMaxAge(session.session.createdAt)) {
+    await prisma.session.deleteMany({ where: { id: session.session.id } })
+    return null
+  }
+  return session
 })
 
 // Id del usuario con sesión (cualquier status), o null. Para las pantallas
