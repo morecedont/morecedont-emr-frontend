@@ -50,7 +50,7 @@ export const STATUS_BOX: Record<VisualStatus, string> = {
     "border border-outline-variant border-l-outline text-on-surface-variant bg-surface-container-lowest bg-[repeating-linear-gradient(135deg,var(--color-surface-container)_0,var(--color-surface-container)_6px,transparent_6px,transparent_12px)]",
 }
 
-const STATUS_CHIP: Record<VisualStatus, string> = {
+export const STATUS_CHIP: Record<VisualStatus, string> = {
   confirmed: "bg-success-surface text-success",
   scheduled: "bg-warning-surface text-warning",
   completed: "bg-surface-container-highest text-secondary",

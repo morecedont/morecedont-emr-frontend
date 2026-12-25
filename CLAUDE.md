@@ -92,7 +92,7 @@ morecedont-emr-frontend/
 │   │   │   ├── perfil/             # /perfil: datos, contraseña y 2FA de la cuenta
 │   │   │   ├── patients/
 │   │   │   │   ├── page.tsx        # Listado paginado con filtros y búsqueda (loading.tsx)
-│   │   │   │   ├── components/     # PatientsTable, PatientsFilters, BottomStatsCards, TransferPatientModal, Pagination
+│   │   │   │   ├── components/     # PatientsList (lista + resumen), PatientsFilters, PatientPreview, StatusChip, TransferPatientModal, Pagination (historias)
 │   │   │   │   ├── new/            # Wizard de alta (NewPatientWizard + steps/Step1..Step6)
 │   │   │   │   └── [id]/
 │   │   │   │       ├── page.tsx    # Vista de paciente (loading.tsx)

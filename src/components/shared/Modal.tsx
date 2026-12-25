@@ -51,6 +51,8 @@ type Props = {
   open: boolean
   onClose: () => void
   title: string
+  /** Línea pequeña encima del título (por ejemplo "Cita" con su estado). */
+  kicker?: ReactNode
   /** Texto corto debajo del título. */
   description?: string
   children: ReactNode
@@ -59,6 +61,16 @@ type Props = {
   size?: Size
   /** false: ni Escape, ni la X, ni tocar afuera cierran el modal. */
   dismissible?: boolean
+  /**
+   * "side": en pantallas medianas se abre como panel pegado a la derecha (en el teléfono sigue
+   * siendo una hoja desde abajo). Para resúmenes que acompañan una lista.
+   */
+  placement?: "center" | "side"
+  /**
+   * Sin cabecera ni pie: el contenido trae lo suyo (incluido el botón de cerrar, que llama a
+   * `onClose`). `title` queda como nombre accesible, oculto a la vista.
+   */
+  bare?: boolean
   /** A qué campo va el foco al abrir. Por defecto, el primero del contenido. */
   initialFocusRef?: React.RefObject<HTMLElement | null>
 }
@@ -67,11 +79,14 @@ export default function Modal({
   open,
   onClose,
   title,
+  kicker,
   description,
   children,
   footer,
   size = "md",
   dismissible = true,
+  placement = "center",
+  bare = false,
   initialFocusRef,
 }: Props) {
   const titleId = useId()
@@ -133,7 +148,9 @@ export default function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-on-surface/40 p-0 sm:items-center sm:p-4"
+      className={`fixed inset-0 z-50 flex items-end justify-center bg-on-surface/40 p-0 ${
+        placement === "side" ? "sm:items-stretch sm:justify-end sm:p-3" : "sm:items-center sm:p-4"
+      }`}
       // Cierra solo si el clic empezó y terminó en el fondo (arrastrar para seleccionar texto no cierra).
       onMouseDown={(e) => {
         pressedOutside.current = e.target === e.currentTarget
@@ -151,10 +168,24 @@ export default function Modal({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-xl bg-surface-container-lowest shadow-xl shadow-secondary/15 focus:outline-none sm:rounded-xl ${SIZE_CLASS[size]}`}
+        className={`flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-xl bg-surface-container-lowest shadow-xl shadow-secondary/15 focus:outline-none ${
+          placement === "side" ? "sm:max-h-none sm:max-w-md sm:rounded-3xl" : `sm:rounded-xl ${SIZE_CLASS[size]}`
+        }`}
       >
+        {bare && (
+          <>
+            <h2 id={titleId} className="sr-only">
+              {title}
+            </h2>
+            <div data-modal-body className="flex-1 overflow-y-auto overscroll-contain p-5">
+              {children}
+            </div>
+          </>
+        )}
+        {!bare && (<>
         <div className="flex items-start justify-between gap-3 px-6 pt-6">
           <div className="min-w-0">
+            {kicker && <div className="mb-1 flex items-center gap-2 text-sm font-semibold text-primary">{kicker}</div>}
             <h2 id={titleId} className="font-headline text-lg font-semibold text-on-surface">
               {title}
             </h2>
@@ -183,6 +214,7 @@ export default function Modal({
         </div>
 
         {footer && <div className="flex flex-col-reverse gap-3 px-6 pb-6 pt-2 sm:flex-row sm:justify-end">{footer}</div>}
+        </>)}
       </div>
     </div>,
     document.body

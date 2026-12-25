@@ -2,9 +2,13 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+  appointmentPhase,
   findOverlaps,
+  hasStarted,
   overlapWarning,
+  statusAfterEdit,
   validateAppointmentTime,
+  validateStatusChange,
 } from "../../src/lib/appointment-rules.ts"
 
 const now = new Date("2026-12-15T14:00:00Z")
@@ -65,4 +69,59 @@ test("aviso de cruce", () => {
   assert.equal(overlapWarning(0), undefined)
   assert.match(overlapWarning(1)!, /otra/)
   assert.match(overlapWarning(2)!, /2 citas/)
+})
+
+// ─── Estado de la cita ───────────────────────────────────────────────────────
+
+const future = new Date("2026-12-16T13:00:00Z")
+const past = new Date("2026-12-15T13:00:00Z")
+
+test("una cita empieza cuando su hora es ahora o antes", () => {
+  assert.equal(hasStarted(past, now), true)
+  assert.equal(hasStarted(now, now), true)
+  assert.equal(hasStarted(future, now), false)
+})
+
+test("la fase depende del estado y de la hora", () => {
+  assert.equal(appointmentPhase("scheduled", future, now), "upcoming")
+  assert.equal(appointmentPhase("confirmed", future, now), "upcoming")
+  assert.equal(appointmentPhase("scheduled", past, now), "mark")
+  assert.equal(appointmentPhase("confirmed", past, now), "mark")
+  assert.equal(appointmentPhase("completed", past, now), "marked")
+  assert.equal(appointmentPhase("no_show", future, now), "marked")
+  assert.equal(appointmentPhase("cancelled", future, now), "closed")
+})
+
+test("confirmar: solo una cita agendada que no empezó", () => {
+  assert.deepEqual(validateStatusChange({ current: "scheduled", target: "confirmed", scheduledAt: future, now }), { ok: true })
+  assert.ok("error" in validateStatusChange({ current: "scheduled", target: "confirmed", scheduledAt: past, now }))
+  assert.ok("error" in validateStatusChange({ current: "confirmed", target: "confirmed", scheduledAt: future, now }))
+  assert.ok("error" in validateStatusChange({ current: "completed", target: "confirmed", scheduledAt: future, now }))
+})
+
+test("completada y no vino: solo si la cita ya empezó", () => {
+  for (const target of ["completed", "no_show"]) {
+    assert.deepEqual(validateStatusChange({ current: "scheduled", target, scheduledAt: past, now }), { ok: true })
+    assert.deepEqual(validateStatusChange({ current: "confirmed", target, scheduledAt: past, now }), { ok: true })
+    assert.ok("error" in validateStatusChange({ current: "scheduled", target, scheduledAt: future, now }))
+  }
+})
+
+test("una cita marcada se puede corregir de una a otra, pero no repetir", () => {
+  assert.deepEqual(validateStatusChange({ current: "no_show", target: "completed", scheduledAt: past, now }), { ok: true })
+  assert.deepEqual(validateStatusChange({ current: "completed", target: "no_show", scheduledAt: past, now }), { ok: true })
+  assert.ok("error" in validateStatusChange({ current: "completed", target: "completed", scheduledAt: past, now }))
+})
+
+test("una cita cancelada no cambia de estado, y un estado inventado se rechaza", () => {
+  assert.ok("error" in validateStatusChange({ current: "cancelled", target: "completed", scheduledAt: past, now }))
+  assert.ok("error" in validateStatusChange({ current: "scheduled", target: "cancelled", scheduledAt: future, now }))
+  assert.ok("error" in validateStatusChange({ current: "scheduled", target: "hacked", scheduledAt: future, now }))
+})
+
+test("al mover una cita Confirmada vuelve a Agendada; lo demás se queda igual", () => {
+  assert.equal(statusAfterEdit("confirmed", true), "scheduled")
+  assert.equal(statusAfterEdit("confirmed", false), "confirmed")
+  assert.equal(statusAfterEdit("scheduled", true), "scheduled")
+  assert.equal(statusAfterEdit("completed", true), "completed")
 })

@@ -23,9 +23,11 @@ type Props = {
   invalid?: boolean
   describedBy?: string
   labelledBy?: string
+  /** Paciente fijo (al cambiar una cita): sin el botón "Cambiar". */
+  locked?: boolean
 }
 
-export default function PatientPicker({ id, value, onChange, onNotFound, invalid, describedBy, labelledBy }: Props) {
+export default function PatientPicker({ id, value, onChange, onNotFound, invalid, describedBy, labelledBy, locked }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -102,17 +104,19 @@ export default function PatientPicker({ id, value, onChange, onNotFound, invalid
             {[value.id_number, value.email || "Sin correo"].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            onChange(null)
-            setTimeout(() => inputRef.current?.focus(), 0)
-          }}
-          aria-label={`Cambiar paciente (${value.full_name})`}
-          className="h-11 px-4 shrink-0 flex items-center gap-2 text-sm font-semibold text-secondary rounded-lg hover:bg-surface-container transition-colors"
-        >
-          Cambiar
-        </button>
+        {!locked && (
+          <button
+            type="button"
+            onClick={() => {
+              onChange(null)
+              setTimeout(() => inputRef.current?.focus(), 0)
+            }}
+            aria-label={`Cambiar paciente (${value.full_name})`}
+            className="h-11 px-4 shrink-0 flex items-center gap-2 text-sm font-semibold text-secondary rounded-lg hover:bg-surface-container transition-colors"
+          >
+            Cambiar
+          </button>
+        )}
       </div>
     )
   }
