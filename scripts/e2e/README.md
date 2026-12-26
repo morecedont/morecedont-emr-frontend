@@ -12,6 +12,7 @@ Llaman a las Server Actions por HTTP, igual que el navegador, contra `next dev` 
 - `isolation.mjs`: aislamiento entre doctores. El doctor B no ve ni cambia nada de un paciente del A (ficha, historias y sus secciones, borradores, archivos, citas y pagos): se comprueba en la respuesta y en la base. Después de una transferencia, el acceso pasa al B y el A solo conserva la lectura de las historias que creó. El A ve en la ficha solo sus historias, en modo lectura, y el que registra pagos es el B.
 - `pain-relief.mjs`: el alivio del dolor de endodoncia guarda varias opciones (incluida "dulce"), descarta valores que no existen y repetidos, y la historia abre con lo guardado.
 - `first-visit.mjs`: un paciente agendado como nuevo sigue en "Primera consulta" con la historia en borrador y pasa a activo cuando el doctor la confirma.
+- `input-validation.mjs`: entradas malas a las Server Actions, como un POST armado a mano (opción que no existe, número como texto, monto negativo, texto gigante, fecha imposible, id sin formato). Cada una devuelve un error con mensaje claro, nunca un 500, y la base no cambia. Lo que manda el formulario de verdad se sigue guardando.
 
 **Solo local.** Borran filas de `rate_limit` y `audit_log`, crean y borran un admin temporal y cambian el 2FA de las cuentas de prueba. `lib.mjs` corta si la base o la app no están en `localhost`.
 
