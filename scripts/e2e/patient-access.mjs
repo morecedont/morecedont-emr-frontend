@@ -66,6 +66,9 @@ const items = () => count(`select count(*)::int n from treatment_items where med
 const payments = () => count(`select count(*)::int n from treatment_payments where medical_history_id=$1`, [H])
 const paymentsOf = (doctorId) => count(`select count(*)::int n from treatment_payments where medical_history_id=$1 and created_by=$2`, [H, doctorId])
 const payment = { date: "2026-12-01", toothUnit: "", clinicalActivity: "Control", cost: 10, payment: 5 }
+// Link nuevo de un archivo: en local no hay Storage, así que con acceso falla después
+// (al firmar) con otro mensaje; sin acceso, "No autorizado".
+const fileLink = async (j) => (await run(j, PAGES.historia, "getAttachmentUrl", [ATT])).error
 
 // ── 0. Presupuesto del dueño ──────────────────────────────────────────────────
 let r = await run(a, PAGES.historia, "getBudget", [H])
@@ -74,6 +77,8 @@ check("el A ve el costo del plan en la historia", (await get(a, PAGES.historia))
 
 // ── 1. Sin acceso ─────────────────────────────────────────────────────────────
 check("sin acceso: el B no entra a la ficha", denied(await get(b, PAGES.ficha)))
+check("el A pide el link de su archivo (pasa el permiso)", (await fileLink(a)) !== "No autorizado")
+check("sin acceso: el B no consigue el link de un archivo", (await fileLink(b)) === "No autorizado")
 r = await run(b, PAGES.historia, "getBudget", [H])
 check("sin acceso: el B no descarga el presupuesto", r.error === "No autorizado" && !r.text.includes("Limpieza"), r.error)
 r = await run(b, PAGES.ficha, "grantPatientAccess", [P, B, "edit"])
@@ -112,6 +117,7 @@ r = await run(b, PAGES.historia, "getBudget", [H])
 check("ver: el B no descarga el presupuesto del A", r.blocked && !r.text.includes("Limpieza"), r.error)
 check("ver: el B ve el tratamiento y quién lo registró, pero no su costo", historiaB.html.includes("Limpieza") && historiaB.html.includes((await one(`select full_name from profiles where id=$1`, [A])).full_name) && !historiaB.html.includes(PRICE))
 check("ver: la historia del B no muestra el botón del presupuesto", !historiaB.html.includes("Descargar presupuesto"))
+check("ver: el B pide el link de un archivo (pasa el permiso)", (await fileLink(b)) !== "No autorizado")
 
 // Asignación masiva: el B guarda antecedentes en SU historia, pero mete dentro de
 // los datos el id de una historia del A. El permiso se revisa sobre la suya; los
@@ -180,6 +186,7 @@ r = await run(a, PAGES.ficha, "revokePatientAccess", [P, B])
 check("el A le quita el acceso al B", !r.blocked && (await level()) === null, r.error)
 check("quitarlo queda en el registro de auditoría", (await audits("patient_access.revoked")) === 1)
 check("sin acceso otra vez: el B no entra a la ficha", denied(await get(b, PAGES.ficha)))
+check("sin acceso otra vez: el B ya no consigue links de archivos", (await fileLink(b)) === "No autorizado")
 check("sin acceso otra vez: no aparece en Compartidos conmigo", !(await get(b, "/patients?view=shared")).html.includes(NAME))
 r = await run(b, PAGES.historia, "addPayment", [H, payment])
 check("sin acceso otra vez: el B no registra pagos", r.blocked && (await payments()) === 2, r.error)

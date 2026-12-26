@@ -8,6 +8,7 @@ import type { AttachmentRecord } from "@/lib/actions/attachments"
 import { getFileCategory } from "@/lib/storage-utils"
 import { deleteAttachment } from "@/lib/actions/attachments"
 import FilePreviewModal from "./FilePreviewModal"
+import { downloadAttachment } from "./attachment-url"
 
 interface AttachmentViewerProps {
   attachments: AttachmentRecord[]
@@ -42,11 +43,7 @@ export default function AttachmentViewer({
   }
 
   function handleDownload(file: AttachmentRecord) {
-    if (!file.signedUrl) return
-    const a = document.createElement("a")
-    a.href = file.signedUrl
-    a.download = file.fileName
-    a.click()
+    void downloadAttachment(file)
   }
 
   if (attachments.length === 0) {

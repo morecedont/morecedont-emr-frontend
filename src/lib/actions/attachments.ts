@@ -12,10 +12,21 @@ import {
 import {
   createSignedUploadUrl,
   deleteStorageFile,
+  getSignedUrl,
   getSignedUrls,
+  readFileHead,
   storageFileExists,
 } from "@/lib/storage"
-import { MAX_UPLOAD_BYTES, buildStoragePath, isAllowedUpload } from "@/lib/storage-utils"
+import {
+  FILE_HEAD_BYTES,
+  MAX_UPLOAD_BYTES,
+  buildStoragePath,
+  detectFileType,
+  isAllowedUpload,
+} from "@/lib/storage-utils"
+
+// Nombre o descripción del archivo: lo que se ve en la galería.
+const DESCRIPTION_MAX = 255
 import { revalidatePath } from "next/cache"
 
 export type AttachmentRecord = {
@@ -42,11 +53,19 @@ export async function createAttachmentUpload(data: {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
-  if (!data.fileName || typeof data.fileSize !== "number" || data.fileSize <= 0) {
+  if (
+    typeof data?.fileName !== "string" ||
+    !data.fileName ||
+    data.fileName.length > DESCRIPTION_MAX ||
+    typeof data.fileSize !== "number" ||
+    data.fileSize <= 0
+  ) {
     return { error: "Archivo no válido" }
   }
   if (data.fileSize > MAX_UPLOAD_BYTES) return { error: "Supera el límite de 150 MB" }
-  if (!isAllowedUpload(data.fileType ?? "", data.fileName)) return { error: "Tipo de archivo no permitido" }
+  if (typeof data.fileType !== "string" || !isAllowedUpload(data.fileType, data.fileName)) {
+    return { error: "Tipo de archivo no permitido" }
+  }
 
   // Sube el doctor actual o quien tiene acceso "edit". La ruta va siempre a la
   // carpeta del doctor de la sesión.
@@ -93,16 +112,30 @@ export async function saveAttachment(data: {
   ) {
     return { error: "No autorizado" }
   }
+  const description = typeof data.description === "string" && data.description ? data.description : data.fileName
+  if (typeof description !== "string" || !description || description.length > DESCRIPTION_MAX) {
+    return { error: `El nombre del archivo puede tener hasta ${DESCRIPTION_MAX} caracteres.` }
+  }
   if (!(await storageFileExists(data.fileUrl))) {
     return { error: "El archivo no terminó de subirse. Intenta de nuevo." }
+  }
+
+  // El tipo real sale de los primeros bytes, no del nombre ni de lo que dijo el
+  // navegador: un .exe renombrado a .pdf no se registra y se borra del bucket.
+  const head = await readFileHead(data.fileUrl, FILE_HEAD_BYTES)
+  if (!head) return { error: "No se pudo revisar el archivo. Intenta de nuevo." }
+  const detected = detectFileType(head)
+  if (!detected) {
+    await deleteStorageFile(data.fileUrl)
+    return { error: "El archivo no es una imagen (JPG, PNG o WEBP), un PDF ni un DICOM válido." }
   }
 
   const attachment = await prisma.attachments.create({
     data: {
       medical_history_id: data.medicalHistoryId,
       file_url: data.fileUrl,
-      file_type: data.fileType,
-      description: data.description ?? data.fileName,
+      file_type: detected,
+      description,
     },
   })
 
@@ -115,13 +148,38 @@ export async function saveAttachment(data: {
     attachment: {
       id: attachment.id,
       fileName: attachment.description ?? data.fileName,
-      fileType: attachment.file_type ?? data.fileType,
+      fileType: attachment.file_type ?? detected,
       filePath: attachment.file_url,
       signedUrl: null,
       uploadedAt: attachment.uploaded_at.toISOString(),
       description: attachment.description,
     },
   }
+}
+
+/**
+ * URL firmada nueva para ver o bajar un archivo (vence en 10 minutos). Se pide al
+ * tocar "Ver" o "Bajar", así que vuelve a revisar el acceso cada vez: a quien le
+ * quitaron el acceso ya no le sirve.
+ */
+export async function getAttachmentUrl(
+  attachmentId: string
+): Promise<{ url?: string; error?: string }> {
+  const profile = await requireActiveProfile()
+  if (!profile) return { error: "No autorizado" }
+  if (typeof attachmentId !== "string" || !attachmentId) return { error: "No autorizado" }
+
+  const attachment = await prisma.attachments
+    .findUnique({ where: { id: attachmentId }, select: { file_url: true, medical_history_id: true } })
+    .catch(() => null)
+  if (!attachment) return { error: "No autorizado" }
+
+  const access = await getHistoryAccess(attachment.medical_history_id, profile.id)
+  if (!access || !canReadHistory(access.role, access.isCreator)) return { error: "No autorizado" }
+
+  const url = await getSignedUrl(attachment.file_url)
+  if (!url) return { error: "No se pudo abrir el archivo. Intenta de nuevo." }
+  return { url }
 }
 
 // Get attachments with signed URLs for a history
