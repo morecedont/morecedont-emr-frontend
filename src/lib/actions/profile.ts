@@ -5,7 +5,8 @@ import { headers } from "next/headers"
 import { isAPIError } from "better-auth/api"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { requireActiveProfile } from "@/lib/session"
+import { getSession, requireActiveProfile } from "@/lib/session"
+import { SESSION_MAX_AGE_SECONDS, describeDevice } from "@/lib/session-rules"
 import { audit, enforceRateLimit } from "@/lib/audit"
 import { WINDOW_15_MIN } from "@/lib/rate-limit"
 import { Prisma } from "@prisma/client"
@@ -103,4 +104,91 @@ export async function changePassword(
   }
   await audit({ action: "password.changed", actorId: profile.id, targetId: profile.id })
   return {}
+}
+
+// ── Sesiones abiertas ──────────────────────────────────────────────────────
+// Sesiones abiertas de la cuenta de la sesión (tarjeta "Sesiones abiertas" de
+// /perfil). Ninguna action recibe ids: todas trabajan sobre la sesión.
+
+export type OpenSession = {
+  id: string
+  /** "Computadora", "Teléfono" o "Tableta". */
+  device: string
+  /** "Chrome", "Safari", "Firefox", "Edge", "Opera" o "Navegador". */
+  browser: string
+  /** "Windows", "macOS", "iPhone", "iPad", "Android", "Linux" o null. */
+  os: string | null
+  /** Cuándo se inició (ISO). */
+  startedAt: string
+  /** Última actividad (ISO). Se actualiza como mucho cada 5 minutos. */
+  lastActiveAt: string
+  /** Es la sesión de este navegador. */
+  current: boolean
+}
+
+/** Las sesiones abiertas de la cuenta, la actual primero y después la más reciente. */
+export async function listMySessions(): Promise<{ error?: string; sessions?: OpenSession[] }> {
+  const profile = await requireActiveProfile()
+  const session = await getSession()
+  if (!profile || !session) return { error: "No autorizado" }
+
+  const now = new Date()
+  const rows = await prisma.session.findMany({
+    where: {
+      userId: profile.id,
+      expiresAt: { gt: now },
+      createdAt: { gt: new Date(now.getTime() - SESSION_MAX_AGE_SECONDS * 1000) },
+    },
+    select: { id: true, userAgent: true, createdAt: true, updatedAt: true },
+    orderBy: { updatedAt: "desc" },
+  })
+  const sessions = rows
+    .map((row) => ({
+      id: row.id,
+      ...describeDevice(row.userAgent),
+      startedAt: row.createdAt.toISOString(),
+      lastActiveAt: row.updatedAt.toISOString(),
+      current: row.id === session.session.id,
+    }))
+    .sort((a, b) => Number(b.current) - Number(a.current))
+  return { sessions }
+}
+
+/**
+ * Cierra todas las sesiones de la cuenta menos la de este navegador, y olvida los
+ * dispositivos de confianza (en cualquier otro equipo se vuelve a pedir el código
+ * de la app). Pide la contraseña: comparte el límite de 5 intentos cada 15 minutos
+ * con las otras acciones que la piden.
+ */
+export async function revokeOtherSessions(password: string): Promise<{ error?: string; closed?: number }> {
+  const profile = await requireActiveProfile()
+  const session = await getSession()
+  if (!profile || !session) return { error: "No autorizado" }
+  if (!password) return { error: "Ingresa tu contraseña." }
+  const limited = await enforceRateLimit(
+    [{ scope: "password-check:user", value: profile.id, limit: 5, windowSeconds: WINDOW_15_MIN }],
+    { actorId: profile.id, targetId: profile.id }
+  )
+  if (limited) return { error: limited }
+
+  try {
+    await auth.api.verifyPassword({ body: { password }, headers: await headers() })
+  } catch (err) {
+    if (isAPIError(err)) return { error: "La contraseña no es correcta." }
+    console.error("revokeOtherSessions:", err)
+    return { error: "No se pudieron cerrar las sesiones. Intenta de nuevo." }
+  }
+
+  const [closed] = await prisma.$transaction([
+    prisma.session.deleteMany({ where: { userId: profile.id, id: { not: session.session.id } } }),
+    // Dispositivos de confianza: identifier "trust-device-…", value = id de la cuenta.
+    prisma.verification.deleteMany({ where: { value: profile.id, identifier: { startsWith: "trust-device-" } } }),
+  ])
+  await audit({
+    action: "session.others_revoked",
+    actorId: profile.id,
+    targetId: profile.id,
+    metadata: { closed: closed.count },
+  })
+  return { closed: closed.count }
 }

@@ -16,7 +16,8 @@ function FieldError({ id, msg }: { id: string; msg?: string }) {
   )
 }
 
-export default function LoginForm() {
+// `next`: la página a la que vuelve después de entrar. La valida la action.
+export default function LoginForm({ next }: { next?: string }) {
   const [isPending, startTransition] = useTransition()
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -37,7 +38,7 @@ export default function LoginForm() {
     if (errs.email || errs.password) return
 
     startTransition(async () => {
-      const result = await signIn(email, password)
+      const result = await signIn(email, password, next)
       if (result?.error) {
         setError(result.error)
       }
