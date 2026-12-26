@@ -318,7 +318,7 @@ Es un filtro de navegación. La autorización real la hacen `requireActiveProfil
 
 - `/agenda` lista y gestiona citas (`appointments.ts`: `createAppointment`, `scheduleNewPatient` (registro mínimo de paciente nuevo + cita), `updateAppointment`, `cancelAppointment`, `deleteAppointment`, `syncPendingAppointments`).
 - Conexión: `/api/google/auth` arma la URL con un `state` firmado (`signState`, HMAC con `AUTH_SECRET`); `/api/google/callback` exige sesión, verifica el `state` contra el doctor, intercambia el código y guarda los tokens cifrados en `doctor_google_tokens`. Errores → `/agenda?google=error`.
-- Cada cita se replica como evento (`lib/google/calendar.ts`) y deja traza en `appointment_sync_log`; si la conexión está rota se muestra en la UI (`SyncStatusIndicator`) en vez de fallar en silencio.
+- Cada cita se replica como evento (`lib/google/calendar.ts`) con el título "Cita Morecedont · J. P." (iniciales) y un link a la agenda: **nunca el nombre completo ni el tratamiento** (`lib/calendar-event-text.ts`), porque el calendario es de un tercero y se comparte. Los eventos viejos toman el texto nuevo al editarse la cita. Cada operación deja traza en `appointment_sync_log`; si la conexión está rota se muestra en la UI (`SyncStatusIndicator`) en vez de fallar en silencio.
 
 ### Dashboard shell — `src/app/(dashboard)/components/`
 
