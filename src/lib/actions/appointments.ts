@@ -18,6 +18,13 @@ import {
   type CalendarEventInput,
 } from "@/lib/google/calendar"
 import { resolvePatientEmail } from "@/lib/patient-email"
+import { parseInput } from "@/lib/schemas/common"
+import {
+  PATIENT_LABELS,
+  newAppointmentSchema,
+  newPatientAppointmentSchema,
+  updateAppointmentSchema,
+} from "@/lib/schemas/patients"
 import { isOwnClinic } from "@/lib/clinic-access"
 import {
   findOverlaps,
@@ -254,10 +261,16 @@ export async function searchPatientsForAppointment(query: string) {
 // ─── Crear cita ───────────────────────────────────────────────────────────────
 
 export async function createAppointment(
-  input: NewAppointmentInput
+  rawInput: NewAppointmentInput
 ): Promise<{ error?: string; appointmentId?: string; warning?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
+
+  // Una action se puede llamar con un POST armado a mano: se valida la forma y el
+  // largo antes de todo (las reglas de hora, correo y clínica vienen después).
+  const parsed = parseInput(newAppointmentSchema, rawInput, PATIENT_LABELS)
+  if ("error" in parsed) return { error: parsed.error }
+  const input = parsed.data
 
   const {
     patientId,
@@ -343,7 +356,7 @@ export async function createAppointment(
 // Google Calendar es best-effort y nunca revierte lo ya creado.
 
 export async function scheduleNewPatient(
-  input: NewPatientAppointmentInput
+  rawInput: NewPatientAppointmentInput
 ): Promise<{
   error?: string
   patientId?: string
@@ -352,6 +365,12 @@ export async function scheduleNewPatient(
 }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
+
+  // Una action se puede llamar con un POST armado a mano: se valida la forma y el
+  // largo antes de todo (las reglas de hora, correo y clínica vienen después).
+  const parsed = parseInput(newPatientAppointmentSchema, rawInput, PATIENT_LABELS)
+  if ("error" in parsed) return { error: parsed.error }
+  const input = parsed.data
 
   const {
     fullName,
@@ -519,10 +538,16 @@ async function notifyUpdate(
 // ─── Editar cita ──────────────────────────────────────────────────────────────
 
 export async function updateAppointment(
-  input: UpdateAppointmentInput
+  rawInput: UpdateAppointmentInput
 ): Promise<{ error?: string; appointmentId?: string; warning?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
+
+  // Una action se puede llamar con un POST armado a mano: se valida la forma y el
+  // largo antes de todo (las reglas de hora, correo y clínica vienen después).
+  const parsed = parseInput(updateAppointmentSchema, rawInput, PATIENT_LABELS)
+  if ("error" in parsed) return { error: parsed.error }
+  const input = parsed.data
 
   const {
     id,

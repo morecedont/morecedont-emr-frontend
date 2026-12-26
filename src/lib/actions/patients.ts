@@ -22,6 +22,21 @@ import {
   type PatientFormErrors,
 } from "@/lib/patient-form-rules"
 import { pickMedicalBackground, type MedicalBackgroundData } from "@/lib/medical-background-fields"
+import { parseInput } from "@/lib/schemas/common"
+import {
+  HISTORY_LABELS,
+  backgroundTextsSchema,
+  canalsSchema,
+  dentalExamSchema,
+  endoSessionsSchema,
+  endodonticSchema,
+  toothRecordsSchema,
+  treatmentItemsSchema,
+  treatmentPaymentsSchema,
+} from "@/lib/schemas/history"
+import {
+  transferNotesSchema,
+} from "@/lib/schemas/patients"
 
 // ─── Doctor search (used by TransferPatientModal) ────────────────────────────
 
@@ -87,6 +102,8 @@ export async function transferPatient(
 ): Promise<{ success: boolean; movedAppointments?: number; error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { success: false, error: "No autorizado" }
+  const parsedNotes = parseInput(transferNotesSchema, notes, { notes: "Notas" })
+  if ("error" in parsedNotes) return { success: false, error: parsedNotes.error }
 
   const patient = await prisma.patients.findUnique({
     where: { id: patientId },
@@ -400,6 +417,8 @@ export async function saveMedicalBackground(
   // Solo los campos conocidos: una clave de más (medical_history_id, id) movería
   // los antecedentes a otra historia. El id de la historia lo pone el servidor, al final.
   const fields = pickMedicalBackground(data)
+  const texts = parseInput(backgroundTextsSchema, fields, HISTORY_LABELS)
+  if ("error" in texts) return { error: texts.error }
 
   try {
     await prisma.medical_backgrounds.upsert({
@@ -438,12 +457,20 @@ export type ToothRecord = {
 
 export async function saveDentalExam(
   medicalHistoryId: string,
-  examData: DentalExamData,
-  toothRecords: ToothRecord[]
+  examInput: DentalExamData,
+  toothInput: ToothRecord[]
 ): Promise<{ error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
   if (!(await verifyPatientAccess(medicalHistoryId, profile.id))) return { error: "No autorizado" }
+
+  // Una action se puede llamar con un POST armado a mano: se valida todo antes de guardar.
+  const parsedExam = parseInput(dentalExamSchema, examInput, HISTORY_LABELS)
+  if ("error" in parsedExam) return { error: parsedExam.error }
+  const parsedTeeth = parseInput(toothRecordsSchema, toothInput, HISTORY_LABELS)
+  if ("error" in parsedTeeth) return { error: parsedTeeth.error }
+  const examData = parsedExam.data
+  const toothRecords = parsedTeeth.data
 
   try {
     const exam = await prisma.dental_exams.upsert({
@@ -489,8 +516,8 @@ export async function saveDentalExam(
           data: toothRecords.map((tr) => ({
             dental_exam_id: exam.id,
             tooth_number: tr.toothNumber,
-            vestibular_status: tr.vestibularStatus as never,
-            lingual_status: tr.lingualStatus as never,
+            vestibular_status: tr.vestibularStatus,
+            lingual_status: tr.lingualStatus,
           })),
         }),
       ])
@@ -559,13 +586,24 @@ function cleanPainRelief(values: unknown): pain_relief[] {
 
 export async function saveEndodontics(
   medicalHistoryId: string,
-  data: EndodonticData,
-  sessions: EndoSession[],
-  canals: CanalEntry[] = []
+  dataInput: EndodonticData,
+  sessionsInput: EndoSession[],
+  canalsInput: CanalEntry[] = []
 ): Promise<{ error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
   if (!(await verifyPatientAccess(medicalHistoryId, profile.id))) return { error: "No autorizado" }
+
+  // Una action se puede llamar con un POST armado a mano: se valida todo antes de guardar.
+  const parsedData = parseInput(endodonticSchema, dataInput, HISTORY_LABELS)
+  if ("error" in parsedData) return { error: parsedData.error }
+  const parsedSessions = parseInput(endoSessionsSchema, sessionsInput, HISTORY_LABELS)
+  if ("error" in parsedSessions) return { error: parsedSessions.error }
+  const parsedCanals = parseInput(canalsSchema, canalsInput ?? [], HISTORY_LABELS)
+  if ("error" in parsedCanals) return { error: parsedCanals.error }
+  const data = parsedData.data
+  const sessions = parsedSessions.data
+  const canals = parsedCanals.data
 
   try {
     // Find existing endo for this tooth in this history
@@ -576,27 +614,27 @@ export async function saveEndodontics(
     let endoId: string
     const payload = {
       tooth_number: data.toothNumber,
-      pain_type: data.painType as never,
+      pain_type: data.painType,
       pain_intensity: data.painIntensity,
-      pain_quality: data.painQuality as never,
+      pain_quality: data.painQuality,
       pain_relief: cleanPainRelief(data.painRelief),
-      percussion_vertical: data.percussionVertical as never,
-      percussion_horizontal: data.percussionHorizontal as never,
-      palpation_apical: data.palpationApical as never,
-      palpation_gum: data.palpationGum as never,
-      mobility_grade: data.mobilityGrade as never,
+      percussion_vertical: data.percussionVertical,
+      percussion_horizontal: data.percussionHorizontal,
+      palpation_apical: data.palpationApical,
+      palpation_gum: data.palpationGum,
+      mobility_grade: data.mobilityGrade,
       thermal_tests: data.thermalTests || null,
-      pulp_chamber: data.pulpChamber as never,
-      canals: data.canals as never,
-      periapical_zone: data.periapicalZone as never,
+      pulp_chamber: data.pulpChamber,
+      canals: data.canals,
+      periapical_zone: data.periapicalZone,
       pulp_diagnosis: data.pulpDiagnosis || null,
       periapical_diagnosis: data.periapicalDiagnosis || null,
       canal_name: data.canalName || null,
       canal_reference: data.canalReference || null,
       canal_length: data.canalLength || null,
       irrigation_protocols: data.irrigationProtocols,
-      instrumentation: data.instrumentation as never,
-      obturation: data.obturation as never,
+      instrumentation: data.instrumentation,
+      obturation: data.obturation,
       sealer_cement: data.sealerCement || null,
       file_initial: data.file_initial ?? null,
       file_final: data.file_final ?? null,
@@ -638,7 +676,7 @@ export async function saveEndodontics(
         data: validSessions.map((s) => ({
           endodontic_id: endoId,
           session_date: new Date(s.date),
-          activities: s.activities as never,
+          activities: s.activities,
           notes: s.notes || null,
         })),
       })
@@ -738,19 +776,25 @@ export async function setPatientEmail(
 
 export async function saveTreatmentPlan(
   medicalHistoryId: string,
-  items: TreatmentItem[],
-  payments: TreatmentPayment[]
+  itemsInput: TreatmentItem[],
+  paymentsInput: TreatmentPayment[]
 ): Promise<{ error?: string }> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
   if (!(await verifyPatientAccess(medicalHistoryId, profile.id))) return { error: "No autorizado" }
 
+  // Una action se puede llamar con un POST armado a mano: se valida todo antes de guardar.
+  const parsedItems = parseInput(treatmentItemsSchema, itemsInput, HISTORY_LABELS)
+  if ("error" in parsedItems) return { error: parsedItems.error }
+  const parsedPayments = parseInput(treatmentPaymentsSchema, paymentsInput, HISTORY_LABELS)
+  if ("error" in parsedPayments) return { error: parsedPayments.error }
+
   // Cada doctor guarda solo SUS tratamientos y pagos (created_by): los de otros
   // doctores (el anterior de un traspaso, o quien tiene acceso compartido) quedan
   // como están, y sus montos no se ven aquí (ver canSeeAmount).
   const me = profile.id
-  const validItems = items.filter((item) => item.description)
-  const validPayments = payments.filter((p) => p.clinicalActivity && p.date)
+  const validItems = parsedItems.data.filter((item) => item.description)
+  const validPayments = parsedPayments.data.filter((p) => p.clinicalActivity && p.date)
 
   try {
     return await prisma.$transaction(async (tx) => {
