@@ -2,12 +2,13 @@
 
 import { promises as dns } from "node:dns"
 import { redirect } from "next/navigation"
-import { headers } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { isAPIError } from "better-auth/api"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { audit, enforceRateLimit } from "@/lib/audit"
+import { alertAdmins } from "@/lib/security-alerts"
 import {
   WINDOW_15_MIN,
   WINDOW_1_HOUR,
@@ -111,6 +112,24 @@ async function redirectByStatus(userId: string, nextPath: string | null = null):
 }
 
 /**
+ * La cuenta del desafío 2FA en curso (cookie "better-auth.two_factor"), o null.
+ * La cookie es "identificador.firma"; el identificador es aleatorio y solo sirve
+ * para buscar su fila en verification, cuyo value es el id de la cuenta.
+ */
+async function twoFactorChallengeUserId(): Promise<string | null> {
+  try {
+    const raw = (await cookies()).getAll().find((c) => c.name.endsWith("better-auth.two_factor"))?.value
+    if (!raw) return null
+    const identifier = decodeURIComponent(raw).split(".")[0]
+    if (!identifier.startsWith("2fa-")) return null
+    const row = await prisma.verification.findFirst({ where: { identifier }, select: { value: true } })
+    return row?.value ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Segundo paso del login: el código de 6 dígitos de la app de autenticación o un
  * código de respaldo (se gasta al usarlo). Better Auth limita los intentos: 5 por
  * desafío y, con 10 fallos seguidos, bloquea la cuenta 15 minutos.
@@ -159,7 +178,10 @@ export async function verifyTwoFactorLogin(input: {
       return { expired: true, error: "Demasiados intentos. Vuelve a iniciar sesión." }
     }
     if (errCode === "ACCOUNT_TEMPORARILY_LOCKED") {
-      await audit({ action: "two_factor.locked" })
+      const lockedUserId = await twoFactorChallengeUserId()
+      await audit({ action: "two_factor.locked", targetId: lockedUserId })
+      // Alguien tiene la contraseña: aviso a los admins (uno por cuenta cada hora).
+      if (lockedUserId) await alertAdmins({ kind: "two_factor_locked", userId: lockedUserId })
       return { error: "Demasiados códigos incorrectos. Espera 15 minutos e intenta de nuevo." }
     }
     if (!isAPIError(err)) {
