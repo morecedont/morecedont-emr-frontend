@@ -202,7 +202,9 @@ export default async function PatientPage({
   }
 
   const emergencyInfo: EmergencyInfo = {
-    emergencyContact: latestHistory?.emergency_contact ?? null,
+    emergencyName: patient.emergency_contact_name,
+    emergencyRelation: patient.emergency_contact_relation,
+    emergencyPhone: patient.emergency_contact_phone,
   }
 
   const clinicalInfo: ClinicalInfo = {

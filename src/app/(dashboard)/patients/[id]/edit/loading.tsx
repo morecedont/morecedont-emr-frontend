@@ -1,5 +1,5 @@
-import FormSkeleton from "@/components/shared/FormSkeleton"
+import PatientFormSkeleton from "../../components/PatientFormSkeleton"
 
 export default function EditPatientLoading() {
-  return <FormSkeleton size="4xl" tinted breadcrumb label="Cargando los datos del paciente…" />
+  return <PatientFormSkeleton label="Cargando los datos del paciente…" />
 }

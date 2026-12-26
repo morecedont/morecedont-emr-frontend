@@ -43,6 +43,7 @@ const payment = { date: "2026-12-01", toothUnit: "", clinicalActivity: "Control"
 const patientData = {
   fullName: NAME, idNumber: "", dateOfBirth: "", gender: "", bloodType: "", occupation: "Docente",
   phone: "", email: "", noEmail: true, address: "",
+  emergencyName: "", emergencyRelation: "", emergencyPhone: "",
 }
 
 // Rechazada = { error } con mensaje, sin 500.
@@ -81,11 +82,11 @@ try {
   check("pago: no se registró nada", (await payments()) === 0)
 
   // ── Paciente y citas ────────────────────────────────────────────────────────
-  await rejected("ficha: un nombre gigante da error", PATIENT_EDIT, "updatePatient", [P, { ...patientData, fullName: BIG }], "Nombre")
+  await rejected("ficha: un nombre gigante da error", PATIENT_EDIT, "updatePatient", [P, { ...patientData, fullName: BIG }], "Revisa los datos")
   check("ficha: el nombre sigue igual", (await one(`select full_name from patients where id=$1`, [P])).full_name === NAME)
 
-  await rejected("alta: una moneda que no existe da error", "/patients/new", "createPatient",
-    [{ ...patientData, fullName: `${NAME} 2` }, { emergencyContact: "", emergencyPhone: "", lastDentalVisit: "", clinicId: "", currency: "BTC" }, A], "Moneda")
+  await rejected("alta: un campo que no es texto da error", "/patients/new", "createPatient",
+    [{ ...patientData, fullName: `${NAME} 2`, phone: 4241234567 }], "Revisa los datos")
   check("alta: no se creó el paciente", (await count(`select count(*)::int n from patients where full_name=$1`, [`${NAME} 2`])) === 0)
 
   const appointment = { patientId: P, clinicId: "1 or 1=1", scheduledAt: new Date(Date.now() + 86_400_000).toISOString(), durationMinutes: 30, treatmentType: "Control", notes: null, gcalSyncEnabled: false }

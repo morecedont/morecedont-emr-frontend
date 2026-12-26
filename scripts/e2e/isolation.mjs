@@ -86,7 +86,8 @@ check("buscador de la agenda: el B no lo encuentra", !search.text?.includes(NAME
 // ── 2. Acciones del doctor B sobre datos del A ───────────────────────────────
 const patientData = {
   fullName: "Paciente Aislamiento E2E (cambiado por B)", idNumber: "", dateOfBirth: "", gender: "",
-  bloodType: "", occupation: "Cambiado por B", phone: "", email: "", noEmail: true, address: "",
+  bloodType: "", occupation: "Cambiado por B", phone: "+584121234567", email: "", noEmail: true, address: "",
+  emergencyName: "", emergencyRelation: "", emergencyPhone: "",
 }
 let r = await run(b, PAGES.editar, "updatePatient", [P, patientData])
 check("editar la ficha: no pasa", r.blocked, r.error)

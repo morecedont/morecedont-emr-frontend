@@ -1,5 +1,5 @@
-import FormSkeleton from "@/components/shared/FormSkeleton"
+import PatientFormSkeleton from "../components/PatientFormSkeleton"
 
 export default function NewPatientLoading() {
-  return <FormSkeleton steps={6} label="Cargando el alta de paciente…" />
+  return <PatientFormSkeleton label="Cargando el alta de paciente…" />
 }

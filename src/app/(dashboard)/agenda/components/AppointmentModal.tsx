@@ -63,6 +63,8 @@ interface Props {
   isGoogleConnected: boolean
   /** Si viene, el modal edita esa cita. */
   appointment?: Appointment | null
+  /** Paciente ya elegido al abrir una cita nueva (por ejemplo desde el resumen en Pacientes). */
+  initialPatient?: PickedPatient | null
   /** Citas del mes que se ve: marcan días y horas ocupadas. */
   appointments: Appointment[]
   onClose: () => void
@@ -78,6 +80,7 @@ export default function AppointmentModal({
   defaultTime,
   isGoogleConnected,
   appointment,
+  initialPatient,
   appointments,
   onClose,
   onSaved,
@@ -96,7 +99,7 @@ export default function AppointmentModal({
   const [patient, setPatient] = useState<PickedPatient | null>(
     appointment
       ? { id: appointment.patient_id, full_name: appointment.patient.full_name, id_number: appointment.patient.id_number ?? null, email: appointment.patient.email }
-      : null
+      : initialPatient ?? null
   )
   const [patientEmail, setPatientEmailInput] = useState("")
   const [patientNoEmail, setPatientNoEmail] = useState(false)

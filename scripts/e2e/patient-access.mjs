@@ -167,7 +167,7 @@ r = await run(a, PAGES.historia, "getBudget", [H])
 check("el presupuesto del A lleva solo lo suyo", !r.blocked && r.text.includes("Limpieza") && !r.text.includes("Agregado por B"), r.error)
 
 // Lo que nunca hace quien tiene acceso compartido.
-const patientData = { fullName: `${NAME} (B)`, idNumber: "", dateOfBirth: "", gender: "", bloodType: "", occupation: "Cambiado por B", phone: "", email: "", noEmail: true, address: "" }
+const patientData = { fullName: `${NAME} (B)`, idNumber: "", dateOfBirth: "", gender: "", bloodType: "", occupation: "Cambiado por B", phone: "+584121234567", email: "", noEmail: true, address: "", emergencyName: "", emergencyRelation: "", emergencyPhone: "" }
 r = await run(b, PAGES.editar, "updatePatient", [P, patientData])
 check("editar: el B no edita la ficha", r.blocked && (await one(`select occupation from patients where id=$1`, [P])).occupation === "Docente", r.error)
 r = await run(b, "/patients", "transferPatient", [P, B, "me lo paso"])

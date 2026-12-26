@@ -11,6 +11,16 @@ import { assignItemNumbers, MAX_ITEM_NUMBER } from "@/lib/treatment-plan-rules"
 import { normalizeGender } from "@/lib/constants/patient"
 import { resolvePatientEmail } from "@/lib/patient-email"
 import { isOwnClinic, ownClinicFor } from "@/lib/clinic-access"
+import { splitPhone } from "@/lib/phone-countries"
+import { venezuelaDate } from "@/lib/venezuela-time"
+import {
+  findSameId,
+  idDigits,
+  readPatientForm,
+  validatePatientForm,
+  type PatientFormData,
+  type PatientFormErrors,
+} from "@/lib/patient-form-rules"
 import { pickMedicalBackground, type MedicalBackgroundData } from "@/lib/medical-background-fields"
 import { parseInput } from "@/lib/schemas/common"
 import {
@@ -25,10 +35,6 @@ import {
   treatmentPaymentsSchema,
 } from "@/lib/schemas/history"
 import {
-  PATIENT_LABELS,
-  emergencyDataSchema,
-  patientUpdateSchema,
-  personalDataSchema,
   transferNotesSchema,
 } from "@/lib/schemas/patients"
 
@@ -281,111 +287,110 @@ export async function updateLatestHistoryClinic(
   return { success: true }
 }
 
-// ─── New patient wizard actions ───────────────────────────────────────────────
+// ─── Ficha del paciente: alta y edición ─────────────────────────────────────
+
+export type PatientSaveResult = {
+  patientId?: string
+  error?: string
+  errors?: PatientFormErrors
+  /** Otro paciente del doctor con la misma cédula. */
+  duplicate?: { id: string; name: string }
+}
+
+// Solo busca entre los pacientes del doctor que consulta: no revela la
+// existencia de pacientes de otros doctores.
+async function findOwnPatientWithId(doctorId: string, idNumber: string, excludeId?: string) {
+  if (!idDigits(idNumber)) return null
+  const own = await prisma.patients.findMany({
+    where: { current_doctor_id: doctorId, id_number: { not: null } },
+    select: { id: true, id_number: true, full_name: true },
+  })
+  const match = findSameId(own, idNumber, excludeId)
+  return match ? { id: match.id, name: match.full_name } : null
+}
 
 export async function checkDuplicatePatient(
   idNumber: string,
-  dateOfBirth: string
-): Promise<boolean> {
+  excludeId?: string
+): Promise<{ id: string; name: string } | null> {
   const profile = await requireActiveProfile()
-  if (!profile) return false
+  if (!profile || typeof idNumber !== "string" || idNumber.length > 40) return null
+  return findOwnPatientWithId(profile.id, idNumber, typeof excludeId === "string" ? excludeId : undefined)
+}
 
-  // Solo busca entre los pacientes del doctor que consulta: no revela
-  // la existencia de pacientes de otros doctores.
-  const existing = await prisma.patients.findFirst({
-    where: {
-      id_number: idNumber,
-      date_of_birth: new Date(dateOfBirth),
-      current_doctor_id: profile.id,
-    },
-    select: { id: true },
+/** Vuelve a comprobar en el servidor todo lo que el formulario ya revisó. */
+async function preparePatient(
+  doctorId: string,
+  input: unknown,
+  saved?: { id: string; id_number: string | null }
+) {
+  const data = readPatientForm(input)
+  if (!data) return { result: { error: "Revisa los datos del paciente." } as PatientSaveResult }
+
+  const mail = resolvePatientEmail(data.email, data.noEmail)
+  const errors = validatePatientForm(data, {
+    phoneDigits: splitPhone(data.phone).local.replace(/\D/g, "").length,
+    emailOk: !("error" in mail),
+    today: venezuelaDate(),
   })
-  return !!existing
-}
-
-export type PersonalData = {
-  fullName: string
-  idNumber: string
-  dateOfBirth: string
-  gender: string
-  bloodType: string
-  occupation: string
-  phone: string
-  email: string
-  /** "No tiene correo": se guarda sin correo y la cita no le avisa al paciente. */
-  noEmail: boolean
-  address: string
-}
-
-export type EmergencyData = {
-  emergencyContact: string
-  emergencyPhone: string
-  lastDentalVisit: string
-  clinicId: string
-  currency: string
-}
-
-export async function createPatient(
-  personalInput: PersonalData,
-  emergencyInput: EmergencyData,
-  doctorId: string
-): Promise<{ patientId?: string; medicalHistoryId?: string; error?: string }> {
-  const profile = await requireActiveProfile()
-  if (!profile || profile.id !== doctorId) return { error: "No autorizado" }
-
-  // Una action se puede llamar con un POST armado a mano: se valida todo antes de guardar.
-  const parsedPersonal = parseInput(personalDataSchema, personalInput, PATIENT_LABELS)
-  if ("error" in parsedPersonal) return { error: parsedPersonal.error }
-  const parsedEmergency = parseInput(emergencyDataSchema, emergencyInput, PATIENT_LABELS)
-  if ("error" in parsedEmergency) return { error: parsedEmergency.error }
-  const personalData = parsedPersonal.data
-  const emergencyData = parsedEmergency.data
-
-  const mail = resolvePatientEmail(personalData.email, personalData.noEmail)
-  if ("error" in mail) return { error: mail.error }
-
-  // La clínica tiene que ser una de las que registró el doctor.
-  if (emergencyData.clinicId && !(await isOwnClinic(doctorId, emergencyData.clinicId))) {
-    return { error: "No autorizado" }
+  if ("error" in mail || Object.keys(errors).length > 0) {
+    return { result: { error: "Revisa los campos marcados en rojo.", errors } as PatientSaveResult }
   }
 
+  // Al editar sin tocar la cédula no se vuelve a buscar: dos fichas viejas con la
+  // misma cédula tienen que poder seguir corrigiéndose.
+  const duplicate =
+    saved && idDigits(saved.id_number) === idDigits(data.idNumber)
+      ? null
+      : await findOwnPatientWithId(doctorId, data.idNumber, saved?.id)
+  if (duplicate) {
+    return { result: { error: `Ya tienes a ${duplicate.name} con esa cédula.`, duplicate } as PatientSaveResult }
+  }
+
+  return {
+    columns: {
+      full_name: data.fullName,
+      id_number: data.idNumber || null,
+      date_of_birth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
+      gender: normalizeGender(data.gender) || null,
+      blood_type: data.bloodType || null,
+      phone: data.phone || null,
+      email: mail.email,
+      address: data.address || null,
+      occupation: data.occupation || null,
+      emergency_contact_name: data.emergencyName || null,
+      emergency_contact_relation: data.emergencyRelation || null,
+      emergency_contact_phone: data.emergencyPhone || null,
+    },
+  }
+}
+
+// El paciente nuevo queda en "Primera consulta" hasta que se confirme su primera
+// historia. La historia no se crea acá: la clínica y la moneda van en ella.
+export async function createPatient(input: PatientFormData): Promise<PatientSaveResult> {
+  const profile = await requireActiveProfile()
+  if (!profile) return { error: "No autorizado" }
+
   try {
+    const prepared = await preparePatient(profile.id, input)
+    if (!prepared.columns) return prepared.result
+
     const patient = await prisma.patients.create({
       data: {
-        full_name: personalData.fullName,
-        id_number: personalData.idNumber || null,
-        date_of_birth: personalData.dateOfBirth ? new Date(personalData.dateOfBirth) : null,
-        gender: normalizeGender(personalData.gender) || null,
-        blood_type: personalData.bloodType || null,
-        phone: personalData.phone || null,
-        email: mail.email,
-        address: personalData.address || null,
-        occupation: personalData.occupation || null,
-        created_by: doctorId,
-        current_doctor_id: doctorId,
+        ...prepared.columns,
+        status: "pending_first_visit",
+        created_by: profile.id,
+        current_doctor_id: profile.id,
       },
-    })
-
-    const medicalHistory = await prisma.medical_histories.create({
-      data: {
-        patient_id: patient.id,
-        doctor_id: doctorId,
-        clinic_id: emergencyData.clinicId || null,
-        currency: emergencyData.currency ?? "USD",
-        last_dental_visit: emergencyData.lastDentalVisit ? new Date(emergencyData.lastDentalVisit) : null,
-        emergency_contact: emergencyData.emergencyContact
-          ? `${emergencyData.emergencyContact} | ${emergencyData.emergencyPhone}`
-          : null,
-        status: "active",
-      },
+      select: { id: true },
     })
 
     revalidatePath("/patients")
-    revalidateTag(`dashboard-metrics-${doctorId}`, "max")
-    return { patientId: patient.id, medicalHistoryId: medicalHistory.id }
+    revalidateTag(`dashboard-metrics-${profile.id}`, "max")
+    return { patientId: patient.id }
   } catch (err) {
     console.error("createPatient error:", err)
-    return { error: "Error al crear el paciente" }
+    return { error: "No pudimos guardar el paciente. Intenta de nuevo." }
   }
 }
 
@@ -698,62 +703,38 @@ export type TreatmentPayment = {
   payment: number
 }
 
-export type PatientUpdateData = {
-  fullName: string
-  idNumber: string
-  dateOfBirth: string
-  gender: string
-  bloodType: string
-  occupation: string
-  phone: string
-  email: string
-  /** "No tiene correo": se guarda sin correo y la cita no le avisa al paciente. */
-  noEmail: boolean
-  address: string
-}
-
 export async function updatePatient(
   patientId: string,
-  input: PatientUpdateData
-): Promise<{ error?: string }> {
+  input: PatientFormData
+): Promise<PatientSaveResult> {
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
-  const patient = await prisma.patients.findUnique({
-    where: { id: patientId },
-    select: { current_doctor_id: true },
-  })
-  if (!patient || patient.current_doctor_id !== profile.id) {
-    return { error: "No autorizado" }
-  }
-
-  // Una action se puede llamar con un POST armado a mano: se valida todo antes de guardar.
-  const parsed = parseInput(patientUpdateSchema, input, PATIENT_LABELS)
-  if ("error" in parsed) return { error: parsed.error }
-  const data = parsed.data
-
-  const mail = resolvePatientEmail(data.email, data.noEmail)
-  if ("error" in mail) return { error: mail.error }
-
   try {
-    await prisma.patients.update({
+    const patient = await prisma.patients.findUnique({
       where: { id: patientId },
-      data: {
-        full_name: data.fullName,
-        id_number: data.idNumber || null,
-        date_of_birth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
-        gender: normalizeGender(data.gender) || null,
-        blood_type: data.bloodType || null,
-        phone: data.phone || null,
-        email: mail.email,
-        address: data.address || null,
-        occupation: data.occupation || null,
-      },
+      select: { current_doctor_id: true, id_number: true },
     })
-    return {}
+    if (!patient || patient.current_doctor_id !== profile.id) {
+      return { error: "No autorizado" }
+    }
+
+    const prepared = await preparePatient(profile.id, input, { id: patientId, id_number: patient.id_number })
+    if (!prepared.columns) return prepared.result
+
+    // El dueño va también en el where: si el paciente se traspasó mientras tanto, no se toca.
+    const updated = await prisma.patients.updateMany({
+      where: { id: patientId, current_doctor_id: profile.id },
+      data: prepared.columns,
+    })
+    if (updated.count === 0) return { error: "No autorizado" }
+
+    revalidatePath("/patients")
+    revalidatePath(`/patients/${patientId}`)
+    return { patientId }
   } catch (err) {
     console.error("updatePatient error:", err)
-    return { error: "Error al actualizar el paciente" }
+    return { error: "No pudimos guardar los cambios. Intenta de nuevo." }
   }
 }
 
