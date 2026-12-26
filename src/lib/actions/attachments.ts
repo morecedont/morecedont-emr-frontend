@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma"
 import { requireActiveProfile } from "@/lib/session"
+import { auditRead } from "@/lib/audit"
 import {
   canReadHistory,
   canReadPatient,
@@ -177,6 +178,14 @@ export async function getAttachmentUrl(
   const access = await getHistoryAccess(attachment.medical_history_id, profile.id)
   if (!access || !canReadHistory(access.role, access.isCreator)) return { error: "No autorizado" }
 
+  // Se anota antes de firmar: el intento de abrir cuenta aunque Storage falle.
+  await auditRead({
+    action: "attachment.opened",
+    actorId: profile.id,
+    patientId: access.patientId,
+    historyId: attachment.medical_history_id,
+    attachmentId,
+  })
   const url = await getSignedUrl(attachment.file_url)
   if (!url) return { error: "No se pudo abrir el archivo. Intenta de nuevo." }
   return { url }

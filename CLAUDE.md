@@ -291,7 +291,7 @@ Es un filtro de navegación. La autorización real la hacen `requireActiveProfil
 
 ### Registro de auditoría (`src/lib/audit.ts`)
 
-`audit({ action, actorId, targetId, metadata })` escribe en `audit_log` con la IP. Hoy registra: aprobar y rechazar doctores, reinicio de 2FA por un admin, 2FA activado, códigos nuevos, reinicio propio, cambio y reset de contraseña, bloqueo del 2FA y límite superado. Nunca guardar datos clínicos, contraseñas, códigos ni tokens en `metadata`. Si falla, no corta la acción.
+`audit({ action, actorId, targetId, metadata })` escribe en `audit_log` con la IP. Hoy registra: aprobar y rechazar doctores, reinicio de 2FA por un admin, 2FA activado, códigos nuevos, reinicio propio, cambio y reset de contraseña, bloqueo del 2FA y límite superado. Nunca guardar datos clínicos, contraseñas, códigos ni tokens en `metadata`. Si falla, no corta la acción. **Lecturas de pacientes:** `auditRead()` anota quién abre la ficha, una historia, la galería o un archivo (`target_id` = paciente, solo ids en `metadata`, con `after()` y sin repetir la misma lectura dentro de 10 minutos; reglas en `src/lib/read-audit-rules.ts`). Una página o action nueva que muestre datos de un paciente lo llama después de comprobar el acceso. Consultas para el admin en `doc/consultas-auditoria.md`.
 
 ## 6. Componentes clave
 
