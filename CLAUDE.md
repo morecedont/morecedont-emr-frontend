@@ -168,7 +168,7 @@ morecedont-emr-frontend/
 | `two_factor` | Secreto TOTP y códigos de respaldo **cifrados con `BETTER_AUTH_SECRET`**, más el contador de fallos y el bloqueo. |
 | `rate_limit` | Límite de intentos de las actions de auth (clave con hash, contador y vencimiento). |
 | `audit_log` | Acciones de admin y eventos de seguridad (`actor_id`, `action`, `target_id`, `metadata`, `ip`). Sin FK, sin datos clínicos. |
-| `profiles` | Extiende `user` 1:1. Campos: `full_name`, `email`, `phone`, `role` (`doctor`/`admin`), `status` (`pending`/`active`/`rejected`, String con default `'pending'`), `license_number`, `specialty`, `rejection_reason`. |
+| `profiles` | Extiende `user` 1:1. Campos: `full_name`, `email`, `phone`, `role` (`doctor`/`admin`), `status` (`pending`/`active`/`rejected`/`suspended`, String con default `'pending'` y CHECK en la base), `license_number`, `specialty`, `rejection_reason` (motivo del rechazo o de la suspensión). |
 | `clinics` | Clínicas de cada doctor: **`created_by` es el dueño** y solo él la ve, la elige, la edita y la elimina (no se comparten). Índice único `(created_by, lower(name))`. Reglas en `src/lib/clinic-rules.ts`; `isOwnClinic` en `src/lib/clinic-access.ts`. |
 | `doctor_clinics` | Legado: una fila por clínica, la del dueño. Ya no sirve para unirse a la clínica de otro doctor (no hay `associateClinic`). |
 | `patients` | Paciente. `created_by` = quien lo creó; **`current_doctor_id` = doctor dueño actual: es el control de acceso al paciente.** `status` (`patient_status`), `approximate_age`, `referred_by`, `occupation`. |
@@ -237,8 +237,9 @@ Estados del perfil:
 - `pending` → el proxy fuerza `/register/pending`.
 - `rejected` → el proxy fuerza `/register/rejected` (con `rejection_reason` opcional).
 - `active` → si no tiene 2FA, solo `/configurar-2fa`; con 2FA, acceso normal.
+- `suspended` → el proxy fuerza `/cuenta-suspendida` (con el motivo, si hay). Lo pone un admin con `suspendDoctor(id, motivo, contraseña)` y lo quita `reactivateDoctor(id, contraseña)` (`src/lib/actions/admin.ts`): piden la contraseña del admin, suspender cierra todas las sesiones y los dispositivos de confianza de la cuenta, mandan correo y quedan en `audit_log`. Sus pacientes se quedan con él hasta que un admin los traspase. En una base anterior, antes de deployar, se corre `scripts/sql/2026-12-estado-suspendido.sql` (rollback en `-rollback.sql`). Los botones de `/solicitudes` son del rediseño.
 
-> El paso pending → active/rejected lo hace un **admin desde `/solicitudes`** (`approveDoctor` / `rejectDoctor` en `src/lib/actions/admin.ts`, ambos verifican `profile.role === "admin"`). Al aprobar se manda el email de bienvenida con Resend (`sendWelcomeEmail`, remitente `noreply@morecedont.online`); si el email falla, la aprobación no se revierte. Al rechazar se manda `sendRejectionEmail`, con el motivo si el admin escribió uno, solo si el doctor confirmó su correo; si falla, el rechazo no se revierte, y una solicitud ya rechazada no se puede volver a rechazar. El sidebar muestra cuántas solicitudes esperan (`getPendingRequestsCount`).
+> El paso pending → active/rejected lo hace un **admin desde `/solicitudes`** (`approveDoctor` / `rejectDoctor` en `src/lib/actions/admin.ts`, ambos verifican `profile.role === "admin"`). Al aprobar se manda el email de bienvenida con Resend (`sendWelcomeEmail`, remitente `noreply@morecedont.online`); si el email falla, la aprobación no se revierte. Al rechazar se manda `sendRejectionEmail`, con el motivo si el admin escribió uno, solo si el doctor confirmó su correo; si falla, el rechazo no se revierte, y una solicitud ya rechazada no se puede volver a rechazar. `rejectDoctor` es solo para solicitudes `pending`: una cuenta activa se suspende; `approveDoctor` no reactiva una cuenta suspendida. El sidebar muestra cuántas solicitudes esperan (`getPendingRequestsCount`).
 
 ### Login y 2FA
 
@@ -276,7 +277,7 @@ Tabla `rate_limit`, contador atómico por clave (la clave guarda un hash, no el 
 `matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"]`. Corre en Node: lee la sesión con `auth.api.getSession` (solo si hay cookie) y `profiles.status` con Prisma.
 
 1. Sin sesión → permite `/`, `/login`, `/login/verify`, `/register`, `/register/verify`, `/forgot-password`, `/reset-password`. El resto redirige a `/login`.
-2. `status=pending` → `/register/pending`. `status=rejected` → `/register/rejected`. Sin fila de perfil cuenta como `pending`.
+2. `status=pending` → `/register/pending`. `status=rejected` → `/register/rejected`. `status=suspended` → `/cuenta-suspendida`. Sin fila de perfil cuenta como `pending`.
 3. Activa sin 2FA → solo `/configurar-2fa` (y la landing).
 4. Activa con 2FA → las páginas de login, registro y estado redirigen a `/dashboard`.
 
@@ -468,7 +469,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
    - `cookies()` (de `next/headers`) es `async`.
    - Si dudás, leé `node_modules/next/dist/docs/`.
 9. **Nunca violar las reglas mobile-first** del skill `responsive-mobile-first` (`.claude/skills/responsive-mobile-first/SKILL.md`). El hook `.claude/hooks/responsive-check.sh` corre en `PostToolUse` (Write|Edit) y bloquea: `w-[Npx]`, inputs sin `text-base`, `style={{}}`, `<img>` nativo, hex hardcoded.
-10. **Nunca cambiar el flujo de status del perfil** (`pending`/`active`/`rejected`) sin entender el middleware. El middleware redirige por status; cambiarlo del lado client puede dejar usuarios atrapados en bucles.
+10. **Nunca cambiar el flujo de status del perfil** (`pending`/`active`/`rejected`/`suspended`) sin entender el middleware. El middleware redirige por status; cambiarlo del lado client puede dejar usuarios atrapados en bucles.
 11. **Nunca leer, modificar ni borrar datos de un paciente sin verificar el acceso en el servidor** con los helpers de `src/lib/patient-access.ts` (doctor actual, acceso compartido `view`/`edit`, o creador de la historia para leerla). Borrar archivos, la ficha, el traspaso y los accesos son solo del doctor actual.
 12. **Nunca crear un paciente sin `current_doctor_id` = el doctor de la sesión,** ni transferirlo fuera de `transferPatient` (que valida dueño y destino y registra en `patient_transfers` dentro de una transacción).
 13. **Nunca pasar Decimals de Prisma directo a Client Components** — convertir a `number` o `string` antes (no son JSON-serializables).

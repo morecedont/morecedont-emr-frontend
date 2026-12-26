@@ -118,6 +118,14 @@ async function decide(request: NextRequest, next: NextResponse, session: ProxySe
     return next
   }
 
+  // Cuenta suspendida por un admin: solo ve /cuenta-suspendida (ver suspendDoctor).
+  if (status === "suspended") {
+    if (pathname !== "/cuenta-suspendida") {
+      return NextResponse.redirect(new URL("/cuenta-suspendida", request.nextUrl))
+    }
+    return next
+  }
+
   if (status === "rejected") {
     if (!isRejectedPage) {
       return NextResponse.redirect(new URL("/register/rejected", request.nextUrl))

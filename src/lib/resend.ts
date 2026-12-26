@@ -138,6 +138,36 @@ export async function sendRejectionEmail(opts: { to: string; name: string; reaso
   await sendAccountEmail(opts.to, "Tu solicitud en Morecedont no fue aprobada", html, opts.loginUrl)
 }
 
+// Un admin suspendió la cuenta: no puede entrar hasta que la reactiven.
+export async function sendSuspensionEmail(opts: { to: string; name: string; reason?: string | null; supportUrl: string }) {
+  const html = renderAccountEmail({
+    title: "Tu cuenta está suspendida",
+    paragraphs: [
+      `Hola, ${opts.name}.`,
+      "Un administrador suspendió tu cuenta de Morecedont. Mientras esté suspendida no puedes entrar ni ver pacientes. Cerramos todas tus sesiones abiertas.",
+      ...(opts.reason ? [`Motivo: ${opts.reason}`] : []),
+      "Si crees que es un error, escríbenos a soporte@morecedont.online.",
+    ],
+    cta: { label: "Escribir a soporte", url: opts.supportUrl },
+    footnote: "Recibes este correo porque tienes una cuenta en Morecedont con esta dirección.",
+  })
+  await sendAccountEmail(opts.to, "Tu cuenta de Morecedont está suspendida", html, opts.supportUrl)
+}
+
+// Un admin reactivó la cuenta suspendida.
+export async function sendReactivationEmail(opts: { to: string; name: string; loginUrl: string }) {
+  const html = renderAccountEmail({
+    title: "Tu cuenta está activa de nuevo",
+    paragraphs: [
+      `Hola, ${opts.name}.`,
+      "Un administrador reactivó tu cuenta de Morecedont. Ya puedes entrar con tu contraseña y el código de tu app de autenticación.",
+    ],
+    cta: { label: "Iniciar sesión", url: opts.loginUrl },
+    footnote: "Recibes este correo porque tienes una cuenta en Morecedont con esta dirección.",
+  })
+  await sendAccountEmail(opts.to, "Tu cuenta de Morecedont está activa de nuevo", html, opts.loginUrl)
+}
+
 // Alguien intentó registrarse con un correo que ya tiene cuenta. El formulario
 // responde igual que con un correo nuevo; el aviso le llega solo al dueño.
 export async function sendExistingAccountEmail(opts: { to: string; name: string; loginUrl: string; resetUrl: string }) {
