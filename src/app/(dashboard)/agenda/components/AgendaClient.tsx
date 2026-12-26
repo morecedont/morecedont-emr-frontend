@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransiti
 import { useRouter, useSearchParams } from "next/navigation"
 import { useToast } from "@/components/shared/Toast"
 import { parseDateValue } from "@/components/shared/DatePicker"
-import { syncPendingAppointments } from "@/lib/actions/appointments"
+import { cancelAppointment, setAppointmentStatus, syncPendingAppointments } from "@/lib/actions/appointments"
 import { disconnectGoogle } from "@/lib/actions/google"
 import { fromVenezuela, venezuelaDate, venezuelaParts } from "@/lib/venezuela-time"
 import {
@@ -12,6 +12,7 @@ import {
   dayName,
   dayNum,
   dow3,
+  markNotice,
   monthOf,
   rangeTitle,
   shiftMonthKey,
@@ -22,6 +23,8 @@ import {
 } from "@/lib/agenda-rules"
 import type { GoogleConnection } from "@/lib/google/calendar"
 import type { Appointment } from "@/types/appointments"
+import type { MarkableStatus } from "@/lib/appointment-rules"
+import AppointmentDetail, { CancelAppointmentModal } from "./AppointmentDetail"
 import AppointmentModal, { type AppointmentModalTab } from "./AppointmentModal"
 import GoogleCard from "./GoogleCard"
 import GoogleModals, { type GoogleModalKind } from "./GoogleModals"
@@ -111,6 +114,11 @@ export default function AgendaClient({
   const [defaultTime, setDefaultTime] = useState<string | null>(null)
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null)
   const [googleModal, setGoogleModal] = useState<GoogleModalKind | null>(null)
+  // Detalle de la cita abierto (por id: al refrescar, se vuelve a leer su estado) y cita que se pregunta si cancelar.
+  const [detailId, setDetailId] = useState<string | null>(null)
+  const [cancelId, setCancelId] = useState<string | null>(null)
+  const [isMarking, startMark] = useTransition()
+  const [isCancelling, startCancel] = useTransition()
   const [isSyncing, startSync] = useTransition()
   const [isDisconnecting, startDisconnect] = useTransition()
 
@@ -176,12 +184,44 @@ export default function AgendaClient({
     setModalTab("registered")
   }
 
-  // Punto de entrada al detalle de la cita (tarjeta 04). Mientras no esté, abre el modal de edición.
+  // Tocar una cita (en la grilla o en Próximas) abre su detalle.
   function openAppointment(appointment: Appointment) {
+    setDetailId(appointment.id)
+  }
+
+  /** "Cambiar fecha u hora": el modal de Nueva cita con todo cargado y el paciente fijo. */
+  function openEdit(appointment: Appointment) {
+    setDetailId(null)
     setEditingAppointment(appointment)
     setSelectedDate(new Date(appointment.scheduled_at))
     setDefaultTime(null)
     setModalTab("registered")
+  }
+
+  function handleMark(appointment: Appointment, target: MarkableStatus) {
+    startMark(async () => {
+      const result = await setAppointmentStatus(appointment.id, target)
+      if (result.error) {
+        toast.error(result.error)
+        return
+      }
+      router.refresh()
+      toast.success(markNotice(target, appointment.patient.full_name.split(" ")[0]))
+    })
+  }
+
+  function handleCancel(appointment: Appointment) {
+    startCancel(async () => {
+      const result = await cancelAppointment(appointment.id)
+      if (result.error) {
+        toast.error(result.error)
+        return
+      }
+      setCancelId(null)
+      router.refresh()
+      const first = appointment.patient.full_name.split(" ")[0]
+      toast.success(`Cancelaste la cita de ${first}.${appointment.patient.email ? ` Le avisamos a ${appointment.patient.email}.` : ""}`)
+    })
   }
 
   function pickUpcoming(appointment: Appointment) {
@@ -243,6 +283,9 @@ export default function AgendaClient({
   // ── Lo que se muestra ─────────────────────────────────────────────────────
 
   const shown = useMemo(() => visibleAppts(appointments), [appointments])
+  const findAppt = (id: string | null) => (id ? [...appointments, ...upcoming].find((a) => a.id === id) ?? null : null)
+  const detail = findAppt(detailId)
+  const cancelling = findAppt(cancelId)
   const busyDays = useMemo(() => new Set(shown.map((a) => venezuelaParts(new Date(a.scheduled_at)).date)), [shown])
   const weekAppts = shown.filter((a) => week.includes(venezuelaParts(new Date(a.scheduled_at)).date))
   const pending = weekAppts.filter((a) => a.status === "scheduled").length
@@ -431,6 +474,32 @@ export default function AgendaClient({
             const reloaded = savedDate ? navigate(savedDate) : false
             if (!reloaded) router.refresh()
           }}
+        />
+      )}
+
+      {detail && (
+        <AppointmentDetail
+          appointment={detail}
+          now={now}
+          googleStatus={googleConnection.status}
+          busy={isMarking}
+          onClose={() => setDetailId(null)}
+          onMark={(target) => handleMark(detail, target)}
+          onEdit={() => openEdit(detail)}
+          onCancel={() => {
+            setDetailId(null)
+            setCancelId(detail.id)
+          }}
+        />
+      )}
+
+      {cancelling && (
+        <CancelAppointmentModal
+          appointment={cancelling}
+          googleStatus={googleConnection.status}
+          busy={isCancelling}
+          onClose={() => setCancelId(null)}
+          onConfirm={() => handleCancel(cancelling)}
         />
       )}
 

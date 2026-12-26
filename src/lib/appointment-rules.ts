@@ -80,3 +80,62 @@ export function overlapWarning(count: number): string | undefined {
     ? "Ojo: esta cita se cruza con otra que ya tienes a esa hora."
     : `Ojo: esta cita se cruza con ${count} citas que ya tienes a esa hora.`
 }
+
+// ─── Estado de la cita ────────────────────────────────────────────────────────
+
+export type AppointmentStatusValue = "scheduled" | "confirmed" | "cancelled" | "completed" | "no_show"
+/** Los estados que el doctor puede poner a mano desde el detalle de la cita. */
+export type MarkableStatus = "confirmed" | "completed" | "no_show"
+
+export const MARKABLE_STATUSES: readonly MarkableStatus[] = ["confirmed", "completed", "no_show"]
+
+/** Una cita ya empezó cuando su hora de inicio es ahora o antes. */
+export function hasStarted(scheduledAt: Date, now: Date = new Date()): boolean {
+  return scheduledAt.getTime() <= now.getTime()
+}
+
+/**
+ * Qué puede hacer el doctor con una cita, según su estado y la hora:
+ * - "upcoming": todavía no empieza (y sigue abierta): cancelar, cambiar y, si está Agendada, confirmarla.
+ * - "mark": ya empezó y sigue abierta: marcar si vino o no.
+ * - "marked": ya está Completada o No vino: se puede corregir.
+ * - "closed": cancelada, no hay nada que hacer.
+ */
+export type AppointmentPhase = "upcoming" | "mark" | "marked" | "closed"
+
+export function appointmentPhase(status: AppointmentStatusValue, scheduledAt: Date, now: Date = new Date()): AppointmentPhase {
+  if (status === "cancelled") return "closed"
+  if (status === "completed" || status === "no_show") return "marked"
+  return hasStarted(scheduledAt, now) ? "mark" : "upcoming"
+}
+
+/**
+ * ¿Se puede pasar de `current` a `target`? Se comprueba en la action, no solo en la pantalla:
+ * - `confirmed`: solo una cita Agendada que todavía no empieza (el paciente confirmó por teléfono).
+ * - `completed` y `no_show`: solo si la cita ya empezó. Si ya estaba marcada, se puede cambiar de una a otra.
+ * - Una cita cancelada no se toca.
+ */
+export function validateStatusChange(input: {
+  current: AppointmentStatusValue
+  target: string
+  scheduledAt: Date
+  now?: Date
+}): { error: string } | { ok: true } {
+  const { current, target, scheduledAt, now = new Date() } = input
+  if (!(MARKABLE_STATUSES as readonly string[]).includes(target)) return { error: "Estado no válido." }
+  if (current === "cancelled") return { error: "Esa cita está cancelada." }
+  if (current === target) return { error: "La cita ya está marcada así." }
+  const started = hasStarted(scheduledAt, now)
+  if (target === "confirmed") {
+    if (current !== "scheduled") return { error: "Solo se confirma una cita agendada." }
+    if (started) return { error: "Esa cita ya empezó. Márcala como completada o como que no vino." }
+    return { ok: true }
+  }
+  if (!started) return { error: "Esa cita todavía no empieza." }
+  return { ok: true }
+}
+
+/** Si cambia la fecha o la hora de una cita Confirmada, vuelve a Agendada: hay que confirmarla otra vez. */
+export function statusAfterEdit(current: AppointmentStatusValue, moved: boolean): AppointmentStatusValue {
+  return current === "confirmed" && moved ? "scheduled" : current
+}

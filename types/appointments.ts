@@ -28,7 +28,8 @@ export interface Appointment {
   gcal_event_id: string | null
   gcal_sync_status: GcalSyncStatus
   gcal_sync_enabled: boolean
-  patient: { full_name: string; email: string | null }
+  /** `id_number` y `phone` los trae la Agenda para el detalle de la cita. */
+  patient: { full_name: string; email: string | null; id_number?: string | null; phone?: string | null }
   clinic: { name: string }
 }
 

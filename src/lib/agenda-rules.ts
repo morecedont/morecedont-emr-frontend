@@ -222,3 +222,34 @@ export function timeAgo(fromMs: number, nowMs: number): string {
 
 /** "3 dic 2026" de un "yyyy-MM-dd". */
 export const shortDate = (date: string) => `${dayNum(date)} ${monthName3(date)} ${date.slice(0, 4)}`
+
+// ─── Detalle de la cita ───────────────────────────────────────────────────────
+
+/** "30 min", "1 h", "1 h 30 min". */
+export function durationText(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m ? `${h} h ${m} min` : `${h} h`
+}
+
+export type GoogleLine = { text: string; tone: "ok" | "warn" | "plain" }
+
+/** Lo que dice el detalle de la cita sobre su copia en Google Calendar. */
+export function googleLine(
+  appt: { gcal_sync_enabled: boolean; gcal_sync_status: string },
+  connection: "on" | "off" | "broken"
+): GoogleLine {
+  if (!appt.gcal_sync_enabled) return { text: "No se copia a tu Google Calendar", tone: "plain" }
+  if (connection === "off") return { text: "Sin copia: Google Calendar no está conectado", tone: "plain" }
+  if (connection === "broken") return { text: "Pendiente: se copia cuando reconectes", tone: "warn" }
+  if (appt.gcal_sync_status === "synced") return { text: "Copiada en tu Google Calendar", tone: "ok" }
+  return { text: "Pendiente: se copia cuando reconectes", tone: "warn" }
+}
+
+/** Aviso (toast) después de marcar una cita. `firstName` es el primer nombre del paciente. */
+export function markNotice(target: "confirmed" | "completed" | "no_show", firstName: string): string {
+  if (target === "confirmed") return `Marcaste la cita de ${firstName} como confirmada.`
+  if (target === "completed") return `Marcaste que ${firstName} vino a la cita.`
+  return `Marcaste que ${firstName} no vino a la cita.`
+}

@@ -14,8 +14,6 @@ import PatientPicker, { type PickedPatient } from "./PatientPicker"
 import {
   createAppointment,
   updateAppointment,
-  cancelAppointment,
-  deleteAppointment,
   scheduleNewPatient,
 } from "@/lib/actions/appointments"
 import { setPatientEmail } from "@/lib/actions/patients"
@@ -35,7 +33,7 @@ const DURATIONS = [
 ]
 const REASONS = ["Revisión", "Limpieza", "Extracción", "Implante", "Ortodoncia", "Endodoncia", "Otro"]
 
-const labelCls = "block text-xs font-bold text-secondary uppercase tracking-wider mb-2"
+const labelCls = "block text-sm font-semibold text-on-surface mb-2"
 const inputCls =
   "w-full text-base bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-2.5 text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
 const inputErrCls =
@@ -97,7 +95,7 @@ export default function AppointmentModal({
   // Paciente registrado
   const [patient, setPatient] = useState<PickedPatient | null>(
     appointment
-      ? { id: appointment.patient_id, full_name: appointment.patient.full_name, id_number: null, email: appointment.patient.email }
+      ? { id: appointment.patient_id, full_name: appointment.patient.full_name, id_number: appointment.patient.id_number ?? null, email: appointment.patient.email }
       : null
   )
   const [patientEmail, setPatientEmailInput] = useState("")
@@ -129,10 +127,8 @@ export default function AppointmentModal({
 
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState<string | null>(null)
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [isSaving, startSave] = useTransition()
-  const [isRemoving, startRemove] = useTransition()
-  const busyAction = isSaving || isRemoving
+  const busyAction = isSaving
 
   // ── Entrada, scroll del fondo bloqueado, Escape ────────────────────────────
   useEffect(() => {
@@ -201,6 +197,9 @@ export default function AppointmentModal({
     tab === "registered"
       ? patient?.email || (!patientNoEmail && resolvePatientEmailOk(patientEmail))
       : !noEmail && resolvePatientEmailOk(email)
+  const editNote = appointment?.patient.email
+    ? `Si cambias la fecha o la hora, le avisamos a ${appointment.patient.email} y a ti.`
+    : "Este paciente no tiene correo: el cambio solo te llegará a ti."
   const footerNote = !isGoogleConnected
     ? "Conecta Google Calendar para copiar tus citas a tu calendario."
     : !gcalSync
@@ -226,7 +225,7 @@ export default function AppointmentModal({
     let mail: string | null | undefined
     if (tab === "registered") {
       if (!patient) e.patient = "Elige un paciente."
-      else if (!patient.email) {
+      else if (!patient.email && !isEdit) {
         const r = resolvePatientEmail(patientEmail, patientNoEmail)
         if ("error" in r) e.patientEmail = r.error
         else mail = r.email
@@ -299,34 +298,22 @@ export default function AppointmentModal({
         if (res.error) return setFormError(res.error)
         warning = res.warning
       }
-      onSaved(`${isEdit ? "Cita actualizada" : "Cita guardada"}: ${when}.${warning ? ` ${warning}` : ""}`, date)
+      let notice: string
+      if (isEdit && appointment) {
+        const moved = scheduledAt !== new Date(appointment.scheduled_at).toISOString() || duration !== appointment.duration_minutes
+        const first = appointment.patient.full_name.split(" ")[0]
+        notice = moved
+          ? `Cambiaste la cita de ${first} al ${when}.${appointment.patient.email ? ` Le avisamos a ${appointment.patient.email}.` : ""}`
+          : "Guardaste los cambios de la cita."
+      } else {
+        notice = `Cita guardada: ${when}.`
+      }
+      onSaved(`${notice}${warning ? ` ${warning}` : ""}`, date)
       onClose()
     })
   }
 
-  function handleCancelAppointment() {
-    if (!appointment) return
-    setFormError(null)
-    startRemove(async () => {
-      const res = await cancelAppointment(appointment.id)
-      if (res.error) return setFormError(res.error)
-      onSaved("Cita cancelada.")
-      onClose()
-    })
-  }
-
-  function handleDelete() {
-    if (!appointment) return
-    setFormError(null)
-    startRemove(async () => {
-      const res = await deleteAppointment(appointment.id)
-      if (res.error) return setFormError(res.error)
-      onSaved("Cita eliminada.")
-      onClose()
-    })
-  }
-
-  const title = isEdit ? "Editar cita" : tab === "new" ? "Agendar paciente nuevo" : "Nueva cita"
+  const title = isEdit ? "Cambiar cita" : tab === "new" ? "Agendar paciente nuevo" : "Nueva cita"
   const errId = (k: string) => `${uid}-${k}-error`
 
   return (
@@ -414,10 +401,11 @@ export default function AppointmentModal({
                     invalid={!!errors.patient}
                     describedBy={errors.patient ? errId("patient") : undefined}
                     labelledBy={`${uid}-patient-label`}
+                    locked={isEdit}
                   />
                   <FieldError id={errId("patient")} text={errors.patient} />
                 </div>
-                {patient && !patient.email && (
+                {patient && !patient.email && !isEdit && (
                   <div data-field="patientEmail" className="space-y-2 rounded-lg bg-warning-surface p-3">
                     <p className="flex items-start gap-2 text-sm text-warning">
                       <span aria-hidden="true" className="material-symbols-outlined text-[18px]! leading-none shrink-0">
@@ -548,7 +536,7 @@ export default function AppointmentModal({
             </div>
 
             {tab === "registered" && (
-              <div className="order-last flex flex-col md:order-none md:flex-1">
+              <div className="flex flex-col md:flex-1">
                 <label htmlFor={`${uid}-notes`} className={labelCls}>
                   Notas
                 </label>
@@ -632,7 +620,7 @@ export default function AppointmentModal({
                     onClick={() => setDuration(d.value)}
                     className={`h-11 rounded-full border px-4 text-sm font-semibold transition-colors ${
                       duration === d.value
-                        ? "border-primary bg-primary text-on-primary"
+                        ? "border-sidebar bg-sidebar text-on-primary"
                         : "border-outline-variant/40 bg-surface-container-lowest text-secondary hover:border-primary/40 hover:text-on-surface"
                     }`}
                   >
@@ -640,7 +628,7 @@ export default function AppointmentModal({
                   </button>
                 ))}
                 {!DURATIONS.some((d) => d.value === duration) && (
-                  <span className="flex h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-on-primary">
+                  <span className="flex h-11 items-center rounded-full bg-sidebar px-4 text-sm font-semibold text-on-primary">
                     {duration} min
                   </span>
                 )}
@@ -661,7 +649,7 @@ export default function AppointmentModal({
                     onClick={() => setReason(r)}
                     className={`h-11 rounded-full border px-4 text-sm font-semibold transition-colors ${
                       reason === r
-                        ? "border-primary bg-primary text-on-primary"
+                        ? "border-sidebar bg-sidebar text-on-primary"
                         : "border-outline-variant/40 bg-surface-container-lowest text-secondary hover:border-primary/40 hover:text-on-surface"
                     }`}
                   >
@@ -700,35 +688,12 @@ export default function AppointmentModal({
               {formError}
             </p>
           ) : isEdit ? (
-            <div className="flex flex-1 flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={handleCancelAppointment}
-                disabled={busyAction}
-                className="h-11 px-4 flex items-center gap-2 text-sm font-semibold text-secondary rounded-lg hover:bg-surface-container transition-colors"
-              >
-                {isRemoving ? "Cancelando…" : "Cancelar cita"}
-              </button>
-              {confirmingDelete ? (
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  disabled={busyAction}
-                  className="h-11 px-6 flex items-center justify-center gap-2 bg-error text-white font-semibold text-sm rounded-lg hover:brightness-110 active:scale-[0.98] transition-all"
-                >
-                  {isRemoving ? "Eliminando…" : "Sí, eliminar"}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmingDelete(true)}
-                  disabled={busyAction}
-                  className="h-11 px-4 flex items-center gap-2 text-sm font-semibold text-error rounded-lg hover:bg-error-container/40 transition-colors"
-                >
-                  Eliminar
-                </button>
-              )}
-            </div>
+            <p className="flex flex-1 items-center gap-2 text-sm text-secondary">
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px]! leading-none text-primary">
+                mail
+              </span>
+              {editNote}
+            </p>
           ) : (
             <p className="flex flex-1 items-center gap-2 text-sm text-secondary">
               <span aria-hidden="true" className="material-symbols-outlined text-[18px]! leading-none text-primary">
@@ -744,7 +709,7 @@ export default function AppointmentModal({
               disabled={busyAction}
               className="h-11 flex-1 px-6 flex items-center justify-center gap-2 border border-primary text-primary font-semibold text-sm rounded-lg hover:bg-primary/5 transition-colors disabled:opacity-50 md:flex-none"
             >
-              Cerrar
+              Cancelar
             </button>
             <button
               type="button"
