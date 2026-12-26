@@ -95,6 +95,15 @@ export default function GoogleModals({
             ))}
           </ul>
           <p className="text-secondary">Te llevamos a Google para que elijas tu cuenta y des el permiso. Después vuelves a la agenda.</p>
+          {/* Con la conexión rota también se puede dejar de usar Google sin reconectar. */}
+          {broken && (
+            <div className="flex flex-wrap items-center justify-between gap-x-2 rounded-lg bg-surface-container-low pl-3">
+              <span className="text-secondary">¿Ya no quieres usar Google Calendar?</span>
+              <button type="button" onClick={onAskDisconnect} className={dangerGhostBtn}>
+                Desconectar
+              </button>
+            </div>
+          )}
         </div>
       </Modal>
     )

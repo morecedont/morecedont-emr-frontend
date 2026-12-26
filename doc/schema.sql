@@ -314,6 +314,8 @@ CREATE TABLE "treatment_items" (
     "item_number" INTEGER NOT NULL,
     "description" TEXT NOT NULL,
     "cost" DECIMAL(12,2) NOT NULL DEFAULT 0,
+    -- Quién lo escribió: solo su autor ve el costo (scripts/sql/2026-12-precios-por-autor.sql).
+    "created_by" UUID NOT NULL,
 
     CONSTRAINT "treatment_items_pkey" PRIMARY KEY ("id")
 );
@@ -329,6 +331,8 @@ CREATE TABLE "treatment_payments" (
     "payment" DECIMAL(12,2) NOT NULL DEFAULT 0,
     "balance" DECIMAL(12,2) GENERATED ALWAYS AS (cost - payment) STORED,
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    -- Quién lo registró: solo su autor ve los montos.
+    "created_by" UUID NOT NULL,
 
     CONSTRAINT "treatment_payments_pkey" PRIMARY KEY ("id")
 );
@@ -447,6 +451,8 @@ CREATE UNIQUE INDEX "treatment_items_medical_history_id_item_number_key" ON "tre
 
 -- CreateIndex
 CREATE INDEX "idx_treatment_payments_history" ON "treatment_payments"("medical_history_id");
+CREATE INDEX "idx_treatment_items_history_author" ON "treatment_items"("medical_history_id", "created_by");
+CREATE INDEX "idx_treatment_payments_history_author" ON "treatment_payments"("medical_history_id", "created_by");
 
 -- CreateIndex
 CREATE INDEX "idx_endodontic_canals_endodontic" ON "endodontic_canals"("endodontic_id");
@@ -527,6 +533,8 @@ ALTER TABLE "treatment_items" ADD CONSTRAINT "treatment_items_medical_history_id
 
 -- AddForeignKey
 ALTER TABLE "treatment_payments" ADD CONSTRAINT "treatment_payments_medical_history_id_fkey" FOREIGN KEY ("medical_history_id") REFERENCES "medical_histories"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
+ALTER TABLE "treatment_items" ADD CONSTRAINT "treatment_items_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "profiles"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
+ALTER TABLE "treatment_payments" ADD CONSTRAINT "treatment_payments_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "profiles"("id") ON DELETE NO ACTION ON UPDATE NO ACTION;
 
 -- AddForeignKey
 ALTER TABLE "endodontic_canals" ADD CONSTRAINT "endodontic_canals_endodontic_id_fkey" FOREIGN KEY ("endodontic_id") REFERENCES "endodontics"("id") ON DELETE CASCADE ON UPDATE NO ACTION;

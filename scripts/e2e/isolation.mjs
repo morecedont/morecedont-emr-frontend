@@ -24,7 +24,7 @@ const one = async (sql, args) => (await q(sql, args))[0]
 const P = (await one(`insert into patients (full_name, created_by, current_doctor_id, occupation) values ($1, $2, $2, 'Docente') returning id`, [NAME, A])).id
 const H = (await one(`insert into medical_histories (patient_id, doctor_id, status) values ($1, $2, 'active') returning id`, [P, A])).id
 const H2 = (await one(`insert into medical_histories (patient_id, doctor_id, status) values ($1, $2, 'draft') returning id`, [P, A])).id
-await q(`insert into treatment_items (medical_history_id, item_number, description) values ($1, 1, 'Limpieza')`, [H])
+await q(`insert into treatment_items (medical_history_id, item_number, description, created_by) values ($1, 1, 'Limpieza', $2)`, [H, A])
 const ATT = (await one(`insert into attachments (medical_history_id, file_url) values ($1, $2) returning id`, [H, `${A}/${P}/${H}/1_rx.png`])).id
 const C = (await one(`insert into clinics (name, created_by) values ('Clínica Aislamiento E2E', $1) returning id`, [A])).id
 await q(`insert into doctor_clinics (doctor_id, clinic_id) values ($1, $3), ($2, $3)`, [A, B, C])
@@ -181,7 +181,7 @@ check("después: el B entra a la historia", allowed(await get(b, PAGES.historia)
 // El A entra a la ficha solo por la historia que creó: ve esa, en modo lectura, y
 // nada de lo que agregue el B.
 const H4 = (await one(`insert into medical_histories (patient_id, doctor_id, status) values ($1, $2, 'active') returning id`, [P, B])).id
-await q(`insert into treatment_items (medical_history_id, item_number, description) values ($1, 1, 'Tratamiento nuevo del B')`, [H4])
+await q(`insert into treatment_items (medical_history_id, item_number, description, created_by) values ($1, 1, 'Tratamiento nuevo del B', $2)`, [H4, B])
 await q(`insert into attachments (medical_history_id, file_url, description) values ($1, $2, 'radiografia-del-B')`, [H4, `${B}/${P}/${H4}/2_rx-del-b.png`])
 const fichaA = await get(a, PAGES.ficha)
 check("después: el A entra a la ficha", allowed(fichaA))

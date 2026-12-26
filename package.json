@@ -21,6 +21,8 @@
     "better-auth": "1.7.29",
     "date-fns": "^3.6.0",
     "googleapis": "^171.4.0",
+    "jspdf": "4.2.1",
+    "jspdf-autotable": "5.0.9",
     "next": "16.4.6",
     "prisma": "^6.19.2",
     "qrcode": "^1.5.4",

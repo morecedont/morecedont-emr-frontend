@@ -32,8 +32,10 @@ export default async function EditHistoryPage({
         },
         orderBy: { created_at: "asc" },
       },
-      treatment_items: { orderBy: { item_number: "asc" } },
-      treatment_payments: { orderBy: { payment_date: "asc" } },
+      // Cada doctor edita solo sus tratamientos y pagos, con sus montos: los de
+      // otros no se le mandan (ver canSeeAmount y saveTreatmentPlan).
+      treatment_items: { where: { created_by: profile.id }, orderBy: { item_number: "asc" } },
+      treatment_payments: { where: { created_by: profile.id }, orderBy: { payment_date: "asc" } },
     },
   })
 

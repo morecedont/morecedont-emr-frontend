@@ -18,8 +18,9 @@ export async function addPayment(
   const profile = await requireActiveProfile()
   if (!profile) return { error: "No autorizado" }
 
-  // Cobra el doctor actual del paciente (o quien tiene acceso "edit"), no quien creó
-  // la historia: después de un traspaso el doctor anterior ya no registra pagos.
+  // Registra pagos quien edita la historia (doctor actual o acceso "edit"), no quien
+  // la creó: después de un traspaso el doctor anterior ya no registra pagos. El pago
+  // queda a su nombre y sus montos los ve solo él (ver canSeeAmount).
   const history = await prisma.medical_histories.findFirst({
     where: editableHistoryWhere(medicalHistoryId, profile.id),
     select: { id: true },
@@ -30,6 +31,7 @@ export async function addPayment(
     await prisma.treatment_payments.create({
       data: {
         medical_history_id: medicalHistoryId,
+        created_by: profile.id,
         payment_date: new Date(data.date),
         tooth_unit: data.toothUnit || null,
         clinical_activity: data.clinicalActivity,

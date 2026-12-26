@@ -1,6 +1,7 @@
 "use client"
 
-import AccountMenu from "./AccountMenu"
+import Link from "next/link"
+import { initials } from "@/lib/initials"
 
 interface TopBarProps {
   onMenuClick: () => void
@@ -10,8 +11,9 @@ interface TopBarProps {
   doctorRole: string | null
 }
 
-// Barra superior solo en celular: abre el menú, lleva el logo y la cuenta.
-// Desde 768 px el menú lateral está a la vista y no hay barra.
+// Barra superior solo en celular: abre el menú, lleva el logo y el avatar, que va a Mi perfil
+// (Cerrar sesión queda en la cuenta, al pie del menú). Desde 768 px el menú lateral está a la
+// vista y no hay barra.
 export default function TopBar({ onMenuClick, pendingRequests, doctorName, doctorRole }: TopBarProps) {
   return (
     <header className="sticky top-0 z-20 flex items-center gap-3 bg-navy px-3.5 py-2.5 text-on-primary md:hidden">
@@ -41,9 +43,18 @@ export default function TopBar({ onMenuClick, pendingRequests, doctorName, docto
         <span className="truncate font-display text-[17px] font-extrabold">Morecedont</span>
       </div>
 
-      <div className="ml-auto">
-        <AccountMenu variant="avatar" doctorName={doctorName} doctorRole={doctorRole} />
-      </div>
+      <Link
+        href="/perfil"
+        aria-label={`Mi perfil: ${doctorName}${doctorRole ? `, ${doctorRole}` : ""}`}
+        className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform active:scale-95"
+      >
+        <span
+          aria-hidden="true"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-sm font-bold text-on-primary ring-2 ring-brand-soft/60"
+        >
+          {initials(doctorName)}
+        </span>
+      </Link>
     </header>
   )
 }
