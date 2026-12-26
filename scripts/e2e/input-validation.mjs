@@ -17,7 +17,7 @@ await warmUp("/login", "/configurar-2fa")
 
 const P = (await one(`insert into patients (full_name, created_by, current_doctor_id, occupation) values ($1, $2, $2, 'Docente') returning id`, [NAME, A])).id
 const H = (await one(`insert into medical_histories (patient_id, doctor_id, status) values ($1, $2, 'active') returning id`, [P, A])).id
-await q(`insert into treatment_items (medical_history_id, item_number, description) values ($1, 1, 'Limpieza')`, [H])
+await q(`insert into treatment_items (medical_history_id, item_number, description, created_by) values ($1, 1, 'Limpieza', $2)`, [H, A])
 
 const a = (await loginWithNewTwoFactor(DOCTOR)).j
 const EDIT = `/patients/${P}/history/${H}/edit`
