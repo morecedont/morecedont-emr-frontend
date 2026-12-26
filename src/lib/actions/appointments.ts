@@ -18,6 +18,7 @@ import {
   type CalendarEventInput,
 } from "@/lib/google/calendar"
 import { resolvePatientEmail } from "@/lib/patient-email"
+import { appointmentEventText } from "@/lib/google/event-text"
 import { parseInput } from "@/lib/schemas/common"
 import {
   PATIENT_LABELS,
@@ -108,7 +109,11 @@ async function logSync(
   }
 }
 
-/** Arma el cuerpo del evento de calendario desde los datos de la cita. */
+/**
+ * Arma el cuerpo del evento de calendario desde los datos de la cita. Sin el
+ * nombre completo ni el tratamiento: el calendario de Google es de un tercero y se
+ * comparte (ver lib/calendar-event-text.ts).
+ */
 function buildEventInput(a: {
   scheduled_at: Date
   duration_minutes: number
@@ -116,8 +121,7 @@ function buildEventInput(a: {
   patient: { full_name: string; email: string | null }
 }): CalendarEventInput {
   return {
-    summary: `Cita: ${a.patient.full_name}`,
-    description: a.treatment_type ?? undefined,
+    ...appointmentEventText(a.patient.full_name),
     startISO: a.scheduled_at.toISOString(),
     durationMinutes: a.duration_minutes,
   }

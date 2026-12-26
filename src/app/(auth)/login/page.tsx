@@ -7,9 +7,9 @@ export const metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reset?: string | string[] }>
+  searchParams: Promise<{ reset?: string | string[]; next?: string | string[] }>
 }) {
-  const { reset } = await searchParams
+  const { reset, next } = await searchParams
 
   return (
     <div className="bg-geometric min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
@@ -61,7 +61,7 @@ export default async function LoginPage({
               <span>Listo, tu contraseña cambió. Inicia sesión con la nueva.</span>
             </div>
           )}
-          <LoginForm />
+          <LoginForm next={typeof next === "string" ? next : undefined} />
 
           {/* Divider */}
           <div className="relative my-7 hidden">

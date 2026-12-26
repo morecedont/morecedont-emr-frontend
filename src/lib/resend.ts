@@ -138,6 +138,69 @@ export async function sendRejectionEmail(opts: { to: string; name: string; reaso
   await sendAccountEmail(opts.to, "Tu solicitud en Morecedont no fue aprobada", html, opts.loginUrl)
 }
 
+// Un admin suspendió la cuenta: no puede entrar hasta que la reactiven.
+export async function sendSuspensionEmail(opts: { to: string; name: string; reason?: string | null; supportUrl: string }) {
+  const html = renderAccountEmail({
+    title: "Tu cuenta está suspendida",
+    paragraphs: [
+      `Hola, ${opts.name}.`,
+      "Un administrador suspendió tu cuenta de Morecedont. Mientras esté suspendida no puedes entrar ni ver pacientes. Cerramos todas tus sesiones abiertas.",
+      ...(opts.reason ? [`Motivo: ${opts.reason}`] : []),
+      "Si crees que es un error, escríbenos a soporte@morecedont.online.",
+    ],
+    cta: { label: "Escribir a soporte", url: opts.supportUrl },
+    footnote: "Recibes este correo porque tienes una cuenta en Morecedont con esta dirección.",
+  })
+  await sendAccountEmail(opts.to, "Tu cuenta de Morecedont está suspendida", html, opts.supportUrl)
+}
+
+// Un admin reactivó la cuenta suspendida.
+export async function sendReactivationEmail(opts: { to: string; name: string; loginUrl: string }) {
+  const html = renderAccountEmail({
+    title: "Tu cuenta está activa de nuevo",
+    paragraphs: [
+      `Hola, ${opts.name}.`,
+      "Un administrador reactivó tu cuenta de Morecedont. Ya puedes entrar con tu contraseña y el código de tu app de autenticación.",
+    ],
+    cta: { label: "Iniciar sesión", url: opts.loginUrl },
+    footnote: "Recibes este correo porque tienes una cuenta en Morecedont con esta dirección.",
+  })
+  await sendAccountEmail(opts.to, "Tu cuenta de Morecedont está activa de nuevo", html, opts.loginUrl)
+}
+
+// Aviso de seguridad a un admin: una cuenta se bloqueó por códigos 2FA incorrectos
+// o superó el límite de intentos de login. Sin datos clínicos.
+export async function sendSecurityAlertEmail(opts: {
+  to: string
+  adminName: string
+  kind: "two_factor_locked" | "login_limit"
+  accountName: string
+  accountEmail: string
+  ip: string | null
+  adminUrl: string
+}) {
+  const what =
+    opts.kind === "two_factor_locked"
+      ? "se bloqueó 15 minutos por 10 códigos de verificación incorrectos seguidos. Quien lo intentó ya tenía la contraseña."
+      : "superó el límite de intentos de inicio de sesión (8 contraseñas incorrectas en 15 minutos)."
+  const html = renderAccountEmail({
+    title: "Alerta de seguridad en Morecedont",
+    paragraphs: [
+      `Hola, ${opts.adminName}.`,
+      `La cuenta de ${opts.accountName} (${opts.accountEmail}) ${what}`,
+      ...(opts.ip ? [`Los intentos vinieron de la IP ${opts.ip}.`] : []),
+      "Si la persona no fue, llámala a su teléfono. Puedes reiniciar su verificación o suspender la cuenta desde Solicitudes.",
+    ],
+    cta: { label: "Ir a Solicitudes", url: opts.adminUrl },
+    footnote: "Recibes este correo porque eres administrador de Morecedont. Como mucho llega un aviso por cuenta cada hora.",
+  })
+  const subject =
+    opts.kind === "two_factor_locked"
+      ? "Alerta: una cuenta se bloqueó por códigos incorrectos"
+      : "Alerta: una cuenta superó el límite de intentos de inicio de sesión"
+  await sendAccountEmail(opts.to, subject, html, opts.adminUrl)
+}
+
 // Alguien intentó registrarse con un correo que ya tiene cuenta. El formulario
 // responde igual que con un correo nuevo; el aviso le llega solo al dueño.
 export async function sendExistingAccountEmail(opts: { to: string; name: string; loginUrl: string; resetUrl: string }) {

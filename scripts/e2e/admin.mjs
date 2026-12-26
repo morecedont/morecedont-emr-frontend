@@ -40,7 +40,7 @@ const state = (await q(
   [target]
 ))[0]
 check("borra el secreto y cierra sus sesiones", !state.two_factor_enabled && state.tf === 0 && state.sessions === 0, JSON.stringify(state))
-check("la sesión vieja ya no entra", (await get(doctora.j, "/dashboard")).location === "/login")
+check("la sesión vieja ya no entra", (await get(doctora.j, "/dashboard")).location?.startsWith("/login"))
 const after = await mailsTo(DOCTORA, "Se reinició")
 if (after !== null) check("le llega el correo", after === before + 1)
 

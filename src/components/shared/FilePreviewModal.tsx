@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import Image from "next/image"
 import type { AttachmentRecord } from "@/lib/actions/attachments"
 import { getFileCategory } from "@/lib/storage-utils"
+import { downloadAttachment, freshAttachmentUrl } from "./attachment-url"
 
 interface FilePreviewModalProps {
   isOpen: boolean
@@ -31,7 +32,21 @@ export default function FilePreviewModal({
     return () => window.removeEventListener("keydown", handleKey)
   }, [isOpen, file, allFiles]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // URL nueva cada vez que se abre un archivo (las firmadas vencen en 10 minutos).
+  const [fresh, setFresh] = useState<{ id: string; url: string | null } | null>(null)
+  useEffect(() => {
+    if (!isOpen || !file) return
+    let cancelled = false
+    freshAttachmentUrl(file.id, file.signedUrl).then((url) => {
+      if (!cancelled) setFresh({ id: file.id, url })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, file?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!isOpen || !file) return null
+  const url = fresh?.id === file.id ? fresh.url : file.signedUrl
 
   const category = getFileCategory(file.fileType, file.fileName)
   const previewableFiles = allFiles?.filter((f) => {
@@ -54,11 +69,8 @@ export default function FilePreviewModal({
   }
 
   function handleDownload() {
-    if (!file?.signedUrl) return
-    const a = document.createElement("a")
-    a.href = file.signedUrl
-    a.download = file.fileName
-    a.click()
+    if (!file) return
+    void downloadAttachment(file)
   }
 
   return (
@@ -78,7 +90,7 @@ export default function FilePreviewModal({
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {file.signedUrl && (
+            {url && (
               <button
                 aria-label="Descargar archivo"
                 onClick={handleDownload}
@@ -102,9 +114,9 @@ export default function FilePreviewModal({
 
         {/* Content */}
         <div className="flex-1 overflow-auto flex items-center justify-center bg-surface-container-lowest min-h-0">
-          {category === "image" && file.signedUrl && (
+          {category === "image" && url && (
             <Image
-              src={file.signedUrl}
+              src={url}
               alt={file.fileName}
               width={0}
               height={0}
@@ -114,9 +126,9 @@ export default function FilePreviewModal({
             />
           )}
 
-          {category === "pdf" && file.signedUrl && (
+          {category === "pdf" && url && (
             <iframe
-              src={file.signedUrl}
+              src={url}
               title={file.fileName}
               className="w-full h-[80vh] border-0"
             />
@@ -133,7 +145,7 @@ export default function FilePreviewModal({
               <p className="text-xs text-secondary">
                 Descarga el archivo para visualizarlo con tu visor DICOM.
               </p>
-              {file.signedUrl && (
+              {url && (
                 <button
                   onClick={handleDownload}
                   className="h-11 px-6 flex items-center gap-2 bg-sidebar-active text-white font-bold rounded-lg shadow-lg shadow-blue-500/20 hover:bg-sidebar-active/90 transition-all"
@@ -147,7 +159,7 @@ export default function FilePreviewModal({
             </div>
           )}
 
-          {!file.signedUrl && (
+          {!url && (
             <div className="flex flex-col items-center gap-3 p-8 text-center">
               <span className="material-symbols-outlined text-[48px] text-secondary">
                 broken_image

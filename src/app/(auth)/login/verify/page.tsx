@@ -9,7 +9,12 @@ export const metadata = {
 
 // Segundo paso del login. Solo se llega aquí con la cookie del desafío 2FA que
 // deja signIn (vence a los 10 minutos); sin ella hay que volver a empezar.
-export default async function TwoFactorLoginPage() {
+export default async function TwoFactorLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>
+}) {
+  const { next } = await searchParams
   const store = await cookies()
   // "better-auth.two_factor", con "__Secure-" delante en https.
   const hasChallenge = store.getAll().some((c) => c.name.endsWith("better-auth.two_factor"))
@@ -29,7 +34,7 @@ export default async function TwoFactorLoginPage() {
               Abre tu app de autenticación y escribe el código de 6 dígitos de Morecedont.
             </p>
           </div>
-          <TwoFactorLoginForm />
+          <TwoFactorLoginForm next={typeof next === "string" ? next : undefined} />
         </>
       ) : (
         <div role="alert" className="flex flex-col items-center text-center gap-3">

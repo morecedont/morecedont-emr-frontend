@@ -168,7 +168,7 @@ morecedont-emr-frontend/
 | `two_factor` | Secreto TOTP y códigos de respaldo **cifrados con `BETTER_AUTH_SECRET`**, más el contador de fallos y el bloqueo. |
 | `rate_limit` | Límite de intentos de las actions de auth (clave con hash, contador y vencimiento). |
 | `audit_log` | Acciones de admin y eventos de seguridad (`actor_id`, `action`, `target_id`, `metadata`, `ip`). Sin FK, sin datos clínicos. |
-| `profiles` | Extiende `user` 1:1. Campos: `full_name`, `email`, `phone`, `role` (`doctor`/`admin`), `status` (`pending`/`active`/`rejected`, String con default `'pending'`), `license_number`, `specialty`, `rejection_reason`. |
+| `profiles` | Extiende `user` 1:1. Campos: `full_name`, `email`, `phone`, `role` (`doctor`/`admin`), `status` (`pending`/`active`/`rejected`/`suspended`, String con default `'pending'` y CHECK en la base), `license_number`, `specialty`, `rejection_reason` (motivo del rechazo o de la suspensión). |
 | `clinics` | Clínicas de cada doctor: **`created_by` es el dueño** y solo él la ve, la elige, la edita y la elimina (no se comparten). Índice único `(created_by, lower(name))`. Reglas en `src/lib/clinic-rules.ts`; `isOwnClinic` en `src/lib/clinic-access.ts`. |
 | `doctor_clinics` | Legado: una fila por clínica, la del dueño. Ya no sirve para unirse a la clínica de otro doctor (no hay `associateClinic`). |
 | `patients` | Paciente. `created_by` = quien lo creó; **`current_doctor_id` = doctor dueño actual: es el control de acceso al paciente.** `status` (`patient_status`), `approximate_age`, `referred_by`, `occupation`, y el contacto de emergencia (`emergency_contact_name`, `_relation`, `_phone`; en una base anterior, `scripts/sql/2026-12-contacto-emergencia.sql` antes de deployar). `medical_histories.emergency_contact` quedó sin uso. |
@@ -237,13 +237,16 @@ Estados del perfil:
 - `pending` → el proxy fuerza `/register/pending`.
 - `rejected` → el proxy fuerza `/register/rejected` (con `rejection_reason` opcional).
 - `active` → si no tiene 2FA, solo `/configurar-2fa`; con 2FA, acceso normal.
+- `suspended` → el proxy fuerza `/cuenta-suspendida` (con el motivo, si hay). Lo pone un admin con `suspendDoctor(id, motivo, contraseña)` y lo quita `reactivateDoctor(id, contraseña)` (`src/lib/actions/admin.ts`): piden la contraseña del admin, suspender cierra todas las sesiones y los dispositivos de confianza de la cuenta, mandan correo y quedan en `audit_log`. Sus pacientes se quedan con él hasta que un admin los traspase. En una base anterior, antes de deployar, se corre `scripts/sql/2026-12-estado-suspendido.sql` (rollback en `-rollback.sql`). Los botones de `/solicitudes` son del rediseño.
 
-> El paso pending → active/rejected lo hace un **admin desde `/solicitudes`** (`approveDoctor` / `rejectDoctor` en `src/lib/actions/admin.ts`, ambos verifican `profile.role === "admin"`). Al aprobar se manda el email de bienvenida con Resend (`sendWelcomeEmail`, remitente `noreply@morecedont.online`); si el email falla, la aprobación no se revierte. Al rechazar se manda `sendRejectionEmail`, con el motivo si el admin escribió uno, solo si el doctor confirmó su correo; si falla, el rechazo no se revierte, y una solicitud ya rechazada no se puede volver a rechazar. El sidebar muestra cuántas solicitudes esperan (`getPendingRequestsCount`).
+> El paso pending → active/rejected lo hace un **admin desde `/solicitudes`** (`approveDoctor` / `rejectDoctor` en `src/lib/actions/admin.ts`, ambos verifican `profile.role === "admin"`). Al aprobar se manda el email de bienvenida con Resend (`sendWelcomeEmail`, remitente `noreply@morecedont.online`); si el email falla, la aprobación no se revierte. Al rechazar se manda `sendRejectionEmail`, con el motivo si el admin escribió uno, solo si el doctor confirmó su correo; si falla, el rechazo no se revierte, y una solicitud ya rechazada no se puede volver a rechazar. `rejectDoctor` es solo para solicitudes `pending`: una cuenta activa se suspende; `approveDoctor` no reactiva una cuenta suspendida. El sidebar muestra cuántas solicitudes esperan (`getPendingRequestsCount`).
 
 ### Login y 2FA
 
 - `signIn(email, password)`: con 2FA activo no crea sesión; deja una cookie de desafío (10 min) y lleva a `/login/verify`. Un dispositivo de confianza entra directo.
-- `verifyTwoFactorLogin({ code, method: "totp" | "backup", trustDevice })`: 5 intentos por desafío; 10 fallos seguidos bloquean la cuenta 15 min. "Confiar en este dispositivo" dura 30 días. Cada código de respaldo sirve una vez.
+- `verifyTwoFactorLogin({ code, method: "totp" | "backup", trustDevice })`: 5 intentos por desafío; 10 fallos seguidos bloquean la cuenta 15 min. "Confiar en este dispositivo" dura 7 días (salta solo el código, nunca la contraseña). Cada código de respaldo sirve una vez.
+- **Duración de la sesión** (`src/lib/session-rules.ts`): se cierra después de **1 hora sin uso** y, aunque se use, a las **12 horas** del login. La hora sin uso la renueva `proxy.ts` (base y cookie, como mucho cada 5 minutos), porque en las páginas (RSC) no se pueden escribir cookies; el tope de 12 horas lo aplican `proxy.ts` y `getSession()`. Al vencer, el proxy manda a `/login?next=<página>` y el login vuelve ahí (`safeNextPath`: solo rutas internas).
+- Sesiones abiertas: `listMySessions()` y `revokeOtherSessions(contraseña)` en `src/lib/actions/profile.ts` (cerrar las demás también olvida los dispositivos de confianza y queda en `audit_log`). La tarjeta de `/perfil` que las usa es del rediseño.
 - `/configurar-2fa` (`src/lib/actions/two-factor.ts`): contraseña → QR → primer código → códigos de respaldo. Es obligatorio para toda cuenta activa.
 - En `/perfil`: generar códigos de respaldo nuevos o cambiar de app/teléfono (borra la configuración y vuelve a `/configurar-2fa`). Ambas piden la contraseña.
 - Si alguien pierde el teléfono y los códigos: un admin usa "Reiniciar 2FA" en `/solicitudes` (`resetTwoFactor`, pide la contraseña del admin). Borra el secreto, los dispositivos de confianza y las sesiones de esa cuenta, y le manda un correo.
@@ -256,7 +259,7 @@ Estados del perfil:
 
 ### Límite de intentos (`src/lib/rate-limit.ts` + `enforceRateLimit` en `src/lib/audit.ts`)
 
-Tabla `rate_limit`, contador atómico por clave (la clave guarda un hash, no el correo ni la IP). La IP sale de `src/lib/client-ip.ts`, que solo confía en lo que pone el hosting (ver `TRUSTED_PROXY_HOPS` y `CLIENT_IP_HEADER` en §9). Pasado el límite la action responde "Demasiados intentos. Espera N minutos…" y la primera vez queda en `audit_log`.
+Tabla `rate_limit`, contador atómico por clave (la clave guarda un hash, no el correo ni la IP). La IP sale de `src/lib/client-ip.ts`, que solo confía en lo que pone el hosting (ver `TRUSTED_PROXY_HOPS` y `CLIENT_IP_HEADER` en §9). Pasado el límite la action responde "Demasiados intentos. Espera N minutos…" y la primera vez queda en `audit_log`. Si es el límite de login de un correo con cuenta, o una cuenta se bloquea por el 2FA, cada admin activo recibe un correo (`src/lib/security-alerts.ts`, como mucho uno por cuenta y tipo cada hora).
 
 | Acción | Límite |
 |---|---|
@@ -274,7 +277,7 @@ Tabla `rate_limit`, contador atómico por clave (la clave guarda un hash, no el 
 `matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"]`. Corre en Node: lee la sesión con `auth.api.getSession` (solo si hay cookie) y `profiles.status` con Prisma.
 
 1. Sin sesión → permite `/`, `/login`, `/login/verify`, `/register`, `/register/verify`, `/forgot-password`, `/reset-password`. El resto redirige a `/login`.
-2. `status=pending` → `/register/pending`. `status=rejected` → `/register/rejected`. Sin fila de perfil cuenta como `pending`.
+2. `status=pending` → `/register/pending`. `status=rejected` → `/register/rejected`. `status=suspended` → `/cuenta-suspendida`. Sin fila de perfil cuenta como `pending`.
 3. Activa sin 2FA → solo `/configurar-2fa` (y la landing).
 4. Activa con 2FA → las páginas de login, registro y estado redirigen a `/dashboard`.
 
@@ -289,7 +292,7 @@ Es un filtro de navegación. La autorización real la hacen `requireActiveProfil
 
 ### Registro de auditoría (`src/lib/audit.ts`)
 
-`audit({ action, actorId, targetId, metadata })` escribe en `audit_log` con la IP. Hoy registra: aprobar y rechazar doctores, reinicio de 2FA por un admin, 2FA activado, códigos nuevos, reinicio propio, cambio y reset de contraseña, bloqueo del 2FA y límite superado. Nunca guardar datos clínicos, contraseñas, códigos ni tokens en `metadata`. Si falla, no corta la acción.
+`audit({ action, actorId, targetId, metadata })` escribe en `audit_log` con la IP. Hoy registra: aprobar y rechazar doctores, reinicio de 2FA por un admin, 2FA activado, códigos nuevos, reinicio propio, cambio y reset de contraseña, bloqueo del 2FA y límite superado. Nunca guardar datos clínicos, contraseñas, códigos ni tokens en `metadata`. Si falla, no corta la acción. **Lecturas de pacientes:** `auditRead()` anota quién abre la ficha, una historia, la galería o un archivo (`target_id` = paciente, solo ids en `metadata`, con `after()` y sin repetir la misma lectura dentro de 10 minutos; reglas en `src/lib/read-audit-rules.ts`). Una página o action nueva que muestre datos de un paciente lo llama después de comprobar el acceso. Consultas para el admin en `doc/consultas-auditoria.md`.
 
 ## 6. Componentes clave
 
@@ -315,7 +318,7 @@ Es un filtro de navegación. La autorización real la hacen `requireActiveProfil
 
 - `/agenda` lista y gestiona citas (`appointments.ts`: `createAppointment`, `scheduleNewPatient` (registro mínimo de paciente nuevo + cita), `updateAppointment`, `cancelAppointment`, `deleteAppointment`, `syncPendingAppointments`).
 - Conexión: `/api/google/auth` arma la URL con un `state` firmado (`signState`, HMAC con `AUTH_SECRET`); `/api/google/callback` exige sesión, verifica el `state` contra el doctor, intercambia el código y guarda los tokens cifrados en `doctor_google_tokens`. Errores → `/agenda?google=error`.
-- Cada cita se replica como evento (`lib/google/calendar.ts`) y deja traza en `appointment_sync_log`; si la conexión está rota se muestra en la UI (`SyncStatusIndicator`) en vez de fallar en silencio.
+- Cada cita se replica como evento (`lib/google/calendar.ts`) con el título "Cita Morecedont · J. P." (iniciales) y un link a la agenda: **nunca el nombre completo ni el tratamiento** (`lib/calendar-event-text.ts`), porque el calendario es de un tercero y se comparte. Los eventos viejos toman el texto nuevo al editarse la cita. Cada operación deja traza en `appointment_sync_log`; si la conexión está rota se muestra en la UI (`SyncStatusIndicator`) en vez de fallar en silencio.
 
 ### Dashboard shell — `src/app/(dashboard)/components/`
 
@@ -404,8 +407,8 @@ El hook `.claude/hooks/responsive-check.sh` (PostToolUse) valida y **bloquea** l
 - **Bucket único:** `clinical-records`, privado (constante `BUCKET` en `src/lib/storage.ts`, también `STORAGE_BUCKET` en `storage-utils.ts`).
 - **Acceso solo desde el servidor con la service role** (`SUPABASE_SERVICE_ROLE_KEY`, en `src/lib/storage.ts`, que es `server-only`). Con Better Auth no hay sesión de Supabase: las políticas de `storage.objects` con `auth.uid()` ya no aplican, y el control de acceso está en cada Server Action.
 - **Path convention:** `{doctorId}/{patientId}/{historyId}/{timestamp}_{nombre_sanitizado}`. La arma el servidor con `buildStoragePath()` (sanitiza a `[a-zA-Z0-9._-]`, lowercase), siempre con el doctor de la sesión.
-- **Subida en dos pasos:** `createAttachmentUpload` valida que la historia sea de un paciente del doctor (`current_doctor_id`), el tipo y el tamaño, arma la ruta y devuelve una URL firmada de subida (2 h, sin pisar archivos). El navegador sube a esa URL sin claves de Supabase. Después `saveAttachment` comprueba que la ruta sea de su carpeta y que el archivo esté en el bucket, y registra el row en `attachments` con `file_url = path` (NO la URL pública).
-- **Lectura:** server-only via `getSignedUrl(path)` o `getSignedUrls(paths[])`. Las signed URLs expiran en **3600 s (1 hora)**.
+- **Subida en dos pasos:** `createAttachmentUpload` valida que la historia sea de un paciente del doctor (`current_doctor_id`), el tipo y el tamaño, arma la ruta y devuelve una URL firmada de subida (2 h, sin pisar archivos). El navegador sube a esa URL sin claves de Supabase. Después `saveAttachment` comprueba que la ruta sea de su carpeta y que el archivo esté en el bucket, lee sus primeros bytes para saber el tipo real (`detectFileType`: JPG, PNG, WEBP, PDF o DICOM; si no coincide, lo borra del bucket y no lo registra) y registra el row en `attachments` con `file_url = path` (NO la URL pública) y el tipo detectado.
+- **Lectura:** server-only via `getSignedUrl(path)` o `getSignedUrls(paths[])`. Las signed URLs expiran en **600 s (10 minutos)**. "Ver" y "Bajar" piden una nueva con `getAttachmentUrl(attachmentId)`, que vuelve a revisar el acceso: a quien le quitaron el acceso ya no le sirve.
 - **Borrado:** `deleteStorageFile(path)` + `prisma.attachments.delete()`. Solo el doctor actual del paciente (validación en `deleteAttachment`).
 - **Tipos permitidos:** `image/jpeg`, `image/png`, `image/webp`, `application/pdf`, `application/dicom`, `application/octet-stream`, `.dcm` (extensión). Lista en `ALLOWED_UPLOAD_TYPES` (`storage-utils.ts`).
 - **Tamaño máx:** 150 MB por archivo (`MAX_UPLOAD_BYTES`; el bucket tiene el mismo límite).
@@ -458,7 +461,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 2. **Nunca reintroducir NextAuth ni Supabase Auth.** La autenticación es Better Auth (`src/lib/auth.ts`). `AUTH_URL` es residual, pero **`AUTH_SECRET` no**: ver regla 14.
 3. **Nunca tocar tablas del schema `auth`** desde Prisma (users, sessions, mfa_*, oauth_*…). Son de Supabase Auth, que ya no se usa; las cuentas están en `public.user`.
 4. **Nunca deshabilitar RLS** para resolver un "permission denied". Las tablas de `public` tienen RLS activo en producción. Prisma entra con el rol de la conexión; Storage, con la service role solo en `src/lib/storage.ts`.
-5. **Nunca subir archivos con URLs públicas.** El bucket `clinical-records` es privado — siempre signed URLs (1 h).
+5. **Nunca subir archivos con URLs públicas.** El bucket `clinical-records` es privado — siempre signed URLs (10 min).
 6. **Nunca guardar URLs absolutas en `attachments.file_url`** — siempre el path relativo del bucket.
 7. **Nunca crear `app/api/*` route handlers para mutaciones.** Usar Server Actions en `src/lib/actions/`. Las únicas rutas API son las de OAuth de Google (`src/app/api/google/*`).
 8. **Nunca asumir formato de Next.js anterior** (App Router pre-15). En Next 16:
@@ -466,7 +469,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
    - `cookies()` (de `next/headers`) es `async`.
    - Si dudás, leé `node_modules/next/dist/docs/`.
 9. **Nunca violar las reglas mobile-first** del skill `responsive-mobile-first` (`.claude/skills/responsive-mobile-first/SKILL.md`). El hook `.claude/hooks/responsive-check.sh` corre en `PostToolUse` (Write|Edit) y bloquea: `w-[Npx]`, inputs sin `text-base`, `style={{}}`, `<img>` nativo, hex hardcoded.
-10. **Nunca cambiar el flujo de status del perfil** (`pending`/`active`/`rejected`) sin entender el middleware. El middleware redirige por status; cambiarlo del lado client puede dejar usuarios atrapados en bucles.
+10. **Nunca cambiar el flujo de status del perfil** (`pending`/`active`/`rejected`/`suspended`) sin entender el middleware. El middleware redirige por status; cambiarlo del lado client puede dejar usuarios atrapados en bucles.
 11. **Nunca leer, modificar ni borrar datos de un paciente sin verificar el acceso en el servidor** con los helpers de `src/lib/patient-access.ts` (doctor actual, acceso compartido `view`/`edit`, o creador de la historia para leerla). Borrar archivos, la ficha, el traspaso y los accesos son solo del doctor actual.
 12. **Nunca crear un paciente sin `current_doctor_id` = el doctor de la sesión,** ni transferirlo fuera de `transferPatient` (que valida dueño y destino y registra en `patient_transfers` dentro de una transacción).
 13. **Nunca pasar Decimals de Prisma directo a Client Components** — convertir a `number` o `string` antes (no son JSON-serializables).
@@ -484,7 +487,7 @@ Después de `npm install`, correr `npx prisma generate` (solo `build` lo hace). 
 ### Implementado
 
 - Landing pública (`/`) con todas las secciones (Hero, Problem, WhatIs, Benefits, HowItWorks, ForWhom, FAQ, CTA, Footer).
-- Auth con Better Auth: registro con código por correo y `pending` status, login, logout, proxy de protección, páginas pending/rejected, 2FA obligatorio (app + códigos de respaldo, dispositivo de confianza 30 días), reinicio del 2FA por un admin, límite de intentos y registro de auditoría.
+- Auth con Better Auth: registro con código por correo y `pending` status, login, logout, proxy de protección, páginas pending/rejected, 2FA obligatorio (app + códigos de respaldo, dispositivo de confianza 7 días), sesión de 1 hora sin uso con tope de 12 horas, reinicio del 2FA por un admin, límite de intentos y registro de auditoría.
 - Dashboard home con stats (`totalPatients`, `recentConsultations`), tabla de pacientes recientes y timeline clínico.
 - Listado de pacientes con búsqueda, filtros (clínica, estado), paginación; tarjetas de stats al pie; transferencia de paciente a otro doctor (`TransferPatientModal`).
 - Alta y edición de paciente en una sola página (`PatientForm`), con contacto de emergencia en la ficha.

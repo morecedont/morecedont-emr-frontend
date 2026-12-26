@@ -7,6 +7,7 @@ import { emailOTP, twoFactor } from "better-auth/plugins"
 import { after } from "next/server"
 import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
+import { SESSION_IDLE_SECONDS, SESSION_REFRESH_SECONDS, TRUSTED_DEVICE_SECONDS } from "@/lib/session-rules"
 import {
   sendExistingAccountEmail,
   sendPasswordResetEmail,
@@ -96,6 +97,14 @@ export const auth = betterAuth({
     sendOnSignIn: true,
     autoSignInAfterVerification: true,
   },
+  // La sesión se cierra después de 1 hora sin uso: cada pedido renueva la hora
+  // (como mucho una escritura cada 5 minutos). La renovación de la cookie la hace
+  // proxy.ts en cada navegación y action; además, ninguna sesión dura más de 12
+  // horas desde el login (isPastMaxAge en proxy.ts y en getSession()).
+  session: {
+    expiresIn: SESSION_IDLE_SECONDS,
+    updateAge: SESSION_REFRESH_SECONDS,
+  },
   advanced: {
     database: {
       // UUID como los ids de Supabase Auth: user.id === profiles.id.
@@ -140,8 +149,9 @@ export const auth = betterAuth({
     twoFactor({
       issuer: "Morecedont",
       backupCodeOptions: { amount: 10 },
-      // "Confiar en este dispositivo": 30 días sin pedir el código (es el default).
-      trustDeviceMaxAge: 30 * 24 * 60 * 60,
+      // "Confiar en este dispositivo": 7 días sin pedir el código (la contraseña
+      // se pide siempre). El default de Better Auth es 30.
+      trustDeviceMaxAge: TRUSTED_DEVICE_SECONDS,
       // Login: 5 intentos por desafío; 10 fallos seguidos bloquean la cuenta 15 min.
       accountLockout: { maxFailedAttempts: 10, durationSeconds: 15 * 60 },
     }),

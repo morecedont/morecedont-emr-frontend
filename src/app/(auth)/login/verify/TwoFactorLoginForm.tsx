@@ -7,7 +7,8 @@ import { verifyTwoFactorLogin } from "@/lib/actions/auth"
 const codeInputClass =
   "block w-full px-4 py-3 bg-surface-container-lowest border border-outline-variant/30 rounded-lg text-base text-center text-on-surface placeholder:text-outline/40 outline-none transition-all duration-200 focus:border-primary focus:ring-4 focus:ring-primary/10 disabled:opacity-60"
 
-export default function TwoFactorLoginForm() {
+// `next`: la página a la que vuelve después de entrar. La valida la action.
+export default function TwoFactorLoginForm({ next }: { next?: string }) {
   const [isPending, startTransition] = useTransition()
   const [method, setMethod] = useState<"totp" | "backup">("totp")
   const [code, setCode] = useState("")
@@ -33,7 +34,7 @@ export default function TwoFactorLoginForm() {
       return
     }
     startTransition(async () => {
-      const result = await verifyTwoFactorLogin({ code, method, trustDevice })
+      const result = await verifyTwoFactorLogin({ code, method, trustDevice, next })
       // En éxito la action inicia sesión y redirige.
       if (result?.error) {
         setError(result.error)

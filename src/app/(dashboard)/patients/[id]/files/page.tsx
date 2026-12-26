@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation"
 import { requireActiveProfile } from "@/lib/session"
+import { auditRead } from "@/lib/audit"
 import { prisma } from "@/lib/prisma"
 import { getPatientAttachmentsWithUrls } from "@/lib/actions/attachments"
 import PatientFilesGallery from "./PatientFilesGallery"
@@ -27,6 +28,7 @@ export default async function PatientFilesPage({
   // Doctor actual o acceso compartido (ver o editar).
   const role = resolvePatientRole(patient.current_doctor_id, patient.patient_access[0]?.level, profile.id)
   if (!canReadPatient(role)) notFound()
+  await auditRead({ action: "patient_files.viewed", actorId: profile.id, patientId: id })
 
   const result = await getPatientAttachmentsWithUrls(id)
   const attachments = result.attachments ?? []
